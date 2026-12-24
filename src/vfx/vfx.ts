@@ -47,22 +47,22 @@ export class Vfx {
       const inv = vec3(1).div(rd.add(1e-5)), a = vec3(-w / 2, 0, -d / 2).sub(ro).mul(inv), b = vec3(w / 2, h, d / 2).sub(ro).mul(inv), lo = min(a, b), hi = max(a, b);
       const t0 = max(max(lo.x, lo.y), max(lo.z, 0)).toVar(), t1 = min(min(hi.x, hi.y), hi.z).toVar();
       const fwd = cameraWorldMatrix.mul(vec4(0, 0, -1, 0)).xyz, scene = this.sceneViewZ.negate().div(dot(rd, fwd).max(0.05)); t1.assign(min(t1, scene));
-      const dt = t1.sub(t0).max(0).div(steps).toVar(), t = t0.add(dt.mul(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588))))).toVar(), acc = vec3(0).toVar(), al = float(0).toVar();
+      const dt = t1.sub(t0).max(0).div(steps).toVar(), t = t0.add(dt.mul(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588))).mul(0.8))).toVar(), acc = vec3(0).toVar(), al = float(0).toVar();
       Loop(steps, () => {
         If(t.greaterThan(t1), () => { Break(); });
         const p = ro.add(rd.mul(t)), y = p.y.div(h).toVar(), q = vec3(p.x.div(w * 0.5), y, p.z.div(d * 0.5)).toVar(), sp = T.mul(1.25);
         const wv = texture3D(vol, vec3(p.x.mul(2.3).add(seed * 0.137), p.y.mul(1.5).sub(sp.mul(0.62)), p.z.mul(2.3)).add(0)), k = y.mul(0.95).add(0.10);
         const qx = q.x.add(wv.r.sub(0.5).mul(2.0).mul(k)), qz = q.z.add(wv.a.sub(0.5).mul(2.0).mul(k)), r = length(vec2(qx, qz));
-        const n = texture3D(vol, vec3(p.x.mul(4.6).add(wv.a.mul(0.3)), p.y.mul(2.1).sub(sp.mul(1.05)).add(seed * 0.31), p.z.mul(4.6))), n2 = texture3D(vol, vec3(p.x.mul(10), p.y.mul(4.6).sub(sp.mul(1.9)), p.z.mul(10))).r;
-        const hgt = level.mul(1.15).add(0.02), body = float(0.86).sub(r.mul(1.05)).sub(pow(y.div(hgt), 1.35).mul(0.80)).add(n.r.sub(0.5).mul(2.15)).add(n2.sub(0.5).mul(0.55)).toVar();
+        const n = texture3D(vol, vec3(p.x.mul(6.2).add(wv.a.mul(0.45)), p.y.mul(1.55).sub(sp.mul(1.05)).add(seed * 0.31), p.z.mul(6.2))), n2 = texture3D(vol, vec3(p.x.mul(10), p.y.mul(4.6).sub(sp.mul(1.9)), p.z.mul(10))).r;
+        const hgt = level.mul(1.15).add(0.02), body = float(0.86).sub(r.mul(1.05)).sub(pow(y.div(hgt), 1.35).mul(0.80)).add(n.r.sub(0.5).mul(2.75)).add(n2.sub(0.5).mul(0.50)).sub(0.10).toVar();
         const dens = smoothstep(0.0, 0.20, body).mul(smoothstep(0.0, 0.05, y)).mul(smoothstep(1.0, 0.86, max(q.x.abs(), q.z.abs()))).mul(smoothstep(1, 0.88, y)).mul(level.mul(3).clamp(0, 1));
         // reaction sheet hot at the rim, sooty yellow inside, reddening as it climbs and thins
-        const sheet = smoothstep(0.0, 0.16, body).mul(smoothstep(0.75, 0.20, body).mul(0.75).add(0.25)), heat = body.mul(0.9).add(0.35).sub(y.mul(0.45)).clamp(0, 1);
-        const col = mix(vec3(1.5, 0.20, 0.018), mix(vec3(3.2, 1.05, 0.16), vec3(4.4, 2.35, 0.75), smoothstep(0.5, 1, heat)), smoothstep(0.10, 0.60, heat));
+        const sheet = smoothstep(0.0, 0.16, body).mul(smoothstep(0.55, 0.14, body).mul(0.86).add(0.14)), heat = body.mul(0.9).add(0.35).sub(y.mul(0.45)).clamp(0, 1);
+        const col = mix(vec3(1.25, 0.115, 0.006), mix(vec3(3.0, 0.72, 0.045), vec3(4.2, 1.85, 0.34), smoothstep(0.55, 1, heat)), smoothstep(0.16, 0.66, heat));
         acc.addAssign(col.mul(sheet).mul(dens).mul(dt).mul(6).mul(al.oneMinus())); al.addAssign(al.oneMinus().mul(float(1).sub(exp(dens.mul(dt).mul(-3.2)))));
         t.addAssign(dt);
       });
-      return vec4(acc.mul(1.15), al.mul(0.55));
+      return vec4(acc.mul(1.05), al.mul(0.28));
     })());
     const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
   }
@@ -73,19 +73,19 @@ export class Vfx {
   }
   private smokeMat(): THREE.NodeMaterial {
     const m = new THREE.NodeMaterial(), P = attribute('iPos', 'vec4'), A = attribute('iPar', 'vec4'), vol = this.mats.noise.vol; // iPar: age01, seed, density, warm
-    m.vertexNode = this.billboard(P.w, A.y.mul(6.28).add(A.x.mul(A.y.sub(0.5)).mul(2.2)), P.xyz);
+    m.vertexNode = this.billboard(P.w, A.y.sub(0.5).mul(1.1).add(A.x.mul(A.y.sub(0.5)).mul(1.6)), P.xyz);
     const c = varying(P.xyz), par = varying(A), siz = varying(P.w), viewC = varying(cameraViewMatrix.mul(vec4(P.xyz, 1)).z);
     premul(m, Fn(() => {
-      const q = uv().sub(0.5).mul(2), r = length(q), age = par.x, sd = par.y;
+      const q = uv().sub(0.5).mul(2), age = par.x, sd = par.y, cur = texture3D(this.mats.noise.vol, vec3(sd.mul(9.1), q.y.mul(0.16).add(sd.mul(2.7)), this.time.mul(0.07))).r.sub(0.5).mul(1.1), r = length(vec2(q.x.add(cur.mul(smoothstep(1, 0.4, q.y.abs()))).mul(float(1).add(age.oneMinus().pow(2.2).mul(3.2))), q.y));
       const w1 = texture3D(vol, vec3(q.x.mul(0.23).add(sd.mul(7.1)), q.y.mul(0.23).add(sd.mul(3.3)), this.time.mul(0.045).add(sd))), w2 = texture3D(vol, vec3(q.x.mul(0.55).add(w1.r.mul(0.35)).add(sd), q.y.mul(0.55).add(w1.a.mul(0.35)), this.time.mul(0.08).add(sd.mul(5))));
-      const n = w1.r.mul(0.62).add(w2.r.mul(0.42)), shape = smoothstep(1.0, 0.12, r.add(n.sub(0.5).mul(0.9))), wisp = smoothstep(0.34, 0.72, n.add(age.oneMinus().mul(0.12)));
+      const n = w1.r.mul(0.62).add(w2.r.mul(0.42)), shape = smoothstep(1.0, 0.12, r.add(n.sub(0.5).mul(0.9))), wisp = smoothstep(0.40, 0.70, n.add(age.oneMinus().mul(0.12)));
       const life = smoothstep(0.0, 0.12, age).mul(pow(age.oneMinus().max(0), 1.4)), soft = smoothstep(0.0, siz.mul(0.35).add(0.02), viewC.sub(this.sceneViewZ)), near = smoothstep(0.18, 0.55, viewC.negate());
-      const a = shape.mul(wisp).mul(life).mul(par.z).mul(soft).mul(near).clamp(0, 0.9).toVar();
+      const a = shape.mul(wisp).mul(life).mul(par.z).mul(soft).mul(near).clamp(0, 0.5).toVar();
       // lighting: strong forward scatter from the low sun behind it, cut into shafts by the tree gobo and the back wall's shadow
       const wp = c.add(cameraWorldMatrix.mul(vec4(q.mul(siz).mul(0.5), 0, 0)).xyz), S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z), v = wp.sub(cameraPosition).normalize(), mu = dot(v, S), hg = float(0.36).div(pow(float(1.36).sub(mu.mul(1.2)).max(0.05), 1.5)).mul(0.9).add(0.22);
       const crossX = wp.x.add(wp.z.sub(FIREBOX.z0).mul(SUN_DIR.x / -SUN_DIR.z)), lit = smoothstep(FIREBOX.x1 + 0.04, FIREBOX.x1 + 0.22, crossX).mul(smoothstep(1.00, 1.09, wp.y)), rim = smoothstep(0.62, 0.36, n).mul(0.6).add(0.6);
       const gob = this.gobo(wp), glow = smoothstep(1.35, 0.85, wp.y).mul(0.20).mul(par.w.add(0.4));
-      const L = vec3(4.4, 2.75, 1.45).mul(hg).mul(lit).mul(gob).mul(rim).add(vec3(0.20, 0.215, 0.235)).add(vec3(1.0, 0.30, 0.07).mul(glow));
+      const L = vec3(4.4, 2.75, 1.45).mul(hg).mul(lit).mul(gob).mul(rim).add(vec3(0.19, 0.225, 0.275)).add(vec3(1.0, 0.30, 0.07).mul(glow));
       return vec4(L.mul(a).mul(vec3(0.90, 0.92, 0.95)), a);
     })());
     return m;

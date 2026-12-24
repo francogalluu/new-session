@@ -34,7 +34,7 @@ export class Game {
   /** Takes over a sim that is already mid-run (debug presets). */
   adopt(s: Snapshot, preset: string): void {
     // a fresh run starts from the game's own pose: the raw piece waits on the board
-    if (preset === 'inicio') this.sendPose(this.pose.place); else this.pose = { ...s.pose };
+    if (preset === 'inicio') { this.pose = { x: BOARD.x, z: BOARD.z, yaw: 0.05, flipped: false, place: 'tabla' }; this.sendPose('tabla'); } else this.pose = { ...s.pose };
     this.grillH = s.grillH; this.gh.set(s.grillH); this.sx.set(this.pose.x); this.sz.set(this.pose.z); this.yaw.set(this.pose.yaw);
     if (preset !== 'inicio') { this.phase = 'cocinando'; this.placedReal = preset === 'crudo' ? 1 : 150; this.view3 = 'parrilla'; this.salted = true; this.flips = preset === 'crudo' ? 0 : 1; }
     if (this.phase === 'titulo') this.v.meat.group.visible = true;

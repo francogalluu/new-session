@@ -43,11 +43,11 @@ export class EmberBed {
     const flick = texture3D(vol, vec3(seed.mul(5), this.time.mul(0.10), seed)).r.sub(0.5).mul(0.22).add(texture3D(vol, vec3(positionWorld.x.mul(1.7), this.time.mul(0.23), positionWorld.z.mul(1.7))).a.sub(0.5).mul(0.24));
     const ashN = a.a.mul(0.60).add(c.r.mul(0.40)), cover = smoothstep(0.60, 0.40, ashN.sub(ash.mul(0.52)).add(0.24).sub(up.mul(0.21)).add(buried.mul(0.12)).add(crack.mul(0.12)).add(air.mul(0.22))).toVar(), occ = tsl.ambientOcclusion;
     const inner = up.negate().mul(0.5).add(0.5).pow(1.4);
-    const local = T.add(inner.mul(0.19)).add(crack.mul(0.09)).add(buried.mul(0.10)).add(a.r.sub(0.5).mul(0.34)).add(c.r.sub(0.5).mul(0.12)).add(flick.mul(0.5)).add(air.mul(0.14)).sub(cover.mul(0.34)).sub(0.165); void occ;
+    const local = T.add(inner.mul(0.19)).add(crack.mul(0.09)).add(buried.mul(0.10)).add(a.r.sub(0.5).mul(0.34)).add(c.r.sub(0.5).mul(0.05)).add(flick.mul(0.5)).add(air.mul(0.14)).sub(cover.mul(0.34)).sub(0.165); void occ;
     const glow = blackbody(local);
     const dir = cameraPosition.sub(positionWorld).normalize(); void dir; void dot;
     const coal = mix(vec3(0.010, 0.0095, 0.009), vec3(0.030, 0.027, 0.025), c.r), ashC = mix(vec3(0.30, 0.285, 0.27), vec3(0.62, 0.60, 0.575), smoothstep(0.35, 0.7, c.a)).mul(mix(float(0.8), 1.05, a.r));
-    const h = (q: N) => { const s = texture3D(vol, q.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), f = texture3D(vol, q.mul(4.1)); return f.r.mul(0.32).add(s.r.mul(0.25)).sub(smoothstep(0.07, 0.0, s.b).mul(0.22)); };
+    const h = (q: N) => { const s = texture3D(vol, q.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), f = texture3D(vol, q.mul(4.1)); return f.r.mul(0.20).add(s.r.mul(0.25)).sub(smoothstep(0.07, 0.0, s.b).mul(0.22)); };
     const e = 0.008, h0 = h(p), g = vec3(h(p.add(vec3(e, 0, 0))).sub(h0), h(p.add(vec3(0, e, 0))).sub(h0), h(p.add(vec3(0, 0, e))).sub(h0)).div(e);
     const nW = normalWorld.sub(g.sub(normalGeometry.mul(dot(g, normalGeometry))).mul(0.10)).normalize(); void normalLocal;
     return mats.make({ color: mix(coal, ashC, cover), rough: mix(float(0.42), 0.95, cover), normalW: nW, emissive: glow, spec: false });

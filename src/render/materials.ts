@@ -36,10 +36,10 @@ export class Materials {
       // quebracho/algarrobo board: grain along u, knife scars, dark oil stains. 0.5 x 0.35 m
       wood: bake(renderer, 1536, 1024, [0.5, 0.35], 0.0022, (p) => {
         const warp = s(p, [1, 1]).r.sub(0.5).mul(0.10), ring = fract(p.y.mul(9).add(warp.mul(5)).add(s(p, [1, 2], [0.4, 0.2]).r.mul(1.1)));
-        const late = smoothstep(0.25, 0.95, ring).mul(smoothstep(1.0, 0.96, ring)), fib = texture(t, vec2(p.x.mul(2), p.y.mul(38).add(warp.mul(8)))).r, pore = smoothstep(0.60, 0.72, texture(t, vec2(p.x.mul(5), p.y.mul(110))).r);
+        const late = smoothstep(0.25, 0.95, ring).mul(smoothstep(1.0, 0.96, ring)), fib = texture(t, vec2(p.x, p.y.mul(9).add(warp.mul(3)))).level(1.5).r.mul(0.6).add(texture(t, vec2(p.x.mul(2), p.y.mul(23).add(warp.mul(6)))).level(3).r.mul(0.4)), pore = smoothstep(0.56, 0.66, texture(t, vec2(p.x.mul(6), p.y.mul(31).add(warp.mul(8)))).level(2.6).r);
         const cut = (k: N, o: N, wd: number) => { const d = abs(p.y.sub(p.x.mul(k)).sub(o)); return smoothstep(wd, wd * 0.25, d); };
         const len = s(p, 2, [0.9, 0.5]).r;
-        const scars = [0.32, -0.5, 0.95, -0.12, 0.7, -0.85, 0.15, 1.4].reduce((acc: N, k, i) => max(acc, cut(float(k), float(((i * 0.377 + 0.12) % 1) - k * 0.5), 0.0011 + (i % 3) * 0.0006).mul(smoothstep(0.42 + (i % 4) * 0.03, 0.55, len))), float(0));
+        const scars = [0.32, -0.5, 0.95, -0.12, 0.7, -0.85, 0.15, 1.4, 0.48, -0.3, 0.22, 0.85, -0.65, 0.05, 1.1, -0.2, 0.6, 0.38].reduce((acc: N, k, i) => max(acc, cut(float(k).add(warp.mul(0.15)), float(((i * 0.377 + 0.12) % 1) - k * 0.5), 0.0007 + (i % 3) * 0.0005).mul(smoothstep(0.50, 0.58, s(p, 2, [0.9 + i * 0.13, 0.5 + i * 0.29]).r))), float(0));
         const stain = smoothstep(0.52, 0.70, s(p, 1, [0.62, 0.17]).r);
         const col = mix(vec3(0.36, 0.175, 0.075), vec3(0.155, 0.06, 0.025), late.mul(0.75).add(fib.sub(0.5).mul(0.6))).mul(mix(float(1), 0.35, pore.mul(0.6)));
         return { albedo: mix(mix(col, col.mul(vec3(0.38, 0.30, 0.26)), stain.mul(0.75)), vec3(0.42, 0.25, 0.13), scars.mul(0.30)), rough: mix(float(0.56), 0.36, stain).add(fib.sub(0.5).mul(0.25)).add(scars.mul(0.2)),
@@ -53,13 +53,13 @@ export class Materials {
       }),
       // cement counter, trowelled, greasy. 0.8 m tile
       stone: bake(renderer, 1024, 1024, [0.8, 0.8], 0.003, (p) => {
-        const a = s(p, 1).r, b = s(p, 5).r, c = s(p, 15).r, hole = smoothstep(0.14, 0.05, s(p, 3, [0.2, 0.8]).g.add(b.sub(0.5).mul(0.25))).mul(smoothstep(0.56, 0.68, s(p, 2, [0.4, 0.4]).r)), st = smoothstep(0.55, 0.72, s(p, 2, [0.8, 0.3]).r);
+        const a = s(p, 1).r, b = s(p, 5).r, c = s(p, 15).r, hole = smoothstep(0.10, 0.03, s(p, 3, [0.2, 0.8]).g.add(b.sub(0.5).mul(0.55)).add(c.sub(0.5).mul(0.25))).mul(smoothstep(0.56, 0.68, s(p, 2, [0.4, 0.4]).r)), st = smoothstep(0.55, 0.72, s(p, 2, [0.8, 0.3]).r);
         const crack = smoothstep(0.03, 0.0, s(p.add(b.sub(0.5).mul(0.02)), [0.5, 0.5], [0.31, 0.77]).b).mul(smoothstep(0.50, 0.62, a)).mul(0.6);
         return { albedo: mix(vec3(0.27, 0.25, 0.225).mul(mix(float(0.75), 1.25, a)).mul(mix(float(0.88), 1.12, c)), vec3(0.09, 0.07, 0.055), st.mul(0.5).add(hole.mul(0.6)).add(crack.mul(0.7)).clamp(0, 1)), rough: mix(float(0.8), 0.45, st).add(b.sub(0.5).mul(0.2)), height: a.mul(0.3).add(b.mul(0.25)).add(c.mul(0.12)).sub(hole.mul(0.5)).sub(crack.mul(0.5)).add(0.4) };
       }),
       grass: bake(renderer, 1024, 1024, [1.2, 1.2], 0.05, (p) => {
         const a = s(p, 1).r, b = texture(t, vec2(p.x.mul(26).add(s(p, 6).r.mul(2)), p.y.mul(7))).r, c = texture(t, vec2(p.x.mul(7), p.y.mul(24).add(s(p, 5).r.mul(2)))).r, bl = max(b, c), dry = smoothstep(0.5, 0.75, s(p, 3, [0.6, 0.2]).r);
-        return { albedo: mix(mix(vec3(0.028, 0.055, 0.010), vec3(0.13, 0.19, 0.035), smoothstep(0.42, 0.72, bl)), vec3(0.30, 0.24, 0.09), dry.mul(0.35).mul(bl)).mul(mix(float(0.7), 1.25, a)), rough: float(0.75), height: bl };
+        return { albedo: mix(mix(vec3(0.026, 0.040, 0.012), vec3(0.105, 0.125, 0.036), smoothstep(0.42, 0.72, bl)), vec3(0.30, 0.24, 0.09), dry.mul(0.35).mul(bl)).mul(mix(float(0.7), 1.25, a)), rough: float(0.75), height: bl };
       }),
     };
   }

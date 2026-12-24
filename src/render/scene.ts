@@ -52,9 +52,9 @@ export class Backyard {
     for (let c = 0; c < 12; c++) { const y = 0.745 - 0.0 - c * (bh + j) - bh / 2 - 0.002, off = c % 2 ? 0 : (bl + j) / 2; for (let x = wallX0 + off; x < wallX1 + bl / 2; x += bl + j) { const a = Math.max(wallX0, x - bl / 2), b = Math.min(wallX1, x + bl / 2); if (b - a > 0.03) put((a + b) / 2, y, FIREBOX.z1 + 0.13, 0, (b - a) / bl); } }
     const bg = rbox(bl, bh, bd, 0.006, 2); this.root.add(inst(bg, m.brick(), bricks));
     const mortar = m.world(m.tex.stone, 0.5, (s) => ({ color: mix(s.color.mul(1.25), vec3(0.02, 0.017, 0.015), smoothstep(0.0, 0.35, positionWorld.y.sub(0.9)).mul(smoothstep(1.0, 0.2, abs(positionWorld.x.add(0.25)))).mul(smoothstep(0.42, 0, positionWorld.z)).mul(0.88)), rough: float(0.95), spec: false }));
-    this.root.add(mesh(new THREE.BoxGeometry(wallX1 - wallX0, 1.52, bd - 0.02), mortar, (wallX0 + wallX1) / 2, 1.45, FIREBOX.z0 - bd / 2 - 0.004));
-    this.root.add(mesh(new THREE.BoxGeometry(bd - 0.018, 1.52, 0.74), mortar, FIREBOX.x0 - bd / 2 - 0.002, 1.45, 0.02));
-    this.root.add(mesh(new THREE.BoxGeometry(bd - 0.018, 0.315, 0.74), mortar, FIREBOX.x1 + bd / 2, 0.85, 0.02));
+    this.root.add(mesh(new THREE.BoxGeometry(wallX1 - wallX0, 1.52, bd - 0.008), mortar, (wallX0 + wallX1) / 2, 1.45, FIREBOX.z0 - bd / 2 - 0.004));
+    this.root.add(mesh(new THREE.BoxGeometry(bd - 0.007, 1.52, 0.74), mortar, FIREBOX.x0 - bd / 2 - 0.002, 1.45, 0.02));
+    this.root.add(mesh(new THREE.BoxGeometry(bd - 0.007, 0.315, 0.74), mortar, FIREBOX.x1 + bd / 2, 0.85, 0.02));
     this.root.add(mesh(new THREE.BoxGeometry(wallX1 - wallX0, 0.78, 0.2), mortar, (wallX0 + wallX1) / 2, 0.385, FIREBOX.z1 + 0.074));
     // firebrick floor under a drift of ash
     const fl: typeof bricks = []; for (let i = 0; i < 8; i++) for (let k = 0; k < 7; k++) fl.push({ p: v3(FIREBOX.x0 + 0.1 + i * 0.226 + (k % 2) * 0.113, FIREBOX.floorY - 0.033 + r.gauss() * 0.0012, FIREBOX.z0 + 0.05 + k * 0.113), r: [r.gauss() * 0.006, r.gauss() * 0.01, 0], s: v3(0.95, 1, 1) });
@@ -81,9 +81,9 @@ export class Backyard {
     const m = this.mats, len = GRILL.z1 - GRILL.z0, nb = Math.floor((GRILL.x1 - GRILL.x0) / GRILL.pitch), r = new Rng(9);
     // channels: outside scorched, inside baked grease that shines
     const f = m.box(positionWorld, normalWorld), s = m.sample(m.tex.iron, positionWorld.xz.div(vec2(0.4, 0.4)).add(vec2(positionGeometry.y.mul(2.5), 0))), nW = m.perturb(normalWorld, f.T, f.B, s.nxy, 0.38);
-    const y = positionGeometry.y, inside = smoothstep(-0.0008, -0.004, y).mul(smoothstep(0.1, 0.5, normalWorld.y)), lip = smoothstep(-0.0022, -0.0004, y);
-    const gl = texture(m.noise.tile, vec2(positionWorld.x.mul(9), positionWorld.z.mul(1.7))).r, grease = inside.mul(smoothstep(0.32, 0.6, gl)).toVar(), polish = lip.mul(smoothstep(0.30, 0.62, texture(m.noise.tile, vec2(positionWorld.x.mul(4), positionWorld.z.mul(5))).r));
-    const mat = m.make({ color: mix(mix(mix(vec3(0.060, 0.042, 0.032), s.color.mul(0.62), 0.45), vec3(0.016, 0.009, 0.005), grease), vec3(0.34, 0.31, 0.285), polish.mul(0.7)), rough: mix(mix(s.rough, 0.20, grease), 0.33, polish), metal: mix(s.metal.mul(grease.oneMinus()), 0.95, polish.mul(0.8)), normalW: nW });
+    const y = positionGeometry.y, inside = smoothstep(-0.0008, -0.004, y).mul(smoothstep(0.1, 0.5, normalWorld.y)), lip = smoothstep(-0.0010, -0.0002, y);
+    const gl = texture(m.noise.tile, vec2(positionWorld.x.mul(9), positionWorld.z.mul(1.7))).r, grease = inside.mul(smoothstep(0.25, 0.5, gl)).toVar(), polish = lip.mul(smoothstep(0.30, 0.62, texture(m.noise.tile, vec2(positionWorld.x.mul(4), positionWorld.z.mul(5))).r));
+    const mat = m.make({ color: mix(mix(mix(vec3(0.028, 0.023, 0.020), s.color.mul(0.40), 0.35), vec3(0.016, 0.009, 0.005), grease), vec3(0.30, 0.285, 0.275), polish.mul(0.8)), rough: mix(mix(s.rough, 0.20, grease), 0.33, polish), metal: mix(s.metal.mul(grease.oneMinus()), 0.95, polish.mul(0.8)), normalW: nW });
     const vs: { p: THREE.Vector3; r: [number, number, number] }[] = []; for (let i = 0; i < nb; i++) vs.push({ p: v3(GRILL.x0 + (i + 0.5) * GRILL.pitch, r.gauss() * 0.00025, 0), r: [0, r.gauss() * 0.0012, r.gauss() * 0.012] });
     this.grill.add(inst(vChannel(GRILL.vWidth, len), mat, vs));
     const iron = m.iron(0.75), w = GRILL.x1 - GRILL.x0 + 0.05, cx = (GRILL.x0 + GRILL.x1) / 2;
@@ -159,10 +159,10 @@ export class Backyard {
     const m = this.mats, g = new THREE.Group(), Rb = 0.029, Rt = 0.036, H = 0.145, prof = (t: number) => Rb + (Rt - Rb) * t;
     const lv = 0.72, liq = new THREE.LatheGeometry([new THREE.Vector2(0, 0.012), new THREE.Vector2(prof(0.08) - 0.003, 0.012), new THREE.Vector2(prof(lv) - 0.0022, H * lv), new THREE.Vector2(0, H * lv)], 48);
     const bw = positionLocal, dews = texture(m.noise.tile, vec2(uv().x.mul(3), uv().y.mul(2.4))), drops = smoothstep(0.20, 0.08, dews.g), runs = smoothstep(0.60, 0.70, texture(m.noise.tile, vec2(uv().x.mul(9), uv().y.mul(0.35))).r);
-    g.add(mesh(liq, m.make({ color: mix(vec3(0.012, 0.0032, 0.0014), vec3(0.075, 0.018, 0.005), smoothstep(0.0, 0.11, bw.y).mul(0.6)), rough: float(0.25), coat: float(1), coatRough: mix(float(0.22), 0.05, drops) })));
+    g.add(mesh(liq, m.make({ color: mix(vec3(0.014, 0.0032, 0.0012), vec3(0.20, 0.048, 0.010), pow(float(1).sub(abs(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()))), 1.6)), rough: float(0.25), coat: float(1), coatRough: mix(float(0.22), 0.05, drops) })));
     const fo = new THREE.LatheGeometry([new THREE.Vector2(prof(lv) - 0.0022, H * lv - 0.001), new THREE.Vector2(prof(0.9) - 0.0018, H * 0.90), new THREE.Vector2(prof(0.9) - 0.006, H * 0.925), new THREE.Vector2(0, H * 0.93)], 48), fn = tsl.texture3D(m.noise.vol, positionGeometry.mul(26));
     g.add(mesh(fo, m.make({ color: mix(vec3(0.44, 0.27, 0.13), vec3(0.72, 0.55, 0.36), smoothstep(0.05, 0.35, fn.g)), rough: float(0.75) })));
-    const ice = m.make({ color: vec3(0.62, 0.55, 0.47), rough: float(0.12), coat: float(1), coatRough: float(0.04) }); for (const [ix, iz, ry, rz] of [[0.010, 0.008, 0.4, 0.3], [-0.012, -0.006, 1.2, -0.35]] as const) { const c = mesh(rbox(0.022, 0.022, 0.022, 0.004, 3), ice, ix, H * 0.93, iz); c.rotation.set(0.3, ry, rz); g.add(c); }
+    const ice = m.make({ color: vec3(0.30, 0.20, 0.12), rough: float(0.10), coat: float(1), coatRough: float(0.04) }); for (const [ix, iz, ry, rz] of [[0.010, 0.008, 0.4, 0.3], [-0.012, -0.006, 1.2, -0.35]] as const) { const c = mesh(rbox(0.022, 0.022, 0.022, 0.004, 3), ice, ix, H * 0.905, iz); c.rotation.set(0.3, ry, rz); g.add(c); }
     // glass shell with condensation: opaque where droplets sit, near invisible elsewhere
     const v = cameraPosition.sub(positionWorld).normalize(), fres = pow(float(1).sub(abs(dot(normalWorld, v))), 3), shell = new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(Rb, 0), new THREE.Vector2(Rb + 0.001, 0.004), new THREE.Vector2(Rt + 0.0005, H - 0.001), new THREE.Vector2(Rt - 0.0006, H), new THREE.Vector2(Rt - 0.0018, H - 0.002)], 64);
     const cold = smoothstep(H * 0.95, H * 0.55, positionGeometry.y), op = fres.mul(0.55).add(0.05).add(cold.mul(0.05)).add(drops.mul(cold).mul(0.16)).add(runs.mul(cold).mul(0.03)).clamp(0, 0.85);
@@ -172,9 +172,9 @@ export class Backyard {
 
   // ---------------------------------------------------------------- tools
   private tools(): void {
-    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.60, 0.595, 0.585).mul(mix(float(0.86), 1.06, steelN)).mul(mix(float(0.72), 1.08, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.20), 0.36, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
+    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.50, 0.545, 0.60).mul(mix(float(0.86), 1.06, steelN)).mul(mix(float(0.72), 1.08, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.20), 0.36, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
     // tongs: two sprung strips meeting at a bow, tips scalloped. Local: tip at origin, handle toward +z and up
-    const arc = (d: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const y = (i / 8) * 2 - 1, k = d * y; return [0.0034 * Math.sqrt(1 - 0.92 * k * k) - (d > 0 ? 0 : 0.0011), 0.0058 * k]; });
+    const arc = (d: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const y = (i / 8) * 2 - 1, k = d * y; return [0.0030 * Math.sqrt(1 - 0.94 * k * k) - (d > 0 ? 0 : 0.0010), 0.0088 * k]; });
     for (const s of [1, -1]) { const a = new THREE.Group(), pts: THREE.Vector3[] = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push(v3(s * (0.004 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40)); }
       a.add(mesh(sweep([...arc(1), ...arc(-1)] as [number, number][], pts, v3(0, 1, 0), (t) => [1, t < 0.10 ? 1.55 - 5.5 * t : 1]), steel)); this.tongs.add(a); this.tongArms.push(a); }
     this.tongs.add(mesh(new THREE.TorusGeometry(0.006, 0.0012, 8, 20, Math.PI).rotateX(Math.PI / 2), steel, 0, 0, 0.40));
@@ -209,7 +209,7 @@ export class Backyard {
     // foliage: hedge, tree crown, creeper on the wall; two-sided translucent leaves
     const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -0.28, 0.42, 0.06, 0, 1, 0, 0.28, 0.42, 0.06, 0, 0.45, -0.03], 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0, 0, 0.4, 0.5, 1, 1, 0.4, 0.5, 0.45], 2)); leaf.setIndex([0, 4, 1, 1, 4, 2, 0, 3, 4, 3, 2, 4]); leaf.computeVertexNormals();
     const id = float(instanceIndex), h1 = hash(id), h2 = hash(id.add(77)), S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z), v = cameraPosition.sub(positionWorld).normalize(), trans = pow(dot(v.negate(), S).clamp(0, 1), 3).mul(1.4).add(0.35).mul(abs(dot(normalWorld, S)));
-    const base = mix(vec3(0.020, 0.050, 0.010), vec3(0.075, 0.115, 0.020), h1), lm = m.make({ color: base, rough: float(0.42), embers: false, side: THREE.DoubleSide, emissive: mix(vec3(0.20, 0.30, 0.03), vec3(0.42, 0.36, 0.04), h2).mul(trans).mul(1.5) }) as N;
+    const base = mix(vec3(0.020, 0.050, 0.010), vec3(0.075, 0.115, 0.020), h1), lm = m.make({ color: base, rough: float(0.42), embers: false, side: THREE.DoubleSide, emissive: mix(vec3(0.10, 0.16, 0.025), vec3(0.34, 0.31, 0.05), h2.mul(h2)).mul(trans).mul(mix(float(0.35), 1.7, h1.mul(h1))) }) as N;
     const sw = sin(this.time.mul(1.3).add(h1.mul(6.28)).add(positionWorld.x)).mul(0.012).mul(this.wind); lm.positionNode = positionLocal.add(vec3(sw, sw.mul(0.4), 0)); lm.normalNode = normalLocal.mul(faceDirection).transformDirection(tsl.modelViewMatrix);
     lm.normalNode = null;
     const leaves: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = [], blob = (cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, n: number, s: number) => { for (let i = 0; i < n * quality; i++) { const a = r.next() * 6.283, b = Math.acos(2 * r.next() - 1), d = 0.72 + 0.32 * r.next() + 0.25 * (fbm3(Math.cos(a) * 2 + cx, Math.cos(b) * 2, Math.sin(a) * 2, 2, 8) - 0.5); const k = s * r.range(0.6, 1.3); leaves.push({ p: v3(cx + Math.sin(b) * Math.cos(a) * rx * d, cy + Math.cos(b) * ry * d, cz + Math.sin(b) * Math.sin(a) * rz * d), r: [r.next() * 6.283, r.next() * 6.283, r.next() * 6.283], s: v3(k, k, k) }); } };

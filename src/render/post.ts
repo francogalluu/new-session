@@ -15,7 +15,7 @@ export interface PostOpts { quality: Quality; }
 export class Post {
   readonly pipeline: THREE.RenderPipeline;
   readonly focus: N = uniform(1.15); readonly focusRange: N = uniform(1.1); readonly bokeh: N = uniform(2.4);
-  readonly exposure: N = uniform(1.18); readonly haze: N = uniform(1); readonly fade: N = uniform(1); readonly sting: N = uniform(0);
+  readonly exposure: N = uniform(1.6); readonly haze: N = uniform(1); readonly fade: N = uniform(1); readonly sting: N = uniform(0);
   readonly sceneViewZ: N; readonly prePass: N;
   private scenePass: N; private vfxPass: N; private aoNode: N;
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
@@ -38,7 +38,8 @@ export class Post {
     const a = vec3(FIREBOX.x0, FIREBOX.floorY + 0.03, FIREBOX.z0).sub(cp).mul(inv), b = vec3(GRILL.x1, 1.75, FIREBOX.z1).sub(cp).mul(inv), lo = min(a, b), hi = max(a, b), t0 = max(max(lo.x, lo.y), max(lo.z, 0)), t1 = min(min(hi.x, hi.y), min(hi.z, dist)), path = t1.sub(t0).max(0), mid = cp.add(rd.mul(t0.add(t1).mul(0.5)));
     const h1 = texture3D(noise.vol, vec3(mid.x.mul(2.6), mid.y.mul(1.5).sub(time.mul(0.62)), mid.z.mul(2.6))), h2 = texture3D(noise.vol, vec3(mid.x.mul(7), mid.y.mul(3.6).sub(time.mul(1.35)), mid.z.mul(7)));
     const off = vec2(h1.r.sub(0.5).add(h2.r.sub(0.5).mul(0.5)), h1.a.sub(0.5).add(h2.a.sub(0.5).mul(0.5))).mul(smoothstep(0.02, 0.45, path)).mul(this.haze).mul(0.0075).mul(this.q === 'baja' ? 0.7 : 1), hu = U.add(off);
-    const fxs = fx.sample(U.add(off.mul(0.6))); let col: N = vec4(aaTex.sample(hu).rgb.mul(fxs.a.oneMinus()).add(fxs.rgb), 1);
+    // five taps on the reduced-size effects buffer: removes the ray-march dither, keeps the tongues
+    const fu = U.add(off.mul(0.6)), px = vec2(1).div(vec2(fx.size(0))), fxs = fx.sample(fu).mul(0.28).add(fx.sample(fu.add(px.mul(vec2(1.3, 0.5)))).mul(0.18)).add(fx.sample(fu.add(px.mul(vec2(-0.5, 1.3)))).mul(0.18)).add(fx.sample(fu.add(px.mul(vec2(-1.3, -0.5)))).mul(0.18)).add(fx.sample(fu.add(px.mul(vec2(0.5, -1.3)))).mul(0.18)); let col: N = vec4(aaTex.sample(hu).rgb.mul(fxs.a.oneMinus()).add(fxs.rgb), 1);
     if (this.q !== 'baja') col = dof(col, this.prePass.getViewZNode(), this.focus, this.focusRange, this.bokeh);
     const ct = convertToTexture(col), bl = bloom(ct, 0.16, 0.55, 1.1); bl.smoothWidth.value = 1.2;
     let out: N = ct.rgb.add(bl.rgb).mul(this.exposure);
@@ -46,7 +47,7 @@ export class Post {
     const c = U.sub(0.5).mul(vec2(1.0, 0.82)), vg = smoothstep(0.22, 0.80, c.length()); out = out.mul(mix(float(1), 0.42, vg.mul(vg.mul(0.4).add(0.6))));
     out = out.mul(mix(vec3(1), vec3(1.6, 0.55, 0.35), this.sting));
     let ldr: N = renderOutput(vec4(out, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb;
-    const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.22); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.42); ldr = ldr.mul(mix(vec3(0.965, 0.985, 1.03), vec3(1.025, 1.0, 0.955), smoothstep(0.05, 0.7, l)));
+    const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.22); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.30); ldr = ldr.mul(mix(vec3(0.965, 0.985, 1.03), vec3(1.025, 1.0, 0.955), smoothstep(0.05, 0.7, l)));
     const g = rand(U.add(fract(time.mul(0.731)))).add(rand(U.mul(1.37).add(fract(time.mul(0.377))))).sub(1); ldr = ldr.add(g.mul(mix(float(0.017), 0.007, l))).mul(this.fade);
     this.pipeline.outputNode = vec4(ldr.clamp(0, 1), 1); this.pipeline.outputColorTransform = false; void dot; void denoise;
   }
