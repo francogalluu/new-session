@@ -5,3 +5,5 @@
 - Simulation calibrated and tested; neglecting the fire now costs a pale second side.
 - HUD, dialogue and verdict integrated. Fixed: raw piece missing in a new game, meat could not be carried to the board.
 - The cut opens toward the player. Art pass: mahogany crust, fibrous cut, angular coals, thin flames, dark steel, smoke ribbons.
+- Independent QA (23 findings): overcooked meat no longer scores as "a punto", pale sides and long waits cost points, Esc pauses, the fire waits on the title, hints follow priorities, a stray click no longer resets the rest, "Otra vez" restarts in place, hard mode adds gusts, saved settings are validated, lost worker or GPU shows an error screen.
+- The vacío has real relief: lumps, cross-grain puckers and an uneven outline that grow as it contracts; the cut shows the seared edge the solver stored.

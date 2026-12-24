@@ -13,7 +13,7 @@ export class MeatView {
   readonly group = new THREE.Group();           // world pose
   readonly body = new THREE.Group();            // flip + thickness offset
   private skinA: THREE.DataTexture; private skinB: THREE.DataTexture; private vox: THREE.Data3DTexture;
-  private shrink = uniform(1); private plump = uniform(1); private curl = uniform(0); private flipSign = uniform(1); private rug = uniform(0.4);
+  private shrink = uniform(1); private plump = uniform(1); private curl = uniform(0); private flipSign = uniform(1); private rug = uniform(0.4); private spillK = uniform(0); private spillX = uniform(0);
   private cutX = uniform(10); private cutSide = uniform(1); private time: N;
   readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = [];
   private detail: [Baked, Baked]; readonly thickness: number;
@@ -30,7 +30,7 @@ export class MeatView {
     this.mat = this.material(1); this.sectionMat = this.section();
     this.mesh = new THREE.Mesh(geo, this.mat); this.half = new THREE.Mesh(geo, this.material(-1));
     for (const m of [this.mesh, this.half]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.body.add(m); }
-    this.half.visible = false; this.group.add(this.body);
+    this.half.visible = false; this.group.add(this.body, this.puddle());
   }
 
   /** Per-face detail: muscle fibre bundles, silver skin, fat lobules. r=fat, g=fibre tone, b=membrane; normal from height. */
@@ -56,6 +56,16 @@ export class MeatView {
     });
   }
 
+  /** Juice left on the board: seeps while resting, runs when cut. Spreads by raising the level of a noise field. */
+  private puddle(): THREE.Mesh {
+    const t = this.mats.noise.tile, p = positionGeometry, d = vec2(p.x.sub(this.spillX).div(0.150), p.z.sub(0.045).div(0.105)).length();
+    const f = this.spillK.mul(1.15).sub(d).add(texture(t, vec2(p.x.mul(1.7), p.z.mul(1.7))).level(3).r.sub(0.5).mul(1.5)).add(texture(t, vec2(p.x.mul(5), p.z.mul(9))).level(3).r.sub(0.5).mul(0.35)).toVar();
+    const film = smoothstep(0.0, 0.025, f), rimJ = smoothstep(0.09, 0.02, f), deep = smoothstep(0.05, 0.45, f).max(rimJ.mul(0.45)).toVar(), m = this.mats.make({ color: mix(vec3(0.150, 0.034, 0.015), vec3(0.060, 0.007, 0.004), deep), rough: float(0.20), opacity: film.mul(mix(float(0.62), 0.90, deep)).mul(step(0.01, this.spillK)), coat: film, coatRough: float(0.04), normalW: tsl.normalWorld.add(vec3(texture(t, p.xz.mul(6)).level(2).r.sub(0.5).mul(0.25), 0, texture(t, p.zx.mul(6)).level(2).r.sub(0.5).mul(0.25)).mul(rimJ.mul(3).add(0.4))).normalize() }) as THREE.Material;
+    m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+    const g = new THREE.PlaneGeometry(0.44, 0.30).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.position.y = 0.0004; o.receiveShadow = true; o.renderOrder = 1; return o;
+  }
+  /** 0 = clean board, 1 = the juice that should have stayed inside. */
+  spill(k: number): void { this.spillK.value = k; this.spillX.value = (this.cutAt ?? 0.03) * (this.shrink.value as number); }
   /** Bulge of a face in metres at local (x,z): slack muscle when raw, tight lumps and cross-grain puckers once it has contracted. Looks only; the solver keeps its own thickness. */
   private bulge(x: N, z: N, face: N): N {
     const t = this.mats.noise.tile, o = face.mul(0.41).add(0.13), n = (sx: number, sz: number, k: number, l: number) => texture(t, vec2(x.mul(sx).add(o.mul(k)), z.mul(sz).add(o.mul(k + 1)))).level(l).r.sub(0.5);

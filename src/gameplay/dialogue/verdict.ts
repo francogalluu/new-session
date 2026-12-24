@@ -100,6 +100,7 @@ function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
   const salN = sc[4]! >= 8 ? ['Ni una mano de más.', 'Justa. Nadie buscó el salero.'] : s < 12 ? (sc[4]! <= 3 ? ['Alguien preguntó si era una dieta.', 'La sal quedó en la bolsa.'] : ['Un poco tímida la mano.', 'Pasó el salero, pero poco.'])
     : sc[4]! <= 3 ? ['Se terminó el agua antes que la carne.', 'Con esto se cura un jamón.'] : ['Una mano de más. Se tomó agua.', 'Saladita. Pidió pan.'];
   const jugoN = x.rested < 90 && sc[3]! < 8 && raw <= 0.16 && m.moisture > 0.6 ? ['La cortaste sin descanso: el jugo quedó en la tabla.'] : raw > 0.3 ? ['Jugo tiene. Todo el que traía de la carnicería.'] : null;
+  const oneSide = sc[1]! < 7 && worst < 0.14 && Math.max(...m.brown) > 0.35 && Math.min(...m.brown) < 0.2;
   const bC = burn > 0.08 || worst > 0.14 ? B_NEGRA : B_COSTRA;
   // "pasada" covers both well done (first two phrases) and merely past the target (the rest)
   const all = PHRASES[kind].filter(([, t]) => cat === 'jugosa' || !t.startsWith('Jugoso, no crudo')), p = kind === 'pasada' ? (cat === 'cocida' ? all.slice(0, 3) : all.slice(3)) : all, [who, phrase] = p[k % p.length]!;
@@ -109,7 +110,7 @@ function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
       total, phrase, who: NAMES[who], applause: total >= 7.5 && (kind === 'gloria' || kind === 'bien'),
       items: [
         { label: 'Punto', score: sc[0]!, note: N_PUNTO[cat][k % 2]! + want },
-        { label: 'Costra', score: sc[1]!, note: note(bC, sc[1]!, k >> 1) },
+        { label: 'Costra', score: sc[1]!, note: oneSide ? ['De un lado, dorada. Del otro, un susto.', 'Un lado conoció la brasa. Al otro le contaron.'][(k >> 1) % 2]! : note(bC, sc[1]!, k >> 1) },
         { label: 'Parejo', score: sc[2]!, note: note(B_PAREJO, sc[2]!, k >> 2) },
         { label: 'Jugosidad', score: sc[3]!, note: jugoN ? jugoN[0]! : note(B_JUGO, sc[3]!, k >> 3) },
         { label: 'Sal', score: sc[4]!, note: salN[(k >> 4) % 2]! },

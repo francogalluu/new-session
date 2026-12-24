@@ -259,7 +259,8 @@ export class Hud {
     if (this.queue.length > 3) { const i = this.queue.findIndex((q) => !q.replies); this.queue.splice(i < 0 ? 0 : i, 1); }
     if (!this.cur && this.gap <= 0) this.next();
   }
-  private clearLines(): void { this.queue = []; this.cur = null; this.gap = 0; this.subs.replaceChildren(); this.subs.classList.remove('on'); }
+  /** Forgets what is being said and what was waiting: the scene moved on. */
+  clearLines(): void { this.queue = []; this.cur = null; this.gap = 0; this.subs.replaceChildren(); this.subs.classList.remove('on'); }
   private next(): void {
     const l = this.queue.shift();
     if (!l) { this.subs.classList.remove('on'); return; }

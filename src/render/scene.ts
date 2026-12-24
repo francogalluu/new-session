@@ -173,10 +173,16 @@ export class Backyard {
   // ---------------------------------------------------------------- tools
   private tools(): void {
     const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.50, 0.545, 0.60).mul(mix(float(0.86), 1.06, steelN)).mul(mix(float(0.72), 1.08, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.20), 0.36, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
-    // tongs: two sprung strips meeting at a bow, tips scalloped. Local: tip at origin, handle toward +z and up
-    const arc = (d: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const y = (i / 8) * 2 - 1, k = d * y; return [0.0030 * Math.sqrt(1 - 0.94 * k * k) - (d > 0 ? 0 : 0.0010), 0.0088 * k]; });
-    for (const s of [1, -1]) { const a = new THREE.Group(), pts: THREE.Vector3[] = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push(v3(s * (0.004 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40)); }
-      a.add(mesh(sweep([...arc(1), ...arc(-1)] as [number, number][], pts, v3(0, 1, 0), (t) => [1, t < 0.10 ? 1.55 - 5.5 * t : 1]), steel)); this.tongs.add(a); this.tongArms.push(a); }
+    // tongs: two sprung stainless strips with a pressed central rib, scalloped tips and wooden grips. Local: tip at origin, handle toward +z and up
+    const zt = positionGeometry.z, soot = smoothstep(0.085, 0.0, zt.add(steelN.sub(0.5).mul(0.05))), brush = texture(m.noise.tile, vec2(positionGeometry.y.mul(95), zt.mul(2.1))).r, blot = texture(m.noise.tile, vec2(zt.mul(3.3), positionGeometry.y.mul(9))).r;
+    const inox = m.make({ color: mix(vec3(0.42, 0.44, 0.47).mul(mix(float(0.55), 1.12, brush)), vec3(0.055, 0.035, 0.022), soot.mul(0.85)), rough: mix(mix(float(0.16), 0.40, brush), 0.62, soot.mul(blot.add(0.3)).clamp(0, 1)).add(smoothstep(0.55, 0.72, blot).mul(0.16)), metal: soot.mul(0.55).oneMinus() });
+    const arc = (d: number): [number, number][] => Array.from({ length: 21 }, (_, i) => { const y = (i / 20) * 2 - 1, k = d * y, rib = 0.0015 * Math.exp(-Math.pow(k / 0.20, 2)), lip = 0.0011 * Math.pow(Math.abs(k), 8); return [0.0016 * (1 - k * k) - rib + lip - (d > 0 ? 0 : 0.0009), 0.0074 * k]; });
+    for (const s of [1, -1]) {
+      const a = new THREE.Group(), pts: THREE.Vector3[] = []; for (let i = 0; i <= 72; i++) { const t = Math.pow(i / 72, 1.5); pts.push(v3(s * (0.004 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40)); }
+      a.add(mesh(sweep([...arc(1), ...arc(-1)] as [number, number][], pts, v3(0, 1, 0), (u) => { const z = Math.pow(u, 1.5) * 0.40; return [1, z < 0.034 ? 0.62 + 1.05 * Math.sqrt(Math.max(0, z) / 0.034) + 0.20 * Math.abs(Math.sin(z * Math.PI / 0.0085)) - 0.60 * Math.max(0, z / 0.034 - 0.7) : Math.max(0.92, 1.49 - 11 * (z - 0.034))]; }), inox));
+      const gp = [0.60, 0.64, 0.72, 0.80, 0.84].map((t) => v3(s * (0.0075 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40));
+      a.add(mesh(sweep(circle(0.0052, 14), gp, v3(0, 1, 0), (t) => { const k = 0.78 + 0.30 * Math.sin(Math.PI * t); return [k * 0.8, k * 1.5]; }), wood)); this.tongs.add(a); this.tongArms.push(a);
+    }
     this.tongs.add(mesh(new THREE.TorusGeometry(0.006, 0.0012, 8, 20, Math.PI).rotateX(Math.PI / 2), steel, 0, 0, 0.40));
     this.root.add(this.tongs);
     // shovel: flat blade with raised sides, long rod, wooden grip. Blade edge at origin, blade width along z, pushes along x

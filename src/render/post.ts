@@ -40,7 +40,8 @@ export class Post {
     const off = vec2(h1.r.sub(0.5).add(h2.r.sub(0.5).mul(0.5)), h1.a.sub(0.5).add(h2.a.sub(0.5).mul(0.5))).mul(smoothstep(0.02, 0.45, path)).mul(this.haze).mul(0.0075).mul(this.q === 'baja' ? 0.7 : 1), hu = U.add(off);
     // five taps on the reduced-size effects buffer: removes the ray-march dither, keeps the tongues
     const fu = U.add(off.mul(0.6)), px = vec2(1).div(vec2(fx.size(0))), fxs = fx.sample(fu).mul(0.28).add(fx.sample(fu.add(px.mul(vec2(1.3, 0.5)))).mul(0.18)).add(fx.sample(fu.add(px.mul(vec2(-0.5, 1.3)))).mul(0.18)).add(fx.sample(fu.add(px.mul(vec2(-1.3, -0.5)))).mul(0.18)).add(fx.sample(fu.add(px.mul(vec2(0.5, -1.3)))).mul(0.18)); let col: N = vec4(aaTex.sample(hu).rgb.mul(fxs.a.oneMinus()).add(fxs.rgb), 1);
-    if (this.q !== 'baja') col = dof(col, this.prePass.getViewZNode(), this.focus, this.focusRange, this.bokeh);
+    // tools in the hand stay readable: blur toward the lens grows at a third of the rate
+    if (this.q !== 'baja') { const vz = this.prePass.getViewZNode() as N, near = this.focus.add(vz).max(0); col = dof(col, vz.sub(near.mul(0.66)), this.focus, this.focusRange, this.bokeh); }
     const ct = convertToTexture(col), bl = bloom(ct, 0.16, 0.55, 1.1); bl.smoothWidth.value = 1.2;
     let out: N = ct.rgb.add(bl.rgb).mul(this.exposure);
     // lens: gentle vignette, then AgX, then a restrained print grade

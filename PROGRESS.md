@@ -6,9 +6,10 @@ no external assets). Everything the player sees or hears is Rioplatense Spanish.
 ## Status: M0 done, M1 playable start to finish, being reviewed (embers, grill, one vacío)
 | Area | State |
 |---|---|
-| Simulation (`src/sim`) | Finished for M1. 38 tests pass (138 s on 4 busy cores). About 0.6-0.8 ms per 60 Hz step |
+| Simulation (`src/sim`) | Finished for M1. 44 tests pass in 10 files (about 95 s). About 0.6-0.8 ms per 60 Hz step |
 | Gameplay (`src/gameplay`) | A bot with real mouse/keyboard events salts, cooks, flips, rests, cuts and serves |
 | UI and dialogue (`src/ui`, `src/gameplay/dialogue`) | Integrated; 324 lines plus verdict phrases |
+| QA | Independent pass done, 20 of 23 findings fixed and the main ones re-checked on the production build |
 | Render, vfx, post (`src/render`, `src/vfx`) | Art pass done after critique round 1 (average 5/10); round 2 pending |
 | Audio (`src/audio`) | Integrated, measured from spectrograms; nobody has listened to it yet |
 
@@ -18,8 +19,9 @@ no external assets). Everything the player sees or hears is Rioplatense Spanish.
 - Low, medium and high presets exist, but only medium and low have been looked at in the real game.
 
 ## Next steps
-1. Fix what the independent QA pass finds; second art critique; work on the lowest score.
-2. Clip with sound (`tools/clip.cjs`), production build check, publish a playable build.
+1. Second art critique; work on the lowest score.
+2. Clip with sound (`tools/clip.cjs`), publish a playable build.
+   Open from QA: narrow windows push the far-left meat under the tool rail; the family goes quiet if nothing is touched for 7 minutes; `target` is always "a punto".
 3. Show M1 to the user and WAIT for their OK before M2 (all cuts, fire management, butcher shop).
 
 ## Commands
