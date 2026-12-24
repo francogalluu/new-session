@@ -200,3 +200,6 @@
   .eh-side { background: rgba(18, 8, 3, .8); }
 }
 @media (prefers-reduced-motion: reduce) { .eh *, .eh { animation: none !important; transition: none !important; } }
+
+@media (max-height: 520px) { .eh-paper { zoom: .84; } }
+@media (max-height: 430px) { .eh-paper { zoom: .7; } }

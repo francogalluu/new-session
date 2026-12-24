@@ -36,6 +36,12 @@ const LOADING = [
   'Discutiendo si va con tapa o sin tapa...', 'Preguntándole al tío Rubén. Fue un error.', 'Contando cuántos somos al final...', 'Explicándole a Pancho que todavía no...',
   'Haciendo de cuenta que la ensalada se ve rica...', 'Soplando el diario. El diario no quiere.',
 ];
+/** Storage can hold anything: keep only values the game understands. */
+function clean(o: unknown): Settings {
+  const s = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>, pick = <T extends string>(k: string, all: readonly T[], d: T): T => (all.includes(s[k] as T) ? s[k] as T : d);
+  const num = (k: string, a: number, b: number, d: number): number => (typeof s[k] === 'number' && Number.isFinite(s[k]) ? Math.min(b, Math.max(a, s[k])) : d);
+  return { calidad: pick('calidad', ['baja', 'media', 'alta'], DEFAULTS.calidad), volumen: num('volumen', 0, 1, DEFAULTS.volumen), sensibilidad: num('sensibilidad', 0.4, 2, DEFAULTS.sensibilidad), dificultad: pick('dificultad', ['facil', 'normal', 'dificil'], DEFAULTS.dificultad) };
+}
 const DEFAULTS: Settings = { calidad: 'alta', volumen: 0.8, sensibilidad: 1, dificultad: 'normal' };
 const STORE = 'el-asador.ajustes';
 const DIFF: Record<Settings['dificultad'], string> = {
@@ -74,7 +80,7 @@ export class Hud {
     this.cb = cb;
     let saved: Partial<Settings> = {};
     try { saved = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Settings>; } catch { /* first visit or storage blocked */ }
-    this._settings = { ...DEFAULTS, ...saved };
+    this._settings = clean(saved);
     this.el = h('div', 'eh'); this.el.lang = 'es-AR';
     this.live = h('div', 'eh-sr'); this.live.setAttribute('aria-live', 'polite');
     this.stage = h('div', 'eh-stage');
@@ -326,6 +332,8 @@ export class Hud {
   private key(e: KeyboardEvent): void {
     if (/^F\d/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.inMenu) {
+      // a key held from the game must not press a button that has just appeared
+      if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || performance.now() - this.menuAt < 400)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       e.stopImmediatePropagation();                    // game shortcuts stay asleep; native focus/enter/slider keys still work
       if (e.key === 'Escape' && this.menuBack && !e.repeat && performance.now() - this.menuAt > 80) { e.preventDefault(); this.menuBack(); return; }
       const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
@@ -336,6 +344,7 @@ export class Hud {
       }
       return;
     }
+    if (this.screen === 'play' && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { this.togglePause(true); this.menuAt = performance.now(); } return; }
     if (this.screen === 'play' && this.cur?.l.replies && !e.repeat) {
       const i = REPLY_KEYS.indexOf(e.key.toLowerCase());
       if (i >= 0 && i < this.cur.l.replies.length) { e.preventDefault(); e.stopImmediatePropagation(); this.answer(i); }

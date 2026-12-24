@@ -11,7 +11,7 @@ import { Vfx } from '../vfx/vfx';
 import type { Snapshot } from '../shared/protocol';
 const { uniform, positionWorldDirection, vec3 } = tsl;
 
-export interface ViewOpts { quality: Quality; forceWebGL?: boolean; onProgress?: (p: number) => void | Promise<void>; }
+export interface ViewOpts { onLost?: () => void; quality: Quality; forceWebGL?: boolean; onProgress?: (p: number) => void | Promise<void>; }
 const nap = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Owns the renderer and everything visible. Knows nothing about gameplay rules. */
@@ -24,7 +24,7 @@ export class View {
 
   static async create(canvas: HTMLCanvasElement, o: ViewOpts): Promise<View> {
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: o.forceWebGL ?? false, powerPreference: 'high-performance' });
-    await renderer.init(); const dev = (renderer.backend as unknown as { device?: GPUDevice }).device; void dev?.lost.then((i) => console.error('GPU device lost', i.reason, i.message)); dev?.addEventListener('uncapturederror', (e) => console.error('GPU error', (e as GPUUncapturedErrorEvent).error.message.slice(0, 900)));
+    await renderer.init(); const dev = (renderer.backend as unknown as { device?: GPUDevice }).device; void dev?.lost.then((i) => { console.error('GPU device lost', i.reason, i.message); if (i.reason !== 'destroyed') o.onLost?.(); }); canvas.addEventListener('webglcontextlost', () => o.onLost?.()); dev?.addEventListener('uncapturederror', (e) => console.error('GPU error', (e as GPUUncapturedErrorEvent).error.message.slice(0, 900)));
     renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     const v = new View(renderer, o.quality), p = async (x: number) => { await o.onProgress?.(x); await nap(); };
     await p(0.05); v.noise = makeNoise(); await p(0.2);

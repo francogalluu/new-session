@@ -13,7 +13,7 @@ export class MeatView {
   readonly group = new THREE.Group();           // world pose
   readonly body = new THREE.Group();            // flip + thickness offset
   private skinA: THREE.DataTexture; private skinB: THREE.DataTexture; private vox: THREE.Data3DTexture;
-  private shrink = uniform(1); private plump = uniform(1); private curl = uniform(0); private flipSign = uniform(1);
+  private shrink = uniform(1); private plump = uniform(1); private curl = uniform(0); private flipSign = uniform(1); private rug = uniform(0.4);
   private cutX = uniform(10); private cutSide = uniform(1); private time: N;
   readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = [];
   private detail: [Baked, Baked]; readonly thickness: number;
@@ -56,8 +56,20 @@ export class MeatView {
     });
   }
 
+  /** Bulge of a face in metres at local (x,z): slack muscle when raw, tight lumps and cross-grain puckers once it has contracted. Looks only; the solver keeps its own thickness. */
+  private bulge(x: N, z: N, face: N): N {
+    const t = this.mats.noise.tile, o = face.mul(0.41).add(0.13), n = (sx: number, sz: number, k: number, l: number) => texture(t, vec2(x.mul(sx).add(o.mul(k)), z.mul(sz).add(o.mul(k + 1)))).level(l).r.sub(0.5);
+    const pucker = n(5.2, 1.9, 2, 3.4), lump = n(1.9, 2.6, 1, 3.0), cord = n(0.9, 6.5, 3, 3.2);
+    return lump.mul(0.020).add(cord.mul(0.006)).add(pucker.mul(0.011).mul(this.rug)).mul(this.rug.mul(0.65).add(0.35));
+  }
+  /** Same offset for skin and cut face, so the section always meets the rim. */
+  private lumpy(p: N): N {
+    const t = this.mats.noise.tile, w = p.y.div(this.thickness).clamp(0, 1), r = vec2(p.x.div(VACIO.length * 0.5), p.z.div(VACIO.width * 0.5)), e = smoothstep(0.35, 1.0, r.x.mul(r.x).add(r.y.mul(r.y)).sqrt());
+    const j = texture(t, vec2(p.x.mul(1.1).add(0.61), p.z.mul(1.1).add(0.17))).level(4).ra.sub(0.5).add(texture(t, vec2(p.x.mul(3.1), p.z.mul(3.1))).level(4).ra.sub(0.5).mul(0.28)).mul(e).mul(0.048).mul(this.rug.mul(0.5).add(0.5));
+    return vec3(p.x.add(j.x), p.y.add(this.bulge(p.x, p.z, float(1)).mul(w)).sub(this.bulge(p.x, p.z, float(0)).mul(w.oneMinus())), p.z.add(j.y));
+  }
   private deform(): N {
-    const p = positionGeometry, r = vec2(p.x.div(VACIO.length * 0.5), p.z.div(VACIO.width * 0.5)), r2 = r.x.mul(r.x).mul(0.8).add(r.y.mul(r.y).mul(0.55));
+    const p = this.lumpy(positionGeometry).toVar(), r = vec2(p.x.div(VACIO.length * 0.5), p.z.div(VACIO.width * 0.5)), r2 = r.x.mul(r.x).mul(0.8).add(r.y.mul(r.y).mul(0.55));
     return vec3(p.x.mul(this.shrink), p.y.mul(this.plump).add(r2.mul(r2).mul(this.curl).mul(this.flipSign)), p.z.mul(this.shrink));
   }
 
@@ -71,7 +83,7 @@ export class MeatView {
     const sm = (tx: N, c: N) => { const o = vec2(0.6 / SKIN_W, 0.3 / SKIN_H); return texture(tx, c.add(o)).add(texture(tx, c.sub(o))).add(texture(tx, c.add(vec2(o.x, o.y.negate())))).add(texture(tx, c.add(vec2(o.x.negate(), o.y)))).mul(0.25); };
     const A = sm(this.skinA, at).toVar(), B = sm(this.skinB, at).toVar(), mark = texture(this.skinB, mq.add(vec2(1.6 / SKIN_W, 0))).b.add(texture(this.skinB, mq.sub(vec2(1.6 / SKIN_W, 0))).b).add(texture(this.skinB, mq).b).div(3).toVar(), cA = texture(this.skinA, mq);
     const tMax = A.r.mul(510), n1 = texture(t, q.mul(vec2(3.1, 1.9))).r, n2 = texture(t, q.mul(vec2(13, 8))), n3 = texture(t, q.mul(vec2(41, 25)));
-    const wet = A.g.toVar(), brown = mix(A.b, cA.b, 0.5).toVar(), char = mix(A.a, cA.a, 0.6).toVar(), oil = B.r, bub = B.g, salt = B.a;
+    const wet = A.g.toVar(), brown = mix(A.b, cA.b, 0.5).max(sm(this.skinA, mix(at, vec2(0.5, face.add(0.5).mul(0.5)), 0.16)).b.mul(0.85).mul(smoothstep(0.05, 0.45, rim))).toVar(), char = mix(A.a, cA.a, 0.6).toVar(), oil = B.r, bub = B.g, salt = B.a;
     // -------- colour ladder --------
     const rawM = mix(vec3(0.095, 0.0045, 0.0065), vec3(0.285, 0.028, 0.027), fib.mul(0.85).add(n1.mul(0.35))), rawF = mix(vec3(0.50, 0.305, 0.185), vec3(0.72, 0.565, 0.385), lobe.mul(0.9).add(n1.mul(0.4))).mul(mix(vec3(0.80, 0.36, 0.30), vec3(1, 1, 1), smoothstep(0.40, 1.05, fat.mul(0.72).add(n2.r.mul(0.30)).add(lobe.mul(0.18)))));
     const silC = vec3(0.56, 0.30, 0.29);
@@ -94,20 +106,21 @@ export class MeatView {
     const pool = smoothstep(0.40, 0.66, n1.mul(0.45).add(n2.r.mul(0.35)).add(hgt.oneMinus().mul(0.35)).add(oil.mul(0.35)).sub(0.12)).toVar();
     const bp = vec2(q.x.mul(VACIO.length), q.y.mul(VACIO.width)), cellA = this.bubbles(bp.mul(210), 0), cellB = this.bubbles(bp.mul(380).add(7.3), 1), act = bub.mul(den);
     const bA = cellA.z.mul(smoothstep(0.92, 0.35, cellA.w.add(act.oneMinus().mul(0.9)))), bB = cellB.z.mul(smoothstep(0.98, 0.35, cellB.w.add(act.oneMinus().mul(0.8))));
-    const dryB = smoothstep(0.35, 0.9, brown).mul(den); const film = wet.mul(den.oneMinus()).mul(0.95).mul(pool.mul(0.55).add(0.45)).add(oil.mul(pool).mul(0.55)).add(bA.add(bB).mul(0.45)).add(wet.mul(den).mul(0.35).mul(pool)).add(dryB.mul(pool).mul(0.80)).mul(ch.mul(fat.mul(0.6).oneMinus()).oneMinus()).clamp(0, 1).toVar();
+    const dryB = smoothstep(0.35, 0.9, brown).mul(den); const film = wet.mul(den.oneMinus()).mul(0.95).mul(pool.mul(0.55).add(0.45)).add(oil.mul(pool).mul(0.55)).add(bA.add(bB).mul(0.45)).add(wet.mul(den).mul(0.35).mul(pool)).add(dryB.mul(pool.mul(pool)).mul(0.62)).mul(ch.mul(fat.mul(0.6).oneMinus()).oneMinus()).clamp(0, 1).toVar();
     // salt: coarse parrillera crystals that sit proud, then dissolve as juice comes up
     const sc = this.bubbles(bp.mul(300).add(3.1), 2), crystal = sc.z.mul(step(sc.w, salt.mul(smoothstep(0.38, 0.68, n2.r.mul(0.6).add(n1.mul(0.45)))).mul(0.85).mul(den.mul(0.72).oneMinus()))).mul(step(0.01, salt)).toVar();
     col = mix(col, mix(vec3(0.74, 0.72, 0.69).mul(mix(float(1), 0.42, brown)), vec3(0.045, 0.036, 0.03), ch), crystal.mul(mix(float(0.92), 0.5, wet)));
     // -------- normals: low-frequency for diffuse (poor man's SSS), full detail on the coat --------
     const nL = normalLocal, up = face.mul(2).sub(1), T = cross(vec3(0, 0, 1).mul(up), nL).mul(up).normalize(), Bz = cross(nL, T).mul(-1);
     const relief = texture(this.mats.tex.stone.n, q.mul(vec2(1.1, 0.62)).add(0.2)).xy, wr = texture(this.mats.tex.clay.n, q.mul(vec2(2.4, 1.4))).xy, dry = smoothstep(0.15, 0.9, brown).toVar();
-    const base = dn.xy.mul(mix(float(0.35), 1, smoothstep(0.45, 0.9, abs(normalGeometry.y)))).add(relief.mul(1.0)), flank = smoothstep(0.55, 0.92, abs(normalGeometry.y)).toVar(), crust = wr.mul(dry.mul(0.95)).mul(flank), beads = cellA.xy.mul(bA).add(cellB.xy.mul(bB)).mul(0.9).add(sc.xy.mul(crystal).mul(1.8));
+    const E = 0.004, gx = positionGeometry.x, gz = positionGeometry.z, h0 = this.bulge(gx, gz, face), swell = vec2(this.bulge(gx.add(E), gz, face).sub(h0), this.bulge(gx, gz.add(E), face).sub(h0)).div(-E).mul(smoothstep(0.3, 0.8, abs(normalGeometry.y))).toVar();
+    const base = swell.add(dn.xy.mul(mix(float(0.35), 1, smoothstep(0.45, 0.9, abs(normalGeometry.y)))).add(relief.mul(1.0))), flank = smoothstep(0.55, 0.92, abs(normalGeometry.y)).toVar(), crust = wr.mul(dry.mul(0.95)).mul(flank), beads = cellA.xy.mul(bA).add(cellB.xy.mul(bB)).mul(0.9).add(sc.xy.mul(crystal).mul(1.8));
     const pert = (v: N) => nL.add(vec3(1, 0, 0).mul(v.x)).add(vec3(0, 0, 1).mul(v.y)).normalize();
     const world = (n: N) => modelWorldMatrix.mul(vec4(n, 0)).xyz.normalize();
     const nd = world(pert(base.mul(mix(float(0.75), 1.25, den)).add(crust).add(sc.xy.mul(crystal)))), nc = world(pert(base.mul(mix(float(0.80), 1.15, den)).mul(pool.mul(0.45).oneMinus()).add(crust.mul(0.6)).add(beads)));
     void T; void Bz; void vol; void rim; void abs; void sin; void positionLocal; void normalGeometry;
     const rough = mix(mix(mix(float(0.50), 0.44, fat), 0.70, dry), 0.93, ch).sub(oil.mul(0.12)).add(n3.r.sub(0.5).mul(0.14)).sub(crystal.mul(0.15));
-    const m = this.mats.make({ color: col, rough, normalW: nd, coat: film, coatRough: mix(float(0.27), 0.20, oil).add(n2.r.sub(0.5).mul(0.20)), coatNormalW: nc,
+    const m = this.mats.make({ color: col, rough, normalW: nd, coat: film, coatRough: mix(float(0.24), 0.15, oil.max(dryB.mul(0.6))).add(n2.r.sub(0.5).mul(0.16)), coatNormalW: nc,
       ao: mix(float(0.62), 1, smoothstep(0.15, 0.65, hgt.add(fat.mul(0.2)))) }) as N;
     m.positionNode = this.deform();
     m.maskNode = side === 1 ? positionGeometry.x.lessThan(this.cutX) : positionGeometry.x.greaterThanEqual(this.cutX);
@@ -134,16 +147,20 @@ export class MeatView {
     const raw = vec3(0.30, 0.020, 0.022), rare = vec3(0.47, 0.060, 0.045), med = vec3(0.50, 0.110, 0.080), pink = vec3(0.46, 0.155, 0.105), grey = vec3(0.30, 0.150, 0.090), crust = vec3(0.085, 0.028, 0.012);
     let c = mix(raw, rare, smoothstep(38, 50, T)); c = mix(c, med, smoothstep(50, 58, T)); c = mix(c, pink, smoothstep(57, 65, T)); c = mix(c, grey, smoothstep(63, 76, T)); c = mix(c, vec3(0.19, 0.105, 0.062), smoothstep(84, 100, T)); c = mix(c, crust, smoothstep(112, 165, T));
     c = c.mul(mix(float(0.74), 1.22, smoothstep(0.32, 0.68, bun))).mul(mix(float(0.86), 1.12, smoothstep(0.35, 0.65, fine)));
-    const F = smoothstep(0.35, 0.65, fat.add(n2.r.sub(0.5).mul(0.35))).max(seam.mul(0.85)); c = mix(c, mix(vec3(0.74, 0.60, 0.45), vec3(0.60, 0.36, 0.13), smoothstep(60, 130, T)), F);
-    const f = this.mats.box(positionWorld, tsl.normalWorld), bump = vec2(bun.sub(0.5).mul(0.55).add(fine.sub(0.5).mul(0.30)), n.r.sub(0.5).mul(0.35)).mul(0.9), nW = this.mats.perturb(tsl.normalWorld, f.T, f.B, bump);
-    const m = this.mats.make({ color: c, rough: float(0.52).sub(juice.mul(0.18)), normalW: nW, coat: smoothstep(0.15, 0.7, juice).mul(mix(float(0.45), 1, smoothstep(0.30, 0.6, n.r))), coatRough: float(0.20), coatNormalW: nW }) as N;
-    const p = positionGeometry; m.positionNode = vec3(p.x.mul(this.shrink), p.y.mul(this.plump), p.z.mul(this.shrink));
+    // the seared line at both skins comes from the browning the solver stored there
+    const skinAt = (fc: number) => texture(this.skinA, vec2(u, q.x.clamp(0.004, 0.996).add(fc).mul(0.5))), line = (d: N, a: N) => smoothstep(float(0.030).add(n.r.sub(0.5).mul(0.05)).add(a.b.mul(0.035)), 0.0, d).mul(smoothstep(0.08, 0.55, a.b.max(a.a)));
+    const sear = line(q.y.oneMinus(), skinAt(1)).max(line(q.y, skinAt(0))).toVar();
+    const F = smoothstep(0.35, 0.65, fat.add(n2.r.sub(0.5).mul(0.35))).max(seam.mul(0.85)); c = mix(c, mix(vec3(0.74, 0.60, 0.45), vec3(0.60, 0.36, 0.13), smoothstep(60, 130, T)), F); c = mix(c, mix(vec3(0.060, 0.021, 0.009), vec3(0.17, 0.062, 0.018), F), sear.mul(0.92));
+    const f = this.mats.box(positionWorld, tsl.normalWorld), bump = vec2(bun.sub(0.5).mul(0.55).add(fine.sub(0.5).mul(0.30)), n.r.sub(0.5).mul(0.45)).add(texture(t, q.mul(vec2(23, 5))).ra.sub(0.5).mul(0.5)).mul(1.15), nW = this.mats.perturb(tsl.normalWorld, f.T, f.B, bump);
+    const m = this.mats.make({ color: c, rough: float(0.52).sub(juice.mul(0.18)), normalW: nW, coat: smoothstep(0.10, 0.6, juice).mul(mix(float(0.30), 1, smoothstep(0.38, 0.56, n.r))).mul(sear.oneMinus()), coatRough: float(0.14), coatNormalW: nW }) as N;
+    const p = this.lumpy(positionGeometry).toVar(); m.positionNode = vec3(p.x.mul(this.shrink), p.y.mul(this.plump), p.z.mul(this.shrink));
     return m as THREE.Material;
   }
 
   update(s: Snapshot): void {
     (this.skinA.image.data as Uint8Array).set(s.skinA); this.skinA.needsUpdate = true;
     (this.skinB.image.data as Uint8Array).set(s.skinB); this.skinB.needsUpdate = true;
+    const b = Math.max(...s.meat.brown); this.rug.value = 0.35 + 0.65 * Math.min(1, b * 1.6);
     this.shrink.value = s.meat.shrink; this.plump.value = s.meat.plump; this.curl.value = Math.max(-0.004, Math.min(0.02, s.meat.curl));
   }
   setVox(v: VoxAnswer, fatOf: (i: number) => number): void {

@@ -40,16 +40,19 @@ export class Game {
     if (this.phase === 'titulo') this.v.meat.group.visible = true;
   }
   // ------------------------------------------------------------ input
+  private off = new AbortController();
+  dispose(): void { this.off.abort(); }
   bind(el: HTMLElement): void {
-    el.addEventListener('pointermove', (e) => { this.pointer(e, el); }); el.addEventListener('pointerdown', (e) => { this.pointer(e, el); el.setPointerCapture?.(e.pointerId); if (e.button === 2) this.flip(); else this.press(); }); const up = () => this.release(); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('wheel', (e) => { e.preventDefault(); if (!this.playing) return; if (this.held) { this.pose.yaw += Math.sign(e.deltaY) * 0.16; } else this.crank(-Math.sign(e.deltaY) * 0.0125); }, { passive: false });
-    window.addEventListener('keydown', (e) => { if (e.repeat || !this.playing || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(), T: Tool[] = ['pinza', 'pala', 'sal', 'abanico', 'mano', 'cuchillo']; if (k >= '1' && k <= '6') this.setTool(T[+k - 1]!); else if (k === 'f') this.flip(); else if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { const V: ViewName[] = ['brasas', 'parrilla', 'tabla'], i = V.indexOf(this.view3) + (k === 'q' || k === 'arrowleft' ? -1 : 1); this.setView(V[clamp(i, 0, 2)]!); } else if (k === 'l') this.log(); else if (k === 'enter' && this.phase === 'cortando' && this.cutX !== null) this.serve(); this.keys.add(k); });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); window.addEventListener('blur', () => { this.keys.clear(); this.release(); });
+    const signal = this.off.signal, O = { signal };
+    el.addEventListener('pointermove', (e) => { this.pointer(e, el); if (e.button === 2 && e.buttons & 2) this.flip(); else if (e.button === 0 && !(e.buttons & 1)) this.release(); }, O); el.addEventListener('pointerdown', (e) => { this.pointer(e, el); el.setPointerCapture?.(e.pointerId); if (e.button === 2) this.flip(); else this.press(); }, O); const up = () => this.release(); el.addEventListener('pointerup', up, O); el.addEventListener('pointercancel', up, O); el.addEventListener('contextmenu', (e) => e.preventDefault(), O);
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (!this.playing) return; if (this.held) { this.pose.yaw += Math.sign(e.deltaY) * 0.16; } else this.crank(-Math.sign(e.deltaY) * 0.0125); }, { passive: false, signal });
+    window.addEventListener('keydown', (e) => { if (e.repeat || !this.playing || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(), T: Tool[] = ['pinza', 'pala', 'sal', 'abanico', 'mano', 'cuchillo']; if (k >= '1' && k <= '6') this.setTool(T[+k - 1]!); else if (k === 'f') this.flip(); else if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { const V: ViewName[] = ['brasas', 'parrilla', 'tabla'], i = V.indexOf(this.view3) + (k === 'q' || k === 'arrowleft' ? -1 : 1); this.setView(V[clamp(i, 0, 2)]!); } else if (k === 'l') this.log(); else if (k === 'enter' && this.phase === 'cortando' && this.cutX !== null) this.serve(); this.keys.add(k); }, O);
+    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()), O); window.addEventListener('blur', () => { this.keys.clear(); this.release(); }, O);
   }
   private pointer(e: PointerEvent, el: HTMLElement): void { const r = el.getBoundingClientRect(); this.aim(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1); }
   aim(x: number, y: number): void { this.mx = clamp(x, -1, 1); this.my = clamp(y, -1, 1); }
   get playing(): boolean { return !this.paused && this.phase !== 'titulo' && this.phase !== 'final'; }
-  private point(y: number): THREE.Vector3 { this.ray.setFromCamera(_v2.set(this.mx, -this.my), this.v.camera); this.plane.constant = -y; return this.ray.ray.intersectPlane(this.plane, this.hit) ?? this.hit.set(0, y, 0); }
+  private point(y: number): THREE.Vector3 { this.ray.setFromCamera(_v2.set(this.mx, -this.my), this.v.camera); this.plane.constant = -y; this.ray.ray.intersectPlane(this.plane, this.hit); this.hit.y = y; return this.hit; } // looking above the horizon keeps the last point
   private act(a: string): void { this.acts.push(a); this.lastAct = this.realT; }
 
   // ------------------------------------------------------------ verbs
@@ -57,7 +60,7 @@ export class Game {
   setTool(t: Tool): void { if (this.held) this.drop(); this.handT = -1; this.tool = t; this.hud.setTool(t); this.audio?.play('click'); const w = TOOL_VIEW[t]; if (w && w !== this.view3 && !(t === 'cuchillo' && this.pose.place !== 'tabla')) this.setView(w); this.lastRake = null; }
   setView(w: ViewName): void { this.view3 = w; this.rig.shot = w; this.hud.setView(w); }
   crank(dh: number): void { const h = clamp(this.grillH + dh, GRILL.minH, GRILL.maxH); if (h === this.grillH) return; this.acts.push(h > this.grillH ? 'crank_up' : 'crank_down'); this.lastAct = this.realT; this.grillH = h; this.sim.send({ t: 'grill', h }); this.audio?.play('manivela', 0.69, 1.4, 0.3, 0.7); }
-  log(): void { this.sim.send({ t: 'log' }); this.act('log'); this.audio?.play('leno', -0.78, 1.0, 0); this.v.vfx.spark(-0.78, 1.02, 0, 14, 1.1); }
+  log(): void { if (this.sim.latest.bed.logsBurning >= 8) { this.note('No entra más leña en el brasero. Esperá que baje.'); return; } this.sim.send({ t: 'log' }); this.act('log'); this.audio?.play('leno', -0.78, 1.0, 0); this.v.vfx.spark(-0.78, 1.02, 0, 14, 1.1); }
   setSpeed(x: 1 | 2): void { this.speed = x; this.sim.send({ t: 'speed', scale: x }); this.hud.setSpeed(x); }
   private onMeat(p: THREE.Vector3, pad = 0): { u: number; v: number } | null { const [u, v] = this.toUV(p.x, p.z); return outline(VACIO, u, v) > -0.06 - pad ? { u, v } : null; }
   private toUV(x: number, z: number): [number, number] { const s = this.sim.latest.meat.shrink, dx = x - this.sx.x, dz = z - this.sz.x, c = Math.cos(this.yaw.x), n = Math.sin(this.yaw.x), lx = dx * c - dz * n, lz = (dx * n + dz * c) * (this.pose.flipped ? -1 : 1); return [lx / (VACIO.length * s) + 0.5, lz / (VACIO.width * s) + 0.5]; }
@@ -65,32 +68,34 @@ export class Game {
 
   press(): void {
     if (!this.playing) return; this.down = true; const p = this.point(this.meatY + 0.02);
-    if (this.tool === 'pinza' && this.flipT < 0 && this.cutX === null && this.onMeat(p, 0.1)) { this.held = true; this.grab.set(this.sx.x - p.x, this.sz.x - p.z); this.audio?.play('tenazas', p.x, p.y, p.z, 0.8); this.act('lift'); this.sendPose('aire'); }
+    if (this.tool === 'pinza' && this.flipT < 0 && this.cutX === null && this.onMeat(p, 0.1)) { this.held = true; this.from = this.pose.place; this.grab.set(this.sx.x - p.x, this.sz.x - p.z); this.audio?.play('tenazas', p.x, p.y, p.z, 0.8); this.act('lift'); this.sendPose('aire'); }
     else if (this.tool === 'mano' && this.view3 !== 'tabla') { this.handT = 0; this.act('hand'); }
     else if (this.tool === 'cuchillo') this.cut(p);
   }
   release(): void { this.down = false; this.lastRake = null; if (this.held) this.drop(); if (this.handT >= 0) { const h = this.handT; this.handT = -1; if (h > 0.4) this.hud.handTest(Math.round(h * 10) / 10); } }
   private sendPose(place: MeatPose['place']): void { this.sim.send({ t: 'pose', pose: { ...this.pose, place } }); }
   private drop(): void {
-    this.held = false; const x = this.sx.x, z = this.sz.x, onBoard = x > 0.72, hl = VACIO.length / 2 - 0.05, hw = VACIO.width / 2 - 0.04;
-    if (onBoard) { this.pose.place = 'tabla'; this.pose.x = clamp(x, BOARD.x - 0.05, BOARD.x + 0.05); this.pose.z = clamp(z, BOARD.z - 0.03, BOARD.z + 0.05); if (this.placedReal > 20) { this.phase = 'reposo'; this.restStart = this.sim.latest.simTime; this.wasCooked = true; } this.setView('tabla'); this.act('board'); this.audio?.play('apoyar', x, BOARD.y, z, 0.45); }
+    this.held = false; const x = this.sx.x, z = this.sz.x, onBoard = x > 0.66, hl = VACIO.length / 2 - 0.05, hw = VACIO.width / 2 - 0.04;
+    if (onBoard) { this.pose.place = 'tabla'; this.pose.x = clamp(x, BOARD.x - 0.05, BOARD.x + 0.05); this.pose.z = clamp(z, BOARD.z - 0.03, BOARD.z + 0.05); if (this.placedReal > 20) { if (this.phase !== 'reposo' || this.from !== 'tabla') this.restStart = this.sim.latest.simTime; this.phase = 'reposo'; this.wasCooked = true; } else this.phase = 'previa'; this.setView('tabla'); this.act('board'); this.audio?.play('apoyar', x, BOARD.y, z, 0.45); }
     else { this.pose.place = 'parrilla'; this.pose.x = clamp(x, GRILL.x0 + hl, GRILL.x1 - hl); this.pose.z = clamp(z, GRILL.z0 + hw, GRILL.z1 - hw); if (this.phase !== 'cocinando') { this.phase = 'cocinando'; } if (this.view3 === 'tabla') this.setView('parrilla'); this.act('place'); this.audio?.play('apoyar', x, 1.05, z, 0.9); this.rig.shake = 0.25; }
     this.sendPose(this.pose.place);
   }
-  flip(): void { if (!this.playing || this.flipT >= 0 || this.cutX !== null) return; if (this.tool !== 'pinza') this.setTool('pinza'); this.flipT = 0; this.flipFrom = this.pose.flipped; this.flips++; this.act('flip'); this.audio?.play('girar', this.sx.x, this.meatY, this.sz.x, 0.9); this.sendPose('aire'); }
+  flip(): void { if (!this.playing || this.flipT >= 0 || this.cutX !== null) return; if (this.tool !== 'pinza') this.setTool('pinza'); this.flipT = 0; this.flipFrom = this.pose.flipped; if (this.pose.place !== 'tabla') { this.flips++; this.act('flip'); } this.audio?.play('girar', this.sx.x, this.meatY, this.sz.x, 0.9); this.sendPose('aire'); }
   cut(p: THREE.Vector3): void {
-    if (this.pose.place !== 'tabla' || !this.wasCooked) { this.hint('Primero cocinala: el cuchillo es para el final.'); return; } if (this.cutX !== null) return; const h = this.onMeat(p, 0.05); if (!h) return;
+    if (this.pose.place !== 'tabla' || !this.wasCooked) { this.note(this.pose.place === 'tabla' ? 'Primero cocinala: el cuchillo es para el final.' : 'Llevala a la tabla y ahí la cortás.'); return; } if (this.cutX !== null) return; const h = this.onMeat(p, 0.05); if (!h) return;
     this.cutX = clamp((h.u - 0.5) * VACIO.length, -0.12, 0.13); this.phase = 'cortando'; this.rested = this.sim.latest.simTime - this.restStart; this.act('cut'); this.audio?.play('cuchillo', p.x, p.y, p.z, 1); this.open = 0;
     void this.sim.vox().then((x: VoxAnswer) => { this.v.meat.setVox(x, (i) => fatAt(VACIO, ((i % VOX_X) + 0.5) / VOX_X, ((((i / VOX_X) | 0) % VOX_Y) + 0.5) / VOX_Y, (((i / (VOX_X * VOX_Y)) | 0) + 0.5) / VOX_Z)); this.v.meat.setCut(this.cutX); this.rig.shot = 'corte'; });
   }
   serve(): void { if (this.phase === 'final') return; this.phase = 'final'; this.finalT = 0; this.rig.shot = 'veredicto'; this.hint(null); }
 
   // ------------------------------------------------------------ frame
-  private hint(t: string | null): void { const k = t ?? ''; if (k !== this.hintKey) { this.hintKey = k; this.hud.hint(t); } }
+  /** A short answer to something the player just tried; the tutorial waits for it. */
+  private note(t: string): void { this.hint(null); this.hint(t); this.noteT = this.realT + 3.2; }
+  private hint(t: string | null): void { if (this.realT < this.noteT) return; const k = t ?? ''; if (k !== this.hintKey) { this.hintKey = k; this.hud.hint(t); } }
   private tutorial(s: Snapshot): void {
     const m = s.meat, up = this.pose.flipped ? 0 : 1, dn = 1 - up; let t: string | null = null;
     if (this.phase === 'previa') t = m.saltG < 4 && !this.salted ? 'Elegí la sal (3) y mantené apretado sobre el vacío para salarlo. O llevalo directo al fuego.' : 'Con la pinza (1), arrastrá el vacío desde la tabla hasta la parrilla.';
-    else if (this.phase === 'cocinando') { if (this.pose.place === 'parrilla') { if (s.flares.length && s.flares[0]!.s > 0.35) t = '¡Se prendió la grasa! Subí la parrilla con la rueda o corré la carne.'; else if (m.char[dn] > 0.22) t = 'Se está quemando abajo: dala vuelta (F) o subí la parrilla.'; else if (s.bed.massUnderGrill < 1.0 && this.placedReal > 40) t = 'Quedan pocas brasas: con la pala (2) arrastralas desde el brasero.'; else if (this.placedReal < 14) t = 'La rueda del mouse sube y baja la parrilla. Con la mano (5) medís el calor.'; else if (this.flips === 0 && m.brown[dn] > 0.42) t = 'Ya huele a asado: dala vuelta con F o clic derecho.'; else if (m.coreC > 55) t = 'Está para sacarla: arrastrala hacia la derecha, hasta la tabla, y dejala descansar.'; } }
+    else if (this.phase === 'cocinando') { if (this.pose.place === 'parrilla') { if (s.flares.length && s.flares[0]!.s > 0.35) t = '¡Se prendió la grasa! Subí la parrilla con la rueda o corré la carne.'; else if (m.char[dn] > 0.22 && m.char[up] > 0.22) t = 'Se quemó de los dos lados: sacala ya, hacia la derecha, a la tabla.'; else if (m.char[dn] > 0.22) t = 'Se está quemando abajo: dala vuelta (F) o subí la parrilla.'; else if (m.coreC > 56 && this.flips > 0) t = 'Está para sacarla: arrastrala hacia la derecha, hasta la tabla, y dejala descansar.'; else if (s.bed.massTotal < 0.7 && s.bed.logsBurning === 0) t = 'Se murió el fuego: tirá un leño al brasero con la L y esperá las brasas.'; else if (s.bed.massUnderGrill < 1.0 && this.placedReal > 40) t = 'Quedan pocas brasas: con la pala (2) arrastralas desde el brasero.'; else if (this.placedReal < 14) t = 'La rueda del mouse sube y baja la parrilla. Con la mano (5) medís el calor.'; else if (this.flips === 0 && m.brown[dn] > 0.42) t = 'Ya huele a asado: dala vuelta con F o clic derecho.'; else if (m.coreC > 60) t = 'Está para sacarla: arrastrala hacia la derecha, hasta la tabla, y dejala descansar.'; } }
     else if (this.phase === 'reposo') t = s.simTime - this.restStart < 150 ? 'Dejala descansar un cachito, que se acomodan los jugos.' : 'Agarrá el cuchillo (6) y cortá el vacío por donde quieras.';
     else if (this.phase === 'cortando' && this.cutX !== null && this.open > 0.9) t = 'Mirá ese corte. Enter para servir en la mesa.';
     this.hint(t);
@@ -116,6 +121,9 @@ export class Game {
     // cut opening
     if (this.cutX !== null) { this.open = Math.min(1, this.open + dt * 0.9); const e = 1 - Math.pow(1 - this.open, 3); V.meat.setOpen(e); }
     if (this.pose.place === 'parrilla' && !this.held && this.phase === 'cocinando') this.placedReal += dt;
+    this.coreMax = Math.max(this.coreMax, s.meat.coreC);
+    // hard: gusts fan the coals where they please, so they flare hot and burn out sooner
+    if (this.hud.settings.dificultad === 'dificil' && this.phase === 'cocinando') { this.gustT -= dt; if (this.gustT < 0) { const n = Math.floor(this.realT * 7) * 0.618; this.gustX = GRILL.x0 + (n % 1) * (GRILL.x1 - GRILL.x0); this.gustN = 14; this.gustT = 9 + ((n * 3.7) % 1) * 12; this.audio?.play('soplar', this.gustX, 1, 0.1, 0.8); } if (this.gustN > 0 && fresh) { this.gustN--; this.sim.send({ t: 'blow', x: this.gustX, z: 0, strength: 1 }); } }
     const fl = s.flares.some((f) => f.s > 0.3); if (fl && !this.flaring) { this.flares++; this.rig.shake = 0.5; } this.flaring = fl;
     // camera + lens
     const f = this.view3 === 'brasas' ? _f.set(this.hx.x * 0.4, 0.86, 0.12) : _f.set(this.sx.x, this.meatY + 0.03, this.sz.x + 0.03); this.rig.update(dt, this.time, this.mx, this.my, this.phase === 'titulo' ? _f.set(0.1, 1.06, 0) : f); V.post.focus.value = this.rig.focus; V.post.bokeh.value = this.rig.bokeh; V.post.focusRange.value = 0.55 + this.rig.focus * 0.35;
@@ -127,9 +135,9 @@ export class Game {
       const line = this.dir.update({ snap: s, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: this.flips, tool: this.tool, upFace: this.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: this.placedReal > 0 ? this.placedReal : null, actions: this.acts }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.hud.say(line);
     }
     this.dtTalk += dt;
-    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { const v = makeVerdict(s.meat, { target: 'punto', realSeconds: this.realT, flips: this.flips, flares: this.flares, rested: this.rested, evenness: 1 - clamp(Math.abs(s.meat.brown[0] - s.meat.brown[1]) * 1.3 + Math.abs(s.meat.char[0] - s.meat.char[1])) }); this.hud.verdict(v); if (v.applause) this.audio?.play('aplauso'); } }
+    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { const v = makeVerdict(s.meat, { target: 'punto', realSeconds: this.realT, flips: this.flips, flares: this.flares, rested: this.rested, coreMax: this.coreMax, hard: this.hud.settings.dificultad === 'dificil', evenness: 1 - clamp(Math.abs(s.meat.brown[0] - s.meat.brown[1]) * 1.3 + Math.abs(s.meat.char[0] - s.meat.char[1])) }); this.hud.verdict(v); if (v.applause) this.audio?.play('aplauso'); } }
   }
-  private dtTalk = 0;
+  private dtTalk = 0; private noteT = -1; private from: MeatPose['place'] = 'tabla'; private coreMax = 0; private gustT = 12; private gustX = 0; private gustN = 0;
   reply(id: string): void { const l = this.dir.reply(id); if (l) this.hud.say(l); }
 
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {

@@ -11,6 +11,8 @@ export interface VerdictExtra {
   flares: number;       // flare-up episodes
   rested: number;       // simulated seconds on the board before the first cut
   evenness: number;     // 0..1
+  coreMax?: number;     // hottest the centre got; the piece may have cooled since
+  hard?: boolean;       // hungry family
 }
 export type Outcome = 'incendio' | 'despareja' | 'cruda' | 'quemada' | 'reseca' | 'pasada' | 'salada' | 'sosa' | 'palida' | 'apurada' | 'tardia' | 'floja' | 'bien' | 'gloria';
 
@@ -61,18 +63,19 @@ export function makeVerdict(stats: MeatStats, extra: VerdictExtra): Verdict { re
 
 function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
   const k = Math.floor(hash3(Math.round(m.coreC * 10), Math.round(m.saltG * 10), Math.round(x.realSeconds), x.flips + 11) * 997);
-  const d = doneness(m), off = d - TARGET[x.target], raw = rawness(m), burn = (m.charArea[0] + m.charArea[1]) / 2, worst = Math.max(...m.charArea);
+  const d0 = doneness(m), d = d0 > 2.2 ? d0 + 1.3 * smooth(62, 75, x.coreMax ?? m.coreC) : d0, off = d - TARGET[x.target], raw = rawness(m), burn = (m.charArea[0] + m.charArea[1]) / 2, worst = Math.max(...m.charArea);
 
   let punto = 10 - 5.2 * Math.max(0, Math.abs(off) - 0.4);
   if (raw > 0.12) punto = Math.min(punto, lerp(6, 0.5, smooth(0.12, 0.45, raw)));
-  const side = (i: 0 | 1) => 10 * smooth(0.06, 0.44, m.brown[i]) * (1 - smooth(0.05, 0.5, m.charArea[i]));
-  const costra = 0.5 * (side(0) + side(1)) * 0.65 + Math.min(side(0), side(1)) * 0.35;
+  const side = (i: 0 | 1) => 10 * smooth(0.08, 0.50, m.brown[i]) * (1 - smooth(0.05, 0.5, m.charArea[i]));
+  const costra = 0.5 * (side(0) + side(1)) * 0.55 + Math.min(side(0), side(1)) * 0.45;
   const parejo = 10 * clamp(x.evenness) * (raw > 0.15 && worst > 0.2 ? 0.4 : 1) - 1.5 * Math.abs(m.brown[0] - m.brown[1]);
-  let jugo = 10 * smooth(0.42, 0.8, m.moisture) - (x.rested < 240 ? 3 * (1 - x.rested / 240) : 0);
+  const even = Math.min(parejo, 10 * (1 - smooth(0.25, 0.7, raw)));   // raw all through is not "even"
+  let jugo = 10 * smooth(0.42, 0.8, m.moisture) - 2.5 * smooth(1800, 3600, x.rested) - (x.rested < 240 ? 3 * (1 - x.rested / 240) : 0);
   if (raw > 0.3) jugo = Math.min(jugo, 5);
   const s = m.saltG, sal = s < 12 ? 10 * smooth(0.5, 12, s) : 10 * (1 - smooth(26, 56, s));
-  const tiempo = 10 * (1 - smooth(560, 1200, x.realSeconds));
-  const sc = [punto, costra, parejo, jugo, sal, tiempo].map((v) => Math.round(clamp(v, 0, 10)));
+  const tiempo = 10 * (1 - smooth(420, 900, x.realSeconds * (x.hard ? 1.35 : 1)));
+  const sc = [punto, costra, even, jugo, sal, tiempo].map((v) => Math.round(clamp(v, 0, 10)));
   const W = [0.3, 0.2, 0.12, 0.18, 0.13, 0.07];
   let total = sc.reduce((a, v, i) => a + v * W[i]!, 0);
   // some things no average can forgive
@@ -82,8 +85,9 @@ function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
   if (sc[3]! <= 2) total = Math.min(total, 5);
   if (off > 0.95) total = Math.min(total, 7);
   if (sc[1]! <= 3) total = Math.min(total, 6.4);
+  total = Math.min(total, lerp(5.8, 10, smooth(0.08, 0.42, Math.min(...m.brown))));       // a face that never coloured
   if (x.rested < 90) total = Math.min(total, 7.9);
-  if (sc[5]! <= 2) total = Math.min(total, 7.4);
+  if (sc[5]! <= 2) total = Math.min(total - 1, 7.4);
   total = Math.round(clamp(total, 0, 10) * 10) / 10;
 
   const kind: Outcome =
@@ -92,13 +96,13 @@ function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
         : x.rested < 90 ? 'apurada' : sc[5]! <= 2 ? 'tardia' : total >= 8.4 ? 'gloria' : total >= 6.8 ? 'bien' : 'floja';
 
   const cat = d < 1 || raw > 0.16 ? 'cruda' : d < 2 ? 'jugosa' : d < 3 ? 'punto' : 'cocida';
-  const want = sc[0]! >= 8 ? (cat === 'cocida' ? ' Tal cual la pidieron.' : ' Como la pidieron.') : cat === 'cruda' ? '' : ` La querían ${WANT[x.target] === 'a punto' ? 'a punto' : WANT[x.target] === 'jugoso' ? 'jugosa' : 'cocida'}.`;
+  const want = sc[0]! >= 8 ? (cat === 'cocida' && x.target !== 'cocido' ? '' : ' Como la pidieron.') : cat === 'cruda' ? '' : ` La querían ${WANT[x.target] === 'a punto' ? 'a punto' : WANT[x.target] === 'jugoso' ? 'jugosa' : 'cocida'}.`;
   const salN = sc[4]! >= 8 ? ['Ni una mano de más.', 'Justa. Nadie buscó el salero.'] : s < 12 ? (sc[4]! <= 3 ? ['Alguien preguntó si era una dieta.', 'La sal quedó en la bolsa.'] : ['Un poco tímida la mano.', 'Pasó el salero, pero poco.'])
     : sc[4]! <= 3 ? ['Se terminó el agua antes que la carne.', 'Con esto se cura un jamón.'] : ['Una mano de más. Se tomó agua.', 'Saladita. Pidió pan.'];
   const jugoN = x.rested < 90 && sc[3]! < 8 && raw <= 0.16 && m.moisture > 0.6 ? ['La cortaste sin descanso: el jugo quedó en la tabla.'] : raw > 0.3 ? ['Jugo tiene. Todo el que traía de la carnicería.'] : null;
   const bC = burn > 0.08 || worst > 0.14 ? B_NEGRA : B_COSTRA;
   // "pasada" covers both well done (first two phrases) and merely past the target (the rest)
-  const all = PHRASES[kind], p = kind === 'pasada' ? (cat === 'cocida' ? all.slice(0, 3) : all.slice(3)) : all, [who, phrase] = p[k % p.length]!;
+  const all = PHRASES[kind].filter(([, t]) => cat === 'jugosa' || !t.startsWith('Jugoso, no crudo')), p = kind === 'pasada' ? (cat === 'cocida' ? all.slice(0, 3) : all.slice(3)) : all, [who, phrase] = p[k % p.length]!;
   return {
     kind,
     v: {

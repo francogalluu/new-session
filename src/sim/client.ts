@@ -18,10 +18,13 @@ export class SimClient {
   private voxes: ((v: VoxAnswer) => void)[] = [];
   private old: Snapshot[] = [];
   private disposed = false;
+  /** Called once if the worker breaks after start-up. */
+  onFail: ((why: string) => void) | null = null;
 
   private constructor(private worker: Worker | null, private world: SimWorld | null) {
     this.mode = worker ? 'worker' : 'main';
     if (worker) worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data);
+    if (worker) worker.onerror = worker.onmessageerror = (e: Event) => { this.onFail?.((e as ErrorEvent).message ?? e.type); };
   }
 
   static async create(seed: number, preset?: SimPreset): Promise<SimClient> {
