@@ -11,7 +11,7 @@ const { open } = require('./captura.cjs'), fs = require('fs'), { spawnSync } = r
   }, [estado, camara]);
   const N = Math.round(+sec * FPS); for (let i = 0; i < 3; i++) await p.evaluate(() => window.asador.frame(1 / 24)); console.log(name, 'listo', ((Date.now() - t0) / 1000).toFixed(0) + 's');
   for (let i = 0; i < N; i++) {
-    for (const [s, js] of A) if (Math.round(s * FPS) === i) await p.evaluate((js) => { new Function('g', 'a', js)(window.asador.game, window.asador); }, js);
+    for (const [s, js] of A) if (Math.round(s * FPS) === i) await p.evaluate(async (js) => { await new Function("g", "a", "return (async () => {" + js + "})()")(window.asador.game, window.asador); }, js);
     await p.evaluate(async ([i, dt]) => {
       REC.n = i; const g = window.asador.game, up = g.update; g.update = function (d, s, f) { if (f) REC.snaps.push({ ...s, embers: new Float32Array(0), heat: new Float32Array(0), skinA: new Uint8Array(0), skinB: new Uint8Array(0), gridFlux: s.gridFlux.slice(), events: [...s.events] }); return up.call(this, d, s, f); }; await window.asador.frame(dt); g.update = up;
     }, [i, 1 / FPS]);

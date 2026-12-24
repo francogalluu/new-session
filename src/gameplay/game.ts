@@ -140,14 +140,15 @@ export class Game {
     this.dtTalk += dt;
     if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { const v = makeVerdict(s.meat, { target: 'punto', realSeconds: this.realT, flips: this.flips, flares: this.flares, rested: this.rested, coreMax: this.coreMax, hard: this.hud.settings.dificultad === 'dificil', evenness: 1 - clamp(Math.abs(s.meat.brown[0] - s.meat.brown[1]) * 1.3 + Math.abs(s.meat.char[0] - s.meat.char[1])) }); this.hud.verdict(v); if (v.applause) this.audio?.play('aplauso'); } }
   }
-  private dtTalk = 0; private noteT = -1; private from: MeatPose['place'] = 'tabla'; private coreMax = 0; private gustT = 12; private gustX = 0; private gustN = 0;
+  private dtTalk = 0; private noteT = -1; private jaw = 0; private from: MeatPose['place'] = 'tabla'; private coreMax = 0; private gustT = 12; private gustX = 0; private gustN = 0;
   reply(id: string): void { const l = this.dir.reply(id); if (l) this.hud.say(l); }
 
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {
     const Y = this.v.yard, x = this.hx.x, y = this.hy.x, z = this.hz.x; Y.restTools(); let sting = 0;
     if (play && this.tool === 'pinza' && (this.held || this.flipT >= 0 || this.view3 !== 'brasas')) {
-      const T = Y.tongs, grip = this.held || this.flipT >= 0 ? 1 : this.down ? 0.8 : 0, ex = grip ? this.sx.x + 0.10 : x, ez = grip ? this.sz.x + VACIO.width * 0.40 : z + 0.02, ey = grip ? this.meatY + this.lift.x + 0.022 : y;
-      T.position.set(ex, ey, ez); T.rotation.set(-0.72 + clamp(this.hz.v * 0.08, -0.2, 0.2), 0.42 + (x - 0.1) * 0.2, clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); Y.tongArms.forEach((a, i) => { a.rotation.y = (i ? -1 : 1) * (grip ? -0.012 : 0.035); });
+      const T = Y.tongs, grip = this.held || this.flipT >= 0 ? 1 : this.down ? 0.8 : 0, ex = grip ? this.sx.x + 0.10 : x, ez = grip ? this.sz.x + VACIO.width * 0.31 : z + 0.02, ey = grip ? this.meatY + this.lift.x + 0.026 : y;
+      T.position.set(ex, ey, ez); this.jaw += ((grip ? 1 : 0) - this.jaw) * Math.min(1, dt * 14); const gap = 0.011 + 0.005 * this.jaw; // gripping: one jaw over the piece, one under
+      T.rotation.set(-0.72 + clamp(this.hz.v * 0.08, -0.2, 0.2), 0.42 + (x - 0.1) * 0.2, 1.38 * this.jaw + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; });
     }
     if (play && this.tool === 'pala') {
       const S = Y.shovel; S.visible = true; const q = p.clone(), vx = this.hx.v, vz = this.hz.v, sp = Math.hypot(vx, vz); if (sp > 0.05) { const a = Math.atan2(-vz, vx) + Math.PI, d = Math.atan2(Math.sin(a - this.shA), Math.cos(a - this.shA)), lim = Math.atan2(Math.sin(this.shA + d * Math.min(1, dt * 9)), Math.cos(this.shA + d * Math.min(1, dt * 9))); this.shA = lim; }

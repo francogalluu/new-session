@@ -6,7 +6,7 @@ import { VACIO, fatCapAt, outline, thicknessAt, fatAt, type CutSpec } from '../s
 
 export const rbox = (w: number, h: number, d: number, r: number, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
 
-/** Sweeps a closed 2D profile along a polyline/curve. `up` fixes the frame. scale(t) lets blades and handles taper. */
+/** Sweeps a closed, counter-clockwise 2D profile along a polyline/curve (faces outward). `up` fixes the frame. scale(t) lets blades and handles taper. */
 export function sweep(profile: [number, number][], path: THREE.Vector3[], up = new THREE.Vector3(0, 1, 0), scale: (t: number) => [number, number] = () => [1, 1], caps = true): THREE.BufferGeometry {
   const n = profile.length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const T = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3(), p = new THREE.Vector3();
@@ -23,12 +23,12 @@ export function sweep(profile: [number, number][], path: THREE.Vector3[], up = n
     }
   }
   const m = n + 1;
-  for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < n; k++) { const a = i * m + k, b = a + 1, c = a + m, d = c + 1; idx.push(a, b, c, b, d, c); }
+  for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < n; k++) { const a = i * m + k, b = a + 1, c = a + m, d = c + 1; idx.push(a, c, b, b, c, d); }
   if (caps) for (const e of [0, path.length - 1]) {
     const base = pos.length / 3; let cx = 0, cy = 0, cz = 0;
     for (let k = 0; k < n; k++) { const o = (e * m + k) * 3; pos.push(pos[o]!, pos[o + 1]!, pos[o + 2]!); uv.push(0, 0); cx += pos[o]!; cy += pos[o + 1]!; cz += pos[o + 2]!; }
     pos.push(cx / n, cy / n, cz / n); uv.push(0, 0);
-    for (let k = 0; k < n; k++) { const a = base + k, b = base + ((k + 1) % n); if (e) idx.push(a, b, base + n); else idx.push(b, a, base + n); }
+    for (let k = 0; k < n; k++) { const a = base + k, b = base + ((k + 1) % n); if (e) idx.push(b, a, base + n); else idx.push(a, b, base + n); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
