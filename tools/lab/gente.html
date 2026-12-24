@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#667"><script type="module">
+// Work in progress: heads of the cast with plain vertex colours, front row and three-quarter row. No bodies, bones or real materials yet.
+import * as THREE from 'three/webgpu';
+import { CAST } from '/src/render/people/cast.ts';
+import { headMesh, lid, eyeball, ear, earPlace, lipMask, browMask, openFace, EYE_R } from '/src/render/people/head.ts';
+import { hairNet } from '/src/render/people/hair.ts';
+import { occlusion } from '/src/render/people/sdf.ts';
+const r = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true }); r.setSize(1400, 640); r.toneMapping = THREE.AgXToneMapping; document.body.append(r.domElement); await r.init();
+const s = new THREE.Scene(); s.background = new THREE.Color(0.25, 0.27, 0.3); s.add(new THREE.HemisphereLight(0xcfe0ff, 0x6a5040, 1.6)); const L = new THREE.DirectionalLight(0xfff0dd, 4); L.position.set(1, 1.2, 1.4); s.add(L);
+const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), log = [];
+const geo = (g, col, P = (v) => v, N = (v) => v) => { const p = [], n = [], c = []; for (let i = 0; i < g.n; i++) { const a = g.pos.slice(i * 3, i * 3 + 3), b = g.nor.slice(i * 3, i * 3 + 3); p.push(...P(a)); n.push(...N(b)); c.push(...col(a, b, i)); } const o = new THREE.BufferGeometry(); for (const [k, v] of [['position', p], ['normal', n], ['color', c]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); o.setIndex(g.idx); return o; };
+const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+CAST.forEach((c, i) => { const t0 = performance.now(), f = c.face, F = openFace(f), H = new THREE.Group(), g = headMesh(f, 1, -0.2); let tris = g.idx.length / 3; const put = (x) => { tris += 0; H.add(new THREE.Mesh(x, mat)); };
+  put(geo(g, (p, n) => { const ao = 0.35 + 0.65 * occlusion(F, p, n, 0.02); return mix(mix(c.skin, [0.40, 0.13, 0.11], 0.7 * lipMask(f, ...p)), c.hair.colour, 0.8 * browMask(f, ...p)).map((v) => v * ao); }));
+  for (const sd of [1, -1]) { for (const d of [1, -1]) { const l = lid(f, d, sd, 1); put(geo(l, (p, n, k) => mix(c.skin, d > 0 ? [0.05, 0.03, 0.02] : [0.4, 0.18, 0.14], l.rim[k] * 0.8))); tris += l.idx.length / 3; }
+    const e = eyeball(f, sd, 1); put(geo(e, (p, n, k) => { const a = Math.acos(Math.min(1, e.loc[k * 3 + 2])) * EYE_R; return a < 0.0022 ? [0.01, 0.01, 0.01] : a < 0.0060 ? c.iris : [0.62, 0.57, 0.52]; })); tris += e.idx.length / 3; const q = ear(1), pl = earPlace(f, sd); put(geo(q.g, (p, n, k) => c.skin.map((v) => v * (0.35 + 0.65 * q.ao[k])), pl.p, pl.n)); tris += q.g.idx.length / 3; }
+  const h = hairNet(f, c.hair, 1); put(geo(h.g, (p, n, k) => mix(c.hair.colour, c.hair.second, (Math.sin(p[0] * 900 + p[2] * 300) * 0.5 + 0.5) * c.hair.mix))); tris += h.g.idx.length / 3;
+  for (const [row, a] of [[0, 0], [1, 0.75]]) { const o = H.clone(); o.scale.setScalar(c.headScale); o.position.set(-0.84 + i * 0.28, 0.20 - row * 0.40, 0); o.rotation.y = a; s.add(o); } log.push(`${c.id} ${tris | 0} tri (hair ${h.g.idx.length / 3 | 0}) ${performance.now() - t0 | 0} ms`); });
+const c = new THREE.PerspectiveCamera(20, 1400 / 640, 0.1, 10); c.position.set(0, 0, 2.5); await r.renderAsync(s, c); window.LISTO = log;
+</script>

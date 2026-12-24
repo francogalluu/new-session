@@ -32,7 +32,7 @@ function worleyTile(x: number, y: number, z: number, p: number, seed: number, di
   out[0] = Math.sqrt(f1); out[1] = Math.sqrt(f2);
 }
 
-export interface NoiseSet { vol: THREE.Data3DTexture; tile: THREE.DataTexture; }
+export interface NoiseSet { vol: THREE.Data3DTexture; tile: THREE.DataTexture; fine: THREE.DataTexture; }
 
 export function makeNoise(): NoiseSet {
   const n = 64, d = new Uint16Array(n * n * n * 4), w = new Float32Array(2);
@@ -63,5 +63,12 @@ export function makeNoise(): NoiseSet {
   const tile = new THREE.DataTexture(e as unknown as Uint16Array<ArrayBuffer>, m, m, THREE.RGBAFormat, THREE.HalfFloatType);
   tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter;
   tile.generateMipmaps = true; tile.anisotropy = 8; tile.needsUpdate = true;
-  return { vol, tile };
+  // Second tile, photograph-like: energy hardly falls with scale (gain 0.85), so albedo keeps contrast right down to the grain of sand
+  const M = 1024, u8 = new Uint8Array(M * M * 4), oct = [8, 16, 32, 64, 128, 256].map((p, o) => { const s = Math.min(M, p * 8), a = new Float32Array(s * s), b = new Float32Array(s * s); for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { a[x + y * s] = perlinTile((x / s) * p, (y / s) * p, 0.41 + o * 1.7, p, 90 + o); b[x + y * s] = perlinTile((x / s) * p, (y / s) * p, 0.73 + o * 1.7, p, 120 + o); } return { s, a, b }; });
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+    let f = 0, g = 0, amp = 0.42; for (const o of oct) { const k = M / o.s, fx = x / k, fy = y / k, x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, x1 = (x0 + 1) % o.s, y1 = ((y0 + 1) % o.s) * o.s, r0 = y0 * o.s, w0 = (1 - tx) * (1 - ty), w1 = tx * (1 - ty), w2 = (1 - tx) * ty, w3 = tx * ty; f += amp * (o.a[x0 + r0]! * w0 + o.a[x1 + r0]! * w1 + o.a[x0 + y1]! * w2 + o.a[x1 + y1]! * w3); g += amp * (o.b[x0 + r0]! * w0 + o.b[x1 + r0]! * w1 + o.b[x0 + y1]! * w2 + o.b[x1 + y1]! * w3); amp *= 0.85; }
+    const i = (x + y * M) * 4, c = (v: number) => Math.max(0, Math.min(255, v * 255)); u8[i] = c(0.5 + f * 0.62); u8[i + 1] = c(0.5 + g * 0.62); u8[i + 2] = c(hash3(x, y, 3, 77)); u8[i + 3] = 255;
+  }
+  const fine = new THREE.DataTexture(u8, M, M, THREE.RGBAFormat); fine.wrapS = fine.wrapT = THREE.RepeatWrapping; fine.minFilter = THREE.LinearMipmapLinearFilter; fine.magFilter = THREE.LinearFilter; fine.generateMipmaps = true; fine.anisotropy = 8; fine.needsUpdate = true;
+  return { vol, tile, fine };
 }

@@ -1,4 +1,14 @@
 # Changelog
+## Realism, animation and the meal, work in progress (24 Dec 2026)
+- Light: screen-space bounced light in high, reflections captured from the finished yard, contact shadows and a layered sun penumbra; fire keeps its colour through the tone curve.
+- Materials: new clay, stone and mortar, a fine noise tile for close views, calmer steel, measured meat colours.
+- The cook has hands: skin meshed from a distance field, four poses, forearm, leather bracelet and rolled flannel sleeve.
+- Weight: the meat droops, swings and squashes; flips anticipate and land; the camera steps, thumps and shakes; tongs close to the thickness of the piece.
+- Touch test: press a piece with a finger to judge how done it is.
+- The meal: carry the board to the table keeping it level, then choose who eats what; the table's opinion is part of the score.
+- Events with fair warning: a sausage rolls away, smoke in the face, somebody steals from the board, the ball lands on the grill.
+- The garden table is laid: draped checked cloth, china, cutlery, wine, soda siphon, bread, salad; clipped hedge and creeper.
+
 ## Milestone 2, work in progress (24 Dec 2026)
 - The whole asado is playable: vacío, tira, four chorizos, two morcillas, molleja and provoleta, each with its own state, flip, rest, cut and mark.
 - The run starts with a cold hearth: newspaper, sticks, logs and a match, then raking the embers. Hints lead through it.

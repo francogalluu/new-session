@@ -1,0 +1,43 @@
+/* The shop's paper and paint. Lives inside .eh, so it borrows its colours, letters and buttons. */
+.ti { position: absolute; inset: 0; --halo: rgba(18, 8, 3, .86); }
+.ti span, .ti p { text-shadow: 0 0 .1em var(--tinta), 0 0 .16em var(--tinta), 0 .05em .2em var(--tinta); }
+.ti .eh-b path { stroke-width: 15; }
+.ti-hint { position: absolute; left: 50%; top: 1.1em; transform: translateX(-50%); font-size: 1.32em; font-style: italic; padding: .55em 2.6em; white-space: nowrap; background: radial-gradient(closest-side, rgba(18, 8, 3, .74), rgba(18, 8, 3, .42) 66%, transparent); }
+.ti-hint:empty { opacity: 0; }
+.ti .ti-list { position: absolute; left: 1.2em; top: 1.1em; width: 15.2em; padding: .85em 1em .8em 1.1em; background: linear-gradient(168deg, #f5ecd4, #eadcb9 70%, #dfcda3); color: #2a1a10; transform: rotate(-1.1deg); box-shadow: 0 .3em .9em rgba(0, 0, 0, .5); pointer-events: auto; cursor: pointer; }
+.ti :is(.ti-list, .ti-label, .ti-ticket, .ti-paper) :is(span, p, b, em, small) { text-shadow: none; }
+.ti-list, .ti-label, .ti-paper { --halo: transparent; }
+.ti-list h2 { font-size: 1.05em; color: var(--oxido); display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .3em; }
+.ti-list li { display: grid; grid-template-columns: 1.35em 1fr; line-height: 1.32; }
+.ti-list li.w1 { margin-top: .4em; padding-top: .4em; border-top: 1px dashed rgba(90, 50, 20, .4); }
+.ti-list li i { width: .82em; height: .82em; border: .09em solid #5b3a20; align-self: center; position: relative; }
+.ti-list li.ok i::after { content: ''; position: absolute; left: .16em; top: -.36em; width: .36em; height: .86em; border: solid #2c7a35; border-width: 0 .17em .17em 0; transform: rotate(38deg); }
+.ti-list li.ok b { opacity: .62; }
+.ti-list em { display: none; grid-column: 2; font-size: .9em; line-height: 1.25; color: #6a4526; }
+.ti-list.open { width: 24em; } .ti-list.open em { display: block; }
+.ti-label { position: absolute; left: 0; top: 0; width: max-content; max-width: 21em; padding: .7em 1em .75em; color: #221611; background: linear-gradient(170deg, #fbf5e3, #efe3c4); border: .13em solid var(--oxido); box-shadow: 0 .35em 1.1em rgba(0, 0, 0, .55); opacity: 0; }
+.ti-label.on, .ti-ticket.on, .ti-say.on { opacity: 1; }
+.ti-label .top { display: flex; align-items: baseline; justify-content: space-between; gap: 1.6em; }
+.ti-label .nm { font-size: 1.28em; } .ti-label .pr { font-size: 1.5em; color: var(--oxido); font-weight: 700; white-space: nowrap; }
+.ti-label .us { font-size: 1.1em; font-weight: 600; } .ti-label .mo { font-size: .93em; color: #4b3424; }
+.ti-label .ac { margin-top: .4em; font-weight: 700; color: #22692c; } .ti-label.no .ac, .ti-label.ya .ac { color: var(--oxido); }
+.ti-label.nope { animation: ti-no .32s; } @keyframes ti-no { 25% { margin-left: -.5em; } 50% { margin-left: .45em; } 75% { margin-left: -.25em; } }
+.ti-ticket { position: absolute; left: 0; top: 0; padding: .5em .9em .6em; background: #f7f4ea; color: #1d1b18; font: 600 1.05em/1.25 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; box-shadow: 0 .3em .8em rgba(0, 0, 0, .5); opacity: 0; }
+.ti-ticket span { display: block; } .ti-ticket .p { font-size: 1.35em; }
+.ti-money { position: absolute; right: 1.6em; bottom: 1.4em; display: flex; flex-direction: column; align-items: flex-end; gap: .5em; }
+.ti-total { text-align: right; } .ti-total .big { display: block; font-size: 2.55em; line-height: 1.05; font-weight: 700; font-variant-numeric: lining-nums; } .ti-total .low { color: #ffb08a; }
+.ti-big { font-size: 1.36em; padding: .5em 1.15em .55em; background: var(--oxido); color: var(--crema); border: .1em solid rgba(248, 237, 211, .75); border-radius: .3em; box-shadow: 0 .2em .7em rgba(0, 0, 0, .5); display: flex; align-items: center; gap: .7em; }
+.ti-big:hover { background: #b83a25; } .ti-big.quiet { background: rgba(18, 8, 3, .62); font-size: 1.12em; } .ti-big.go { background: #2b6b33; }
+.ti-big.urge, .ti-st.urge { animation: ti-urge 1.7s infinite; } @keyframes ti-urge { 50% { box-shadow: 0 0 0 .32em rgba(230, 171, 69, .5); } }
+.ti-nav { position: absolute; left: 1.5em; bottom: 1.4em; display: flex; flex-direction: column; align-items: flex-start; gap: .4em; }
+.ti-st { display: flex; align-items: center; gap: .6em; font-size: 1.14em; padding: .38em .8em .4em .5em; border-radius: .3em; background: rgba(18, 8, 3, .5); } .ti-st:hover { background: rgba(80, 26, 14, .85); } .ti-st[aria-pressed=true] { background: rgba(156, 44, 27, .85); }
+.ti-say { position: absolute; left: 50%; bottom: 1.2em; transform: translateX(-50%); width: min(33em, 44%); text-align: center; padding: .9em 1.6em .8em; background: radial-gradient(closest-side, rgba(18, 8, 3, .72), rgba(18, 8, 3, .45) 62%, transparent); opacity: 0; transition: opacity .15s; }
+.ti-say .who { color: var(--ocre); } .ti-say p { font-size: 1.36em; line-height: 1.22; text-wrap: balance; }
+.ti-talk { position: absolute; left: 50%; bottom: 8.4em; transform: translateX(-50%); width: min(37em, 52%); display: grid; grid-template-columns: 1fr 1fr; gap: .4em .5em; padding: .8em; background: rgba(18, 8, 3, .80); border-radius: .5em; pointer-events: auto; }
+.ti-ch { display: grid; grid-template-columns: auto 1fr; gap: 0 .6em; align-items: center; padding: .45em .65em; border-radius: .3em; background: rgba(248, 237, 211, .08); font-size: 1.08em; } .ti-ch:hover { background: var(--oxido); } .ti-ch small { grid-column: 2; opacity: .82; }
+.ti-paper { position: absolute; z-index: 3; color: #2a1a10; background: linear-gradient(170deg, #f7efd9, #eadcb9); box-shadow: 0 .8em 3em rgba(0, 0, 0, .6); pointer-events: auto; padding: 1.4em 1.8em 1.5em; }
+.ti-paper h2 { font-size: 1.55em; color: var(--oxido); } .ti-paper .rows { max-height: 46vh; overflow: auto; } .ti-paper .row { display: grid; grid-template-columns: 1fr auto auto; gap: .3em 1em; padding: .22em 0; border-bottom: 1px dotted rgba(90, 50, 20, .35); font-size: 1.1em; }
+.ti-paper .x { color: var(--oxido); } .ti-paper .tot { display: flex; justify-content: space-between; font-size: 1.5em; font-weight: 700; margin-top: .45em; } .ti-paper .bad { color: #a02a17; font-weight: 600; }
+.ti-bag { right: 1.6em; bottom: 15.6em; width: 25em; max-width: 60%; }
+.ti-sum { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 33em; max-width: 90%; } .ti-sum .ti-big { margin: .9em auto 0; width: max-content; }
+.ti[data-end] :is(.ti-money, .ti-nav, .ti-list, .ti-hint) { visibility: hidden; }

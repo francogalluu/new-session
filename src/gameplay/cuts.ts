@@ -20,12 +20,14 @@ export const the = (k: CutKind): string => `${INFO[k].art} ${INFO[k].name}`;
 export const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 /** "dalo" / "dala" */
 export const lo = (k: CutKind): string => (INFO[k].art === 'el' ? 'lo' : 'la');
-const g = (k: CutKind, m: string, f: string): string => (INFO[k].art === 'el' ? m : f);
+export const g = (k: CutKind, m: string, f: string): string => (INFO[k].art === 'el' ? m : f);
 
 export const inner = (k: CutKind, m: MeatStats): number => (k === 'provoleta' ? m.melt * 100 : m.coreC);
 export const isReady = (k: CutKind, m: MeatStats): boolean => inner(k, m) >= INFO[k].ready;
 export const isRaw = (k: CutKind, m: MeatStats, peak = 0): boolean => Math.max(peak, inner(k, m)) < INFO[k].low;
 
+/** Words for a row that speaks of several pieces: crudo -> crudos. */
+export const plural = (t: string): string => t.replace(/^(crud|pálid|dorad|quemad|list|pasad)([oa])$/, '$1$2s').replace('se está ', 'se están ').replace('le falta', 'les falta');
 export type Tone = 'nada' | 'bien' | 'ojo' | 'mal';
 export interface Word { text: string; tone: Tone; }
 export function faceWord(k: CutKind, brown: number, char: number): Word {
@@ -52,14 +54,19 @@ const NOTES: Record<'cruda' | 'reventada' | 'quemada' | 'palida' | 'seca' | 'bie
   seca: { any: 'Se pasó de tiempo. Bajó con vino.', provoleta: 'Se desarmó toda. Se comió con cuchara.' },
   bien: { any: 'Para repetir.', chorizo: 'Jugoso y con la piel dorada. Fue directo al pan.', morcilla: 'Cremosa y entera. Nadie preguntó qué tenía.', molleja: 'Crocante afuera, manteca adentro. Hubo pelea.', provoleta: 'Dorada abajo, estirada en el medio. Volaron los panes.' },
 };
+const MANY: Record<keyof typeof NOTES, Partial<Record<CutKind, string>>> = {
+  cruda: { chorizo: 'Rosados adentro. A la parrilla de nuevo, por las dudas.', morcilla: 'Tibias. Se untan, pero no se festejan.' }, reventada: { morcilla: 'Reventaron y se fueron a pasear por la parrilla.', chorizo: 'Reventaron. El jugo se lo tomó la brasa.' },
+  quemada: { chorizo: 'Chorizos negros. Las morcillas están ofendidas.', morcilla: 'Más negras que de costumbre. Se notó igual.' }, palida: { chorizo: 'Hervidos, más que asados.', morcilla: 'Calientes, pero con la piel de goma.' }, seca: {},
+  bien: { chorizo: 'Jugosos y con la piel dorada. Fueron directo al pan.', morcilla: 'Cremosas y enteras. Nadie preguntó qué tenían.' },
+};
 /** Mark 0..10 and a line for everything that is not judged like a steak. */
-export function judge(k: CutKind, m: MeatStats, peak: number): { score: number; note: string } {
-  const i = INFO[k], v = k === 'provoleta' ? inner(k, m) : Math.max(peak, m.coreC), worst = Math.max(...m.char), br = (m.brown[0] + m.brown[1]) / 2;
+export function judge(k: CutKind, m: MeatStats, peak: number, many = false): { score: number; note: string } {
+  const i = INFO[k], v = k === 'provoleta' ? inner(k, m) : Math.max(peak, m.coreC), worst = Math.max(...m.char), br = 0.4 * (m.brown[0] + m.brown[1]) / 2 + 0.6 * Math.min(...m.brown);
   const done = smooth(i.low - 6, i.ready, v) * (1 - 0.7 * smooth(i.over, i.over + 10, v)), colour = smooth(0.06, 0.40, k === 'provoleta' ? Math.max(...m.brown) : br) * (1 - smooth(0.12, 0.6, worst));
   let s = 10 * (0.52 * done + 0.34 * colour + 0.14 * smooth(0.45, 0.8, m.moisture)); s -= 2.8 * m.burst;
   let w: keyof typeof NOTES = 'bien';
   if (v < i.low) { w = 'cruda'; s = Math.min(s, 3.2); } else if (worst > 0.35) { w = 'quemada'; s = Math.min(s, 4.4); } else if (m.burst > 0.35) w = 'reventada'; else if (v > i.over + 5) w = 'seca'; else if (colour < 0.4) { w = 'palida'; s = Math.min(s, 6.4); }
-  return { score: Math.round(clamp(s, 0, 10) * 10) / 10, note: NOTES[w][k] ?? NOTES[w].any };
+  return { score: Math.round(clamp(s, 0, 10) * 10) / 10, note: (many ? MANY[w][k] : undefined) ?? NOTES[w][k] ?? NOTES[w].any };
 }
 
 /** "Lo de siempre": a sensible Sunday for six. */

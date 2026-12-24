@@ -4,9 +4,15 @@ Brief: first-person 3D asado simulator in the browser (Three.js r188 WebGPU/TSL 
 no external assets). Everything the player sees or hears is Rioplatense Spanish. Design and risks: `docs/M0-design.md`.
 
 ## Owner's priorities (24 Dec 2026)
-1. Graphics must look more realistic: today they look half hand-painted.
-2. The player must always understand what to do; it has to be playable and fun.
-M1 was approved on 24 Dec; M2 (all cuts, fire management, butcher shop) is in progress.
+1. Much better, realistic graphics ("necesito muchos mejores gráficos").
+2. Animation with weight: hands, tools, meat, camera.
+3. The player must always understand what to do; playable and fun.
+4. Keep going without asking or stopping: graphics, the remaining milestones, playability, details, web research.
+Rules still in force: no external assets (textures, models, HDRIs, audio) unless the owner lifts that rule; CC0 photo textures were offered,
+no answer yet. The repo is public: no keys, no personal data. Push to `main`, no pull request. Talk to the owner in Rioplatense Spanish.
+
+## START HERE: handoff to a new session
+`docs/HANDOFF.md` says what is new, what was really seen or tested, what is broken and what comes next, in order.
 
 ## Status: M0 done, M1 approved and playable start to finish, M2 in progress
 | Area | State |
@@ -43,6 +49,7 @@ Still open from M1: real GPU frame time, listening to the sound, far-left meat u
 ## Commands
 `npm install` · `npm run dev` · `npm test` · `npm run build`
 - `tools/serve.sh [port] [name]`: capture server without hot reload; restart it to pick up edits.
+- `tools/cap.sh <port> <log> "<query>" w h specs...`: server plus stills in one go, for the background; the log ends with FIN.
 - `tools/bot.cjs [prefix] [w] [h] [query]`: plays a whole run. `SIN_FOTOS=1` skips pictures (about a minute).
 - `tools/captura.cjs "<query>" w h name=estado/camara[/frames[/js]] ...`: stills. `tools/clip.cjs`: video segment with sound.
 - Page parameters: `?estado= &camara= &calidad= &semilla= &webgl=1 &debug=1 &limpio=1 &captura=1`

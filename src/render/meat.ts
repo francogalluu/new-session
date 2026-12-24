@@ -17,6 +17,8 @@ export class MeatView {
   /** Everything that differs between pieces is a uniform or a texture, so all cuts share one compiled shader. */
   private U: Record<string, N>;
   private shrink = uniform(1); private plump = uniform(1); private curl = uniform(0); private flipSign = uniform(1); private rug = uniform(0.4); private glow = uniform(0); private spillK = uniform(0); private spillX = uniform(0);
+  /** Soft body, first mode only: droop away from the grip, along world down seen from the turning body, and the squash of a landing. */
+  private hang = uniform(0); private gripX = uniform(0); private down = uniform(new THREE.Vector2(1, 0)); private squash = uniform(0);
   private cutX = uniform(10); private melt = uniform(0); private burst = uniform(0); private toast = uniform(0); private time: N;
   readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = [];
   private detail: [Baked, Baked]; readonly thickness: number;
@@ -129,7 +131,16 @@ export class MeatView {
   private deform(): N {
     const p = this.lumpy(positionGeometry).toVar(), r = p.xz.div(this.U.size.mul(0.5)), r2 = r.x.mul(r.x).mul(0.8).add(r.y.mul(r.y).mul(0.55));
     const U = this.U, up = p.y.div(U.th).clamp(0, 1), sink = this.crack(positionGeometry.x, positionGeometry.z, float(0)).mul(smoothstep(0.55, 0.9, up)).mul(0.0050), m = this.melt.mul(U.cheese), slump = m.mul(up.mul(up)).mul(0.42), run = this.shrink.mul(m.mul(up.oneMinus()).mul(0.09).add(1));
-    return vec3(p.x.mul(run), p.y.mul(this.plump).mul(slump.oneMinus()).sub(sink).add(r2.mul(r2).mul(this.curl).mul(this.flipSign)), p.z.mul(run));
+    return this.soft(vec3(p.x.mul(run), p.y.mul(this.plump).mul(slump.oneMinus()).sub(sink).add(r2.mul(r2).mul(this.curl).mul(this.flipSign)), p.z.mul(run)));
+  }
+  private soft(p: N): N {
+    const d = abs(p.x.sub(this.gripX)), drop = d.mul(d).div(d.add(0.08)).mul(this.hang), wide = this.squash.mul(0.45).add(1);
+    return vec3(p.x.mul(wide), p.y.mul(this.squash.oneMinus()).sub(drop.mul(this.down.x)), p.z.mul(wide).sub(drop.mul(this.down.y)));
+  }
+  /** `hang` = how far it droops per metre from the tongs, `grip` = where they hold it, `squash` 0..0.3. */
+  flex(hang: number, grip: number, squash: number): void {
+    this.hang.value = hang; this.gripX.value = grip; this.squash.value = squash; const a = -this.body.rotation.x; (this.down.value as THREE.Vector2).set(Math.cos(a), Math.sin(a));
+    this.ends.forEach((g, i) => { const d = Math.abs(g.position.x - grip), k = (d * d) / (d + 0.08) * hang; g.position.y = this.spec.thickness * 0.46 - k * Math.cos(a); g.position.z = -k * Math.sin(a); void i; });
   }
   /** 0..1 inside the split of a burst sausage. */
   private crack(x: N, z: N, rag: N): N {
@@ -149,7 +160,7 @@ export class MeatView {
     const tMax = A.r.mul(510), n1 = texture(t, Q.mul(vec2(3.1, 1.9))).r, n2 = texture(t, Q.mul(vec2(13, 8))), n3 = texture(t, Q.mul(vec2(41, 25)));
     const wet = A.g.toVar(), brown = mix(A.b, cA.b, 0.5).max(sm(this.skinA, mix(at, vec2(0.5, face.add(0.5).mul(0.5)), 0.16)).b.mul(0.85).mul(smoothstep(0.05, 0.45, rim))).toVar(), char = mix(A.a, cA.a, 0.6).toVar(), oil = B.r, bub = B.g, salt = B.a;
     // -------- colour ladder --------
-    const rawM = mix(U.rawM0, U.rawM1, fib.mul(0.85).add(n1.mul(0.35))), rawF = mix(U.rawF0, U.rawF1, lobe.mul(0.9).add(n1.mul(0.4))).mul(mix(mix(vec3(0.80, 0.36, 0.30), vec3(1, 1, 1), U.casing.max(U.cheese)), vec3(1, 1, 1), smoothstep(0.40, 1.05, fat.mul(0.72).add(n2.r.mul(0.30)).add(lobe.mul(0.18)))));
+    const rawM = mix(U.rawM0, U.rawM1, fib.mul(0.85).add(n1.mul(0.35))), rawF = mix(U.rawF0, U.rawF1, lobe.mul(0.9).add(n1.mul(0.4))).mul(mix(vec3(1, 1, 1), vec3(0.80, 0.47, 0.38), U.casing)).mul(mix(mix(vec3(0.80, 0.36, 0.30), vec3(1, 1, 1), U.casing.max(U.cheese)), vec3(1, 1, 1), smoothstep(0.40, 1.05, fat.mul(0.72).add(n2.r.mul(0.30)).add(lobe.mul(0.18)))));
     const silC = U.sil;
     const raw = mix(mix(rawM, silC, sil.mul(0.62)), rawF, fat);
     const den = smoothstep(48, 74, tMax.add(n1.sub(0.5).mul(16)).add(fib.sub(0.5).mul(8))).toVar();

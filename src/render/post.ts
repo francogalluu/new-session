@@ -4,6 +4,9 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
+import { sss } from 'three/addons/tsl/display/SSSNode.js';
+import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
+import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { tsl, type N } from './tsl';
 import type { NoiseSet } from './noise';
 import { FIREBOX, GRILL } from '../config/layout';
@@ -15,21 +18,32 @@ export interface PostOpts { quality: Quality; }
 export class Post {
   readonly pipeline: THREE.RenderPipeline;
   readonly focus: N = uniform(1.15); readonly focusRange: N = uniform(1.1); readonly bokeh: N = uniform(2.4);
-  readonly exposure: N = uniform(1.6); readonly haze: N = uniform(1); readonly fade: N = uniform(1); readonly sting: N = uniform(0); readonly sharp: N = uniform(1.1);
+  readonly exposure: N = uniform(1.38); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); readonly sharp: N = uniform(1.1);
   readonly sceneViewZ: N; readonly prePass: N;
-  private scenePass: N; private vfxPass: N; private aoNode: N;
+  private scenePass: N; private vfxPass: N; private aoNode: N; /** Bounce light strength, high preset only. */ readonly gi: N = uniform(1);
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.prePass = pass(scene, camera); this.prePass.transparent = false;
-    this.prePass.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
+    this.prePass.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, tsl.velocityViewZ) }));
     this.sceneViewZ = tsl.perspectiveDepthToViewZ(this.prePass.getTextureNode('depth').sample(screenUV).r, uniform(camera.near), uniform(camera.far));
     this.scenePass = pass(scene, camera);
   }
   /** Second stage: the VFX scene needs sceneViewZ to exist first. */
-  build(vfx: THREE.Scene, camera: THREE.PerspectiveCamera, noise: NoiseSet, time: N): void {
+  build(vfx: THREE.Scene, camera: THREE.PerspectiveCamera, noise: NoiseSet, time: N, sun?: THREE.DirectionalLight): void {
     const depth = this.prePass.getTextureNode('depth'), nTex = this.prePass.getTextureNode('output'), vel = this.prePass.getTextureNode('velocity'), nrm = sample((u: N) => unpackRGBToNormal(nTex.sample(u)));
-    this.aoNode = ao(depth, nrm, camera); this.aoNode.resolutionScale = this.q === 'alta' ? 1 : 0.5; this.aoNode.radius.value = 0.14; this.aoNode.thickness.value = 0.10; this.aoNode.samples.value = this.q === 'alta' ? 12 : 8; this.aoNode.useTemporalFiltering = true; this.aoNode.scale.value = 1.5;
+    if (this.q === 'alta') {
+      // Light that bounces between things on screen (fire on brick, brick on iron, meat on board), traced in last frame's picture.
+      // Highlights are clipped first: single glowing embers would otherwise sparkle all over the wall.
+      const last = (tsl.rtt as N)(vec4((reprojectedBeauty(this.scenePass, this.prePass) as N).rgb.clamp(0, 2.2), 1)), g = ssgi(last, depth, nrm, camera) as N;
+      g.sliceCount.value = 2; g.stepCount.value = 8; g.giIntensity.value = 5; g.radius.value = 8; g.thickness.value = 0.10; g.aoIntensity.value = 1.15; g.expFactor.value = 2; g.useTemporalFiltering = true;
+      let ctx: N = tsl.builtinIndirectDiffuseContext(vec4(g.getGINode().sample(screenUV).rgb.mul(Math.PI).mul(this.gi), g.getAONode().sample(screenUV).r.oneMinus()));
+      // the last centimetre of shadow, too fine for the shadow map: meat on bars, tongs on wood, a brick on its joint
+      if (sun) { const c = sss(depth, camera, sun) as N; c.maxDistance.value = 0.05; c.thickness.value = 0.008; c.quality.value = 0.5; c.resolutionScale = 0.5; c.useTemporalFiltering = true; ctx = tsl.builtinShadowContext(c.getTextureNode().sample(screenUV).r, sun, ctx); }
+      this.scenePass.contextNode = ctx;
+    } else {
+    this.aoNode = ao(depth, nrm, camera); this.aoNode.resolutionScale = 0.5; this.aoNode.radius.value = 0.14; this.aoNode.thickness.value = 0.10; this.aoNode.samples.value = 8; this.aoNode.useTemporalFiltering = true; this.aoNode.scale.value = 1.5;
     this.scenePass.contextNode = builtinAOContext(this.aoNode.getTextureNode().sample(screenUV).r);
+    }
     const beauty = this.scenePass.getTextureNode('output'), aa = traa(beauty, depth, vel, camera), aaTex = convertToTexture(aa);
     this.vfxPass = pass(vfx, camera, { depthBuffer: false }); this.vfxPass.setResolutionScale(this.q === 'alta' ? 0.75 : this.q === 'media' ? 0.66 : 0.5); const fx = this.vfxPass.getTextureNode('output');
     // heat haze: refraction proportional to the optical path through the hot column over the bed
@@ -44,13 +58,15 @@ export class Post {
     let col: N = vec4(crisp.mul(fxs.a.oneMinus()).add(fxs.rgb), 1);
     // tools in the hand stay readable: blur toward the lens grows at a third of the rate
     if (this.q !== 'baja') { const vz = this.prePass.getViewZNode() as N, near = this.focus.add(vz).max(0); col = dof(col, vz.sub(near.mul(0.66)), this.focus, this.focusRange, this.bokeh); }
-    const ct = convertToTexture(col), bl = bloom(ct, 0.16, 0.55, 1.1); bl.smoothWidth.value = 1.2;
+    const ct = convertToTexture(col), bl = bloom(ct, 0.13, 0.6, 1.9); bl.smoothWidth.value = 1.2;
     let out: N = ct.rgb.add(bl.rgb).mul(this.exposure);
     // lens: gentle vignette, then AgX, then a restrained print grade
-    const c = U.sub(0.5).mul(vec2(1.0, 0.82)), vg = smoothstep(0.22, 0.80, c.length()); out = out.mul(mix(float(1), 0.58, vg.mul(vg.mul(0.4).add(0.6))));
+    const c = U.sub(0.5).mul(vec2(1.0, 0.82)), vg = smoothstep(0.22, 0.80, c.length()); out = out.mul(mix(float(1), 0.80, vg.mul(vg.mul(0.4).add(0.6))));
     out = out.mul(mix(vec3(1), vec3(1.6, 0.55, 0.35), this.sting));
-    let ldr: N = renderOutput(vec4(out, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb;
-    const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.04); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.36); ldr = ldr.mul(mix(vec3(0.985, 0.995, 1.015), vec3(1.006, 1.0, 0.988), smoothstep(0.05, 0.7, l)));
+    // AgX bleaches saturated fire to salmon. Whatever is strongly orange in linear light keeps its hue instead, one channel at a time, like film overexposing a flame
+    const fire = smoothstep(0.55, 2.6, out.r.sub(out.b.mul(1.6))), film = tsl.sRGBTransferOETF(vec3(1).sub(tsl.exp(out.max(0).mul(-0.95)))) as N;
+    let ldr: N = mix(renderOutput(vec4(out, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, film, fire);
+    const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.04); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.17); ldr = ldr.mul(mix(vec3(0.985, 0.995, 1.015), vec3(1.006, 1.0, 0.988), smoothstep(0.05, 0.7, l)));
     const g = rand(U.add(fract(time.mul(0.731)))).add(rand(U.mul(1.37).add(fract(time.mul(0.377))))).sub(1); ldr = ldr.add(g.mul(mix(float(0.017), 0.007, l))).mul(this.fade);
     this.pipeline.outputNode = vec4(ldr.clamp(0, 1), 1); this.pipeline.outputColorTransform = false; void dot; void denoise;
   }

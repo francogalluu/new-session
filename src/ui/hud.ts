@@ -11,7 +11,7 @@ export type View = 'parrilla' | 'brasas' | 'tabla';
 export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad';
 export interface HudCallbacks {
   onPlay(): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
-  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void;
+  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
@@ -22,15 +22,16 @@ export type Fuel = 'diario' | 'astillas' | 'lenio' | 'fosforo';
 const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'F']];
 export interface PieceInfo { name: string; rows: [label: string, text: string, tone: string][]; x: number; y: number }   // x,y: 0..1 of the screen
 export interface StatusRow { name: string; text: string; tone: string; k: number }                                     // k: 0..1 how far along
+export interface OrderInfo { who: string; text: string; options: { id: string; label: string; sub: string; left: number }[] }
 export interface HudLine { who: string; text: string; ms?: number; replies?: { id: string; label: string }[]; interrupt?: boolean }
 export interface Settings { calidad: 'baja' | 'media' | 'alta'; volumen: number; sensibilidad: number; dificultad: 'facil' | 'normal' | 'dificil' }
 
 const TOOLS: { id: Tool; name: string; how: string }[] = [
-  { id: 'pinza', name: 'Pinza', how: 'Agarrás y llevás. F da vuelta lo que apuntás; G, todo.' },
+  { id: 'pinza', name: 'Pinza', how: 'Agarrás y llevás. Con F das vuelta lo que tenés apuntado; con G, todo.' },
   { id: 'pala', name: 'Pala', how: 'Arrimás brasa o la corrés. Con la L, otro leño.' },
   { id: 'sal', name: 'Sal', how: 'Gruesa y desde arriba. De los dos lados, si te acordás.' },
   { id: 'abanico', name: 'Abanico', how: 'Avivás la brasa. Suave, que vuela la ceniza.' },
-  { id: 'mano', name: 'Mano', how: 'La dejás arriba y contás. Ese es el termómetro.' },
+  { id: 'mano', name: 'Mano', how: 'Arriba de la brasa, contás. Arriba de la carne, tocás. Ese es el termómetro.' },
   { id: 'cuchillo', name: 'Cuchillo', how: 'Para el final, y después de que descanse.' },
 ];
 const VIEWS: { id: View; name: string }[] = [{ id: 'brasas', name: 'Brasas' }, { id: 'parrilla', name: 'Parrilla' }, { id: 'tabla', name: 'Tabla' }];
@@ -71,7 +72,7 @@ export class Hud {
   // in-game parts
   private game!: El; private clock!: El; private thermo!: El; private thermoN!: El; private hintEl!: El; private speedB!: El; private fuelBox!: El; private fuelB = new Map<Fuel, { b: El; n: El }>(); private fuelK = '';
   private tools = new Map<Tool, El>(); private views = new Map<View, El>();
-  private subs!: El; private hand!: El; private stage!: El; private live!: El; private pieceEl!: El; private statusEl!: El; private serveB!: El; private pieceK = ''; private statusK = '';
+  private subs!: El; private hand!: El; private stage!: El; private live!: El; private pieceEl!: El; private statusEl!: El; private serveB!: El; private crankEl!: El; private orderEl!: El; private orderIds: string[] = []; private pieceK = ''; private statusK = '';
   private minute = -1; private thermoV = NaN; private hintT: string | null = null; private handLeft = 0;
   // subtitles
   private queue: HudLine[] = []; private cur: { l: HudLine; left: number } | null = null; private gap = 0;
@@ -217,16 +218,17 @@ export class Hud {
     vs.prepend(h('kbd', '', 'Q')); vs.append(h('kbd', '', 'E'));
     this.fuelBox = h('div', 'eh-fuel'); this.fuelBox.setAttribute('role', 'group'); this.fuelBox.setAttribute('aria-label', 'Fuego');
     for (const [id, name, say, key] of FUELS) { const n = h('i', ''), b = this.btn('eh-log', say, () => this.cb.onFuel(id), icon(id), h('span', '', name), n, h('kbd', '', key)); this.fuelB.set(id, { b, n }); this.fuelBox.append(b); }
-    const crank = h('div', 'eh-crank', icon('manija'), h('span', '', 'Rueda: subís o bajás la parrilla'));
+    const crank = this.crankEl = h('div', 'eh-crank', icon('manija'), h('span', '', 'Rueda: subís o bajás la parrilla'));
     this.clock = h('div', 'eh-clock'); this.clock.setAttribute('role', 'timer'); this.clock.setAttribute('aria-label', 'Hora');
     this.thermoN = h('span'); this.thermo = h('div', 'eh-thermo', icon('termo'), this.thermoN); this.thermo.hidden = true;
     this.speedB = this.btn('eh-speed', 'Velocidad', () => { const x = this.speed === 1 ? 2 : 1; this.setSpeed(x); this.cb.onSpeed(x); });
     const pauseB = this.btn('eh-pauseb', 'Pausa', () => this.togglePause(true), icon('pausa'));
     this.hintEl = h('div', 'eh-hint'); this.hintEl.setAttribute('role', 'status');
+    this.orderEl = h('div', 'eh-order'); this.orderEl.hidden = true;
     this.pieceEl = h('div', 'eh-piece'); this.statusEl = h('ul', 'eh-status'); this.statusEl.setAttribute('aria-label', 'Lo que hay en la parrilla');
     this.serveB = this.btn('eh-serve', 'Servir en la mesa', () => this.cb.onServe(), swoosh(6), lettering('Servir en la mesa', 16, 6), h('kbd', '', 'Enter')); this.serveB.hidden = true;
     this.subs = h('div', 'eh-subs'); this.hand = h('div', 'eh-hand'); this.hand.setAttribute('role', 'status');
-    this.game = h('div', 'eh-game', rail, h('div', 'eh-tr', this.clock, h('div', 'eh-ctl', this.speedB, pauseB), this.thermo, this.statusEl), h('div', 'eh-br', this.fuelBox, crank, vs), this.hintEl, this.hand, this.pieceEl, this.serveB);
+    this.game = h('div', 'eh-game', rail, h('div', 'eh-tr', this.clock, h('div', 'eh-ctl', this.speedB, pauseB), this.thermo, this.statusEl), h('div', 'eh-br', this.fuelBox, crank, vs), this.hintEl, this.hand, this.pieceEl, this.serveB, this.orderEl);
     this.setTool('pinza'); this.setView('parrilla'); this.setClock(0); this.setSpeed(1);
   }
   play(): void {
@@ -235,7 +237,7 @@ export class Hud {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
   setTool(t: Tool): void { for (const [k, b] of this.tools) b.setAttribute('aria-pressed', String(k === t)); }
-  setView(v: View): void { for (const [k, b] of this.views) b.setAttribute('aria-pressed', String(k === v)); this.fuelBox.hidden = v !== 'brasas'; }
+  setView(v: View): void { for (const [k, b] of this.views) b.setAttribute('aria-pressed', String(k === v)); this.fuelBox.hidden = v !== 'brasas'; this.crankEl.hidden = v !== 'parrilla'; }
   /** What is left in the pile; null hides a button. `next` marks the step that is due. */
   fuel(left: Record<Fuel, number | null>, next: Fuel | null): void {
     const k = JSON.stringify(left) + next; if (k === this.fuelK) return; this.fuelK = k;
@@ -272,8 +274,19 @@ export class Hud {
   /** What is on the grill, one row per kind of cut. */
   status(rows: StatusRow[]): void {
     const k = rows.map((r) => r.name + r.text + r.tone + Math.round(r.k * 25)).join(); if (k === this.statusK) return; this.statusK = k;
-    this.statusEl.replaceChildren(...rows.map((r) => { const b = h('div', 'bar'); b.style.setProperty('--k', String(r.k)); return h('li', 't-' + r.tone, h('b', '', r.name), h('span', '', r.text), b); }));
+    this.statusEl.replaceChildren(...rows.map((r) => { const b = h('div', 'bar'); b.style.setProperty('--k', String(r.k)); return h('li', 't-' + r.tone, h('b', '', r.name), h('span', '', r.text), ...(r.k > 0 ? [b] : [])); }));
   }
+  /** Somebody at the table asks for something; every option is a piece of what is on the board. */
+  order(o: OrderInfo | null): void {
+    this.orderEl.hidden = !o; this.orderIds = o ? o.options.map((q) => q.id) : []; if (!o) return;
+    const w = h('div', 'eh-who', lettering(o.who, 16, o.who.length)); w.style.setProperty('--hue', this.hue(o.who));
+    this.orderEl.replaceChildren(w, h('p', '', o.text), h('div', 'eh-opts', ...o.options.map((q, i) => this.btn('eh-opt', `Servir ${q.label}, ${q.sub}`, () => this.cb.onOrder(q.id), swoosh(i + 4), h('kbd', '', String(i + 1)), h('span', '', q.label, h('i', '', `${q.sub}${q.left > 1 ? ` · quedan ${q.left}` : ' · la última'}`))))));
+    this.live.textContent = `${o.who}: ${o.text}`;
+  }
+  /** Carrying and serving: the grill's own controls step aside. */
+  setServing(on: boolean): void { this.el.toggleAttribute('data-serving', on); }
+  /** Digits choose at the table. */
+  orderKey(n: number): boolean { const id = this.orderIds[n - 1]; if (!id) return false; this.cb.onOrder(id); return true; }
   serve(on: boolean): void { this.serveB.hidden = !on; }
 
   /* ---------------------------------------------------------------- subtitles */

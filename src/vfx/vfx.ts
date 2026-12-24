@@ -59,11 +59,11 @@ export class Vfx {
         const dens = smoothstep(0.0, 0.085, body).mul(smoothstep(0.0, 0.05, y)).mul(smoothstep(1.0, 0.86, max(q.x.abs(), q.z.abs()))).mul(smoothstep(1, 0.88, y)).mul(level.mul(3).clamp(0, 1));
         // reaction sheet hot at the rim, sooty yellow inside, reddening as it climbs and thins
         const sheet = smoothstep(0.0, 0.16, body).mul(smoothstep(0.60, 0.16, body).mul(0.70).add(0.30)), heat = body.mul(1.05).add(0.52).sub(y.div(hgt.max(0.15)).mul(0.62)).clamp(0, 1);
-        const col = mix(vec3(1.5, 0.13, 0.006), mix(vec3(3.4, 0.74, 0.032), vec3(7.5, 3.9, 0.80), smoothstep(0.62, 1.0, heat)), smoothstep(0.14, 0.60, heat));
+        const col = mix(vec3(1.3, 0.115, 0.002), mix(vec3(3.6, 0.70, 0.014), vec3(8.0, 3.1, 0.34), smoothstep(0.62, 1.0, heat)), smoothstep(0.14, 0.60, heat));
         acc.addAssign(col.mul(sheet).mul(dens).mul(dt).mul(6).mul(al.oneMinus())); al.addAssign(al.oneMinus().mul(float(1).sub(exp(dens.mul(dt).mul(-8.5)))));
         t.addAssign(dt);
       });
-      return vec4(acc.mul(1.25), al.mul(0.78));
+      return vec4(acc.mul(1.25), al.mul(0.20));
     })());
     const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
   }

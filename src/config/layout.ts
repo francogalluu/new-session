@@ -12,6 +12,9 @@ export const GRILL = {
 export const BOARD = { x: 1.02, y: 0.985, z: 0.04, w: 0.46, d: 0.32 } as const;
 /** Enamelled dish to the right of the board, for what waits its turn. */
 export const TRAY = { x: 1.445, y: 0.967, z: 0.05, w: 0.36, d: 0.44 } as const;
+/** The family table in the garden: top centre, and each person's plate in the table's own axes (x along it). */
+export const TABLE = { x: 3.25, y: 0.782, z: -2.45, rot: -0.2 } as const;
+export const SEATS: Partial<Record<string, readonly [number, number]>> = { viejo: [-0.55, -0.27], vieja: [0, -0.27], caro: [0.55, -0.27], abuela: [-0.55, 0.27], primo: [0, 0.27], tincho: [0.55, 0.27], ruben: [-0.72, 0] };
 /** Height of whatever lies on the counter at world x. */
 export const counterY = (x: number): number => (x > (BOARD.x + BOARD.w / 2 + TRAY.x - TRAY.w / 2) / 2 ? TRAY.y : BOARD.y);
 

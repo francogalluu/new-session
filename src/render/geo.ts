@@ -81,8 +81,8 @@ export function brickGeometry(w: number, h: number, d: number, seed: number): TH
   let g: THREE.BufferGeometry = new THREE.BoxGeometry(w, h, d, 26, 7, 10); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-5);
   const P = g.attributes.position as THREE.BufferAttribute, H = [w / 2, h / 2, d / 2] as const;
   for (let i = 0; i < P.count; i++) {
-    const p = [P.getX(i), P.getY(i), P.getZ(i)] as [number, number, number], n = fbm3(p[0] * 26 + seed * 9, p[1] * 26, p[2] * 26, 4, seed), chip = Math.max(0, n - 0.56) * 5;
-    const r = Math.min(h * 0.42, 0.0032 + 0.0085 * Math.min(1, chip)), q = p.map((v, k) => Math.max(-H[k]! + r, Math.min(H[k]! - r, v))) as [number, number, number], e = p.map((v, k) => v - q[k]!), l = Math.hypot(e[0]!, e[1]!, e[2]!) || 1, k = Math.min(1, r / l);
+    const p = [P.getX(i), P.getY(i), P.getZ(i)] as [number, number, number], n = fbm3(p[0] * 26 + seed * 9, p[1] * 26, p[2] * 26, 4, seed), chip = Math.max(0, n - 0.55) * 6;
+    const r = Math.min(h * 0.42, 0.0016 + 0.0090 * Math.min(1, chip * chip * 1.3)), q = p.map((v, k) => Math.max(-H[k]! + r, Math.min(H[k]! - r, v))) as [number, number, number], e = p.map((v, k) => v - q[k]!), l = Math.hypot(e[0]!, e[1]!, e[2]!) || 1, k = Math.min(1, r / l);
     const o = 1 + ((fbm3(p[0] * 13, p[1] * 13 + seed * 5, p[2] * 13, 3, seed + 4) - 0.5) * 0.0030 + (vnoise3(p[0] * 160, p[1] * 160, p[2] * 160 + seed, 9) - 0.5) * 0.0007) / r;
     P.setXYZ(i, q[0] + e[0]! * k * o, q[1] + e[1]! * k * o, q[2] + e[2]! * k * o);
   }

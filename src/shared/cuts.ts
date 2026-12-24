@@ -64,13 +64,13 @@ const SHAPES: Record<CutKind, Shape> = {
   tira: {
     // sawn across the ribs: straight long sides, ragged short ends
     outline: (c, u, v) => {
-      const x = (u - 0.5) * 2, y = (v - 0.5) * 2, n = 5.5, wob = (fbm3(u * 5, v * 1.5, 0.7, 3, c.seed) - 0.5);
+      const x = (u - 0.5) * 2, y = (v - 0.5) * 2, n = 8, wob = (fbm3(u * 5, v * 1.5, 0.7, 3, c.seed) - 0.5);
       return 1 - Math.pow(Math.pow(Math.abs(x) / (0.965 + 0.05 * wob), n) + Math.pow(Math.abs(y) / (0.93 + 0.10 * wob), n), 1 / n);
     },
     thick: (c, u, v) => {
       const o = SHAPES.tira.outline(c, u, v); if (o <= 0) return 0;
       const rib = c.bones ? ribAt(c, u) : 0;                                                    // meat swells between the bones
-      return c.thickness * rimOf(o, 0.10, 0.36) * (0.86 + 0.10 * rib + 0.30 * (fbm3(u * 4, v * 2.4, 1.9, 3, c.seed + 5) - 0.4));
+      return c.thickness * rimOf(o, 0.050, 0.34) * (0.84 + 0.13 * rib + 0.30 * (fbm3(u * 4, v * 2.4, 1.9, 3, c.seed + 5) - 0.4));
     },
     cap: (c, u, v) => { const n = fbm3(u * 5, v * 2.2, 5.5, 4, c.seed + 21); return c.fatCap * smooth(0.34, 0.60, n + 0.10) * (0.5 + 0.8 * fbm3(u * 11, v * 6, 2.2, 3, c.seed + 33)); },
     fat: (c, u, v, w) => {

@@ -18,6 +18,9 @@ export class Cut {
   readonly id: number; readonly spec: CutSpec; readonly kind: CutKind; stats!: MeatStats;
   pose: MeatPose = { x: BOARD.x, z: BOARD.z, yaw: 0, flipped: false, place: 'tabla' };
   readonly sx = new Spring(70, 0.8); readonly sz = new Spring(70, 0.8); readonly lift = new Spring(95, 0.85); readonly yaw = new Spring(60, 0.8); readonly rest = new Spring(120);
+  readonly droop = new Spring(150, 0.24); readonly swing = new Spring(55, 0.26); readonly squash = new Spring(620, 0.30); lastV = 0; roll = 0; gone = false; touched = -99; slapped = true;
+  /** How floppy it is raw: a flap of vacío folds over the tongs, a rack of ribs barely gives. */
+  get slack(): number { const raw: Partial<Record<CutKind, number>> = { vacio: 0.42, matambre: 0.55, tira: 0.10, chorizo: 0.14, morcilla: 0.20, molleja: 0.22, provoleta: 0.02 }; return (raw[this.kind] ?? 0.2) * (1 - 0.45 * clamp(Math.max(...(this.stats?.brown ?? [0])))); }
   base = 0;                      // height over the board when it lies on top of others
   flipT = -1; flipFrom = false; turn = 0; flips = 0; grilled = 0; peak = 0; saltedG = 0; cooked = false; restStart = 0; rested = 0; cutX: number | null = null; open = 0; view!: MeatView;
   constructor(p: Piece) { this.id = p.id; this.spec = p.spec; this.kind = p.spec.kind; }

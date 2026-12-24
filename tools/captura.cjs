@@ -5,7 +5,7 @@ const ARGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulka
 exports.open = async (query, w, h) => {
   const b = await chromium.launch({ args: ARGS }), p = await b.newPage({ viewport: { width: w, height: h } }); let n = 0;
   p.on('console', (m) => { if (m.type() !== 'debug' && !/ReadPixels/.test(m.text()) && n++ < 12) console.log('[' + m.type() + ']', m.text().slice(0, 1200)); }); p.on('pageerror', (e) => { if (n++ < 12) console.log('[pageerror]', e.stack?.slice(0, 600)); });
-  await p.goto(`http://localhost:${PORT}/?captura=1&${query}`); await p.waitForFunction('window.listo===true', null, { timeout: 90000 }); return { b, p };
+  await p.goto(`http://localhost:${PORT}/?captura=1&${query}`); await p.waitForFunction('window.listo===true', null, { timeout: 240000 }); return { b, p };
 };
 exports.frames = (p, n, dt = 1 / 30) => p.evaluate(async ([n, dt]) => { const T = []; for (let i = 0; i < n; i++) { const t = performance.now(); await window.asador.frame(dt); T.push(Math.round(performance.now() - t)); } return T.join(' '); }, [n, dt]);
 // `corte` as extra js: lays the meat on the board, rests it and cuts it open

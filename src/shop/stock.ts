@@ -63,13 +63,13 @@ export const isOld = (s: CutSpec): boolean => s.freshness < YESTERDAY && s.kind 
 export const kiloPrice = (s: CutSpec, p: Prices): number => round50(p.cut[s.kind] * (isOld(s) ? 0.78 - 0.25 * (YESTERDAY - s.freshness) : 1));
 export const piecePrice = (s: CutSpec, p: Prices): number => round50(kiloPrice(s, p) * s.massKg);
 
-export const COUNT: Record<CutKind, number> = { tira: 5, vacio: 3, matambre: 2, chorizo: 12, morcilla: 8, molleja: 5, provoleta: 4 };
+export const COUNT: Record<CutKind, number> = { tira: 4, vacio: 2, matambre: 2, chorizo: 9, morcilla: 4, molleja: 3, provoleta: 2 };
 export function makeStock(seed: number, firstId = 1): Offer[] {
   const r = new Rng(seed * 13 + 7), out: Offer[] = []; let id = firstId;
   const add = (kind: CutKind, size: number, wish: PieceWish = {}) => { const s = makeSpec(kind, r, size, wish); if (CUTS[kind].unit) s.freshness = clamp(0.66 + 0.34 * r.next()); out.push({ id: id++, spec: s, origin: 'mostrador' }); };
   for (const k of Object.keys(COUNT) as CutKind[]) for (let i = 0; i < COUNT[k]; i++) {
-    if (k === 'tira') add(k, r.range(0.86, 1.08), { thickness: [0.020, 0.030, 0.036, 0.044, 0.052][i]! * r.range(0.95, 1.05) });
-    else if (k === 'vacio') add(k, [0.62, 0.74, 0.86][i]! * r.range(0.96, 1.05));
+    if (k === 'tira') add(k, r.range(0.86, 1.08), { thickness: [0.050, 0.037, 0.032, 0.020][i]! * r.range(0.95, 1.05) });
+    else if (k === 'vacio') add(k, [0.62, 0.80][i]! * r.range(0.96, 1.05));
     else if (k === 'matambre') add(k, r.range(0.84, 1.02));
     else add(k, 1);
   }

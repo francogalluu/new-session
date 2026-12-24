@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#667"><script type="module">
+import * as THREE from 'three/webgpu';
+import { handGeometry, POSES } from '/src/render/hands.ts';
+const r = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true }); r.setSize(1200, 640); r.toneMapping = THREE.AgXToneMapping; document.body.append(r.domElement); await r.init();
+const s = new THREE.Scene(); s.background = new THREE.Color(0.25, 0.27, 0.3); s.add(new THREE.HemisphereLight(0xcfe0ff, 0x6a5040, 1.6)); const L = new THREE.DirectionalLight(0xfff0dd, 4); L.position.set(-1, 2, 1); s.add(L);
+let i = 0, log = []; for (const [n, p] of Object.entries(POSES)) { const t = performance.now(), g = handGeometry(p), T = g.attributes.tone, C = new Float32Array(T.count * 3); for (let k = 0; k < T.count; k++) { const a = T.getX(k), b = T.getY(k), c = T.getZ(k); C[k*3] = .55 + .1*b - .15*c; C[k*3+1] = .33 - .1*a + .1*b - .12*c; C[k*3+2] = .23 - .08*a + .1*b - .1*c; } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); log.push(n + ' ' + T.count + ' v ' + (performance.now() - t | 0) + ' ms');
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55 }); for (const [row, e] of [[0, [0.55, 0.35, 0]], [1, [-2.3, 0.5, 0]]]) { const o = new THREE.Mesh(g, m); o.rotation.set(...e); o.position.set(-0.27 + i * 0.18, 0.08 - row * 0.17, 0); s.add(o); } i++; }
+const c = new THREE.PerspectiveCamera(24, 1200 / 640, 0.01, 5); c.position.set(0, 0, 0.9); await r.renderAsync(s, c); window.LISTO = log;
+</script>

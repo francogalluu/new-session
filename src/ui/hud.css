@@ -3,7 +3,7 @@
   --crema: #f8edd3; --tinta: #1a0d08; --ocre: #e6ab45; --oxido: #9c2c1b; --sombra: rgba(18, 8, 3, .78);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", P052, "URW Palladio L", Charter, Caladea, Cambria, Georgia, serif;
   position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none;
-  font: 400 clamp(12.5px, min(1.16vw, 2.06vh), 30px)/1.35 var(--serif); color: var(--crema);
+  font: 400 clamp(13.5px, min(1.26vw, 2.24vh), 32px)/1.35 var(--serif); color: var(--crema);
 }
 .eh *, .eh *::before { box-sizing: border-box; }
 :where(.eh) :where(p, h2, ul, ol, blockquote) { margin: 0; padding: 0; font-weight: 400; list-style: none; }
@@ -225,3 +225,14 @@
 .eh-fuel .next { color: var(--ocre); } .eh-fuel .next .eh-i { animation: eh-due 1.1s ease-in-out infinite; }
 @keyframes eh-due { 50% { transform: scale(1.22) rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .eh-fuel .next .eh-i { animation: none; } }
+
+/* who eats what */
+.eh-order { position: absolute; left: 50%; bottom: 1.6em; transform: translateX(-50%); width: min(58em, 92%); text-align: center; padding: 1.1em 1.6em .7em; background: radial-gradient(closest-side, rgba(18, 8, 3, .74), rgba(18, 8, 3, .5) 62%, transparent); }
+.eh-order > p { font-size: 1.5em; line-height: 1.25; text-wrap: balance; }
+.eh-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: .55em .9em; margin-top: .8em; }
+.eh-opt { display: flex; align-items: center; gap: .6em; padding: .45em .9em .45em .7em; text-align: left; background: rgba(18, 8, 3, .66); border: 1px solid rgba(230, 171, 69, .42); border-radius: .4em .55em .35em .5em; font-size: 1.05em; }
+.eh-opt > * { position: relative; }
+.eh-opt i { display: block; font-size: .86em; opacity: .82; }
+.eh-opt .eh-line { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--oxido); opacity: 0; transition: opacity .12s; }
+.eh-opt:hover .eh-line, .eh-opt:focus-visible .eh-line { opacity: .95; }
+.eh[data-serving] :is(.eh-rail, .eh-br, .eh-status, .eh-piece, .eh-serve) { opacity: 0; visibility: hidden; }

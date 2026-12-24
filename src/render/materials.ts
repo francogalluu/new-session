@@ -13,17 +13,23 @@ const toView = (n: N): N => n.transformDirection(cameraViewMatrix);
 
 export class Materials {
   readonly tex: Record<'clay' | 'iron' | 'wood' | 'plaster' | 'stone' | 'grass', Baked>;
-  constructor(renderer: THREE.WebGPURenderer, readonly noise: NoiseSet, readonly embers: EmberLight) {
+  constructor(renderer: THREE.WebGPURenderer, readonly noise: NoiseSet, readonly embers: EmberLight, hi = false) {
     const t = noise.tile;
     const s = (p: N, k: number | [number, number], o: [number, number] = [0, 0]) => texture(t, p.mul(Array.isArray(k) ? vec2(k[0], k[1]) : k).add(vec2(o[0], o[1])));
+    // Same tile turned by an integer matrix: still tiles, but the lattice of the noise no longer lines up between octaves, which is what reads as "computer texture".
+    const g = (p: N, a: number, b: number, o = 0) => texture(t, vec2(p.x.mul(a).add(p.y.mul(b)), p.y.mul(a).sub(p.x.mul(b))).add(vec2(o, o * 2.7))), big = hi ? 2048 : 1024;
     this.tex = {
-      // fired clay, 0.5 m tile: sandy, pitted, with grog specks
-      clay: bake(renderer, 1024, 1024, [0.5, 0.5], 0.004, (p) => {
-        const big = s(p, 1).r, mid = s(p, 3, [0.3, 0.7]).r, fine = s(p, 9, [0.1, 0.2]).r, pit = smoothstep(0.0, 0.10, s(p, 5, [0.15, 0.55]).r.sub(0.54).mul(1.7).min(0.30).sub(s(p, 3, [0.5, 0.1]).g).add(s(p, 11, [0.5, 0.2]).r.sub(0.5).mul(0.22)));
-        const speck = smoothstep(0.0, 0.07, s(p, 6, [0.71, 0.33]).r.sub(0.56).mul(1.6).min(0.26).sub(s(p, 5, [0.2, 0.9]).g).add(s(p, 17, [0.1, 0.8]).r.sub(0.5).mul(0.20))), grit = s(p, 23, [0.4, 0.1]).r, g2 = s(p, 47, [0.2, 0.6]).r, drag = s(p, [2, 21], [0.6, 0.3]).r, chip = smoothstep(0.60, 0.67, s(p, 5, [0.8, 0.2]).r.mul(0.6).add(mid.mul(0.4)));
-        const base = mix(vec3(0.215, 0.093, 0.055), vec3(0.37, 0.185, 0.115), smoothstep(0.3, 0.7, big)).mul(mix(float(0.75), 1.18, mid));
-        return { albedo: mix(mix(base, vec3(0.13, 0.06, 0.04), pit.mul(0.8)), vec3(0.62, 0.45, 0.32), speck.mul(0.45)).mul(mix(float(0.62), 1.34, fine.mul(0.45).add(grit.mul(0.35)).add(g2.mul(0.2)))).mul(chip.mul(0.22).oneMinus()),
-          rough: float(0.86).add(fine.sub(0.5).mul(0.2)), height: big.mul(0.32).add(mid.mul(0.24)).add(fine.mul(0.20)).add(grit.mul(0.14)).add(g2.mul(0.07)).add(drag.mul(0.12)).sub(pit.mul(0.40)).sub(chip.mul(0.10)) };
+      // fired clay, 0.5 m tile: sand-struck face, pits where grog fell out, lime blows, drag marks
+      clay: bake(renderer, big, big, [0.5, 0.5], 0.0042, (p) => {
+        const w1 = g(p, 2, 1, 0.3).r.sub(0.5), w2 = g(p, 3, 2, 0.7).r.sub(0.5), q = p.add(vec2(w1, w2).mul(0.012));
+        const lowF = g(p, 1, 1).r, mid = g(q, 3, 4, 0.31).r, fine = g(q, 8, 7, 0.12).r, sand = g(p, 21, 20, 0.41), sand2 = g(p, 34, 29, 0.77), dust = g(p, 5, 3, 0.55).r;
+        const grain = smoothstep(0.42, 0.05, sand.g).mul(0.6).add(smoothstep(0.45, 0.08, sand2.g).mul(0.4)), rnd = sand.r.mul(0.5).add(sand2.r.mul(0.5)), hf = texture(this.noise.fine, p.mul(1).add(0.4));
+        const pitF = g(q, 4, 5, 0.2), pit = smoothstep(0.02, 0.14, g(p, 3, 2, 0.9).r.sub(0.50).mul(1.4).min(0.30).sub(pitF.g).add(fine.sub(0.5).mul(0.30))), pore = smoothstep(0.10, 0.03, g(q, 13, 9, 0.5).g).mul(smoothstep(0.42, 0.60, mid));
+        const blow = smoothstep(0.0, 0.06, g(p, 2, 3, 0.15).r.sub(0.60).mul(1.8).min(0.20).sub(g(q, 6, 5, 0.6).g).add(sand.r.sub(0.5).mul(0.16))), scar = smoothstep(0.62, 0.70, texture(t, vec2(q.x.mul(2), q.y.mul(17).add(w1))).r);
+        const base = mix(vec3(0.190, 0.082, 0.050), vec3(0.345, 0.172, 0.108), smoothstep(0.30, 0.70, lowF.mul(0.6).add(mid.mul(0.4))));
+        let c = base.mul(mix(float(0.34), 1.66, hf.r.mul(0.72).add(rnd.mul(0.28)))).mul(mix(float(0.80), 1.12, grain)); c = mix(c, base.mul(vec3(0.36, 0.33, 0.33)), pit.mul(0.75).max(pore.mul(0.8)));
+        c = mix(c, vec3(0.50, 0.375, 0.275), blow.mul(0.55)); c = mix(c, vec3(0.36, 0.265, 0.195), smoothstep(0.52, 0.74, dust).mul(0.38).mul(pit.oneMinus()));
+        return { albedo: c, rough: float(0.93).add(rnd.sub(0.5).mul(0.12)), height: lowF.mul(0.22).add(mid.mul(0.20)).add(fine.mul(0.15)).add(grain.mul(0.085)).add(rnd.mul(0.09)).sub(pit.mul(0.42)).sub(pore.mul(0.22)).sub(scar.mul(0.07)).add(0.25) };
       }),
       // wrought iron: scale, rust blooms, baked-on grease. 0.4 m tile
       iron: bake(renderer, 1024, 1024, [0.4, 0.4], 0.0012, (p) => {
@@ -51,11 +57,15 @@ export class Materials {
         const wash = vec3(0.68, 0.56, 0.40).mul(mix(float(0.82), 1.08, b)), under = vec3(0.40, 0.34, 0.28).mul(mix(float(0.8), 1.2, c));
         return { albedo: mix(mix(wash, under, flake), vec3(0.24, 0.22, 0.16), damp.mul(0.35)), rough: float(0.9), height: b.mul(0.35).add(c.mul(0.2)).sub(flake.mul(0.5)).add(0.5) };
       }),
-      // cement counter, trowelled, greasy. 0.8 m tile
-      stone: bake(renderer, 1024, 1024, [0.8, 0.8], 0.003, (p) => {
-        const a = s(p, 1).r, b = s(p, 5).r, c = s(p, 15).r, hole = smoothstep(0.10, 0.03, s(p, 3, [0.2, 0.8]).g.add(b.sub(0.5).mul(0.55)).add(c.sub(0.5).mul(0.25))).mul(smoothstep(0.56, 0.68, s(p, 2, [0.4, 0.4]).r)), st = smoothstep(0.55, 0.72, s(p, 2, [0.8, 0.3]).r);
-        const crack = smoothstep(0.03, 0.0, s(p.add(b.sub(0.5).mul(0.02)), [0.5, 0.5], [0.31, 0.77]).b).mul(smoothstep(0.50, 0.62, a)).mul(0.6);
-        return { albedo: mix(vec3(0.27, 0.25, 0.225).mul(mix(float(0.75), 1.25, a)).mul(mix(float(0.88), 1.12, c)), vec3(0.09, 0.07, 0.055), st.mul(0.5).add(hole.mul(0.6)).add(crack.mul(0.7)).clamp(0, 1)), rough: mix(float(0.8), 0.45, st).add(b.sub(0.5).mul(0.2)), height: a.mul(0.3).add(b.mul(0.25)).add(c.mul(0.12)).sub(hole.mul(0.5)).sub(crack.mul(0.5)).add(0.4) };
+      // cement counter, trowelled by hand and worn: cream skin, exposed sand where it wore through, oil that soaked in, hair cracks. 0.8 m tile
+      stone: bake(renderer, big, big, [0.8, 0.8], 0.0024, (p) => {
+        const w = vec2(g(p, 2, 1, 0.3).r, g(p, 1, 2, 0.8).r).sub(0.5), q = p.add(w.mul(0.03)), cloud = g(p, 1, 1).r, mid = g(q, 3, 2, 0.4).r, fine = g(q, 9, 7, 0.21).r, sand = g(p, 27, 23, 0.13), sand2 = g(p, 41, 38, 0.63), rnd = sand.r.mul(0.5).add(sand2.r.mul(0.5)), hf = texture(this.noise.fine, p.mul(2).add(0.13));
+        const wear = smoothstep(0.44, 0.66, g(q, 2, 2, 0.66).r.mul(0.6).add(fine.mul(0.4))), grain = smoothstep(0.40, 0.06, sand.g).mul(0.6).add(smoothstep(0.42, 0.08, sand2.g).mul(0.4)).mul(wear.mul(0.85).add(0.15));
+        const bub = smoothstep(0.085, 0.03, g(q, 7, 6, 0.47).g.add(rnd.sub(0.5).mul(0.05))).mul(smoothstep(0.50, 0.66, mid)), oil = smoothstep(0.52, 0.70, g(q, 2, 1, 0.9).r.mul(0.75).add(fine.mul(0.25))), trowel = texture(t, vec2(q.x.mul(3).add(q.y), q.y.mul(8).sub(q.x))).r.sub(0.5);
+        const crack = smoothstep(0.014, 0.002, texture(t, p.add(w.mul(0.10)).add(vec2(fine, mid).sub(0.5).mul(0.012)).mul(0.5).add(vec2(0.31, 0.77))).b).mul(smoothstep(0.50, 0.60, cloud));
+        let c = mix(vec3(0.272, 0.255, 0.230), vec3(0.332, 0.313, 0.285), smoothstep(0.32, 0.68, cloud.mul(0.55).add(mid.mul(0.45)))).mul(mix(float(0.62), 1.38, hf.r)).mul(mix(float(0.90), 1.10, fine)); c = mix(c, mix(vec3(0.20, 0.18, 0.155), vec3(0.40, 0.36, 0.305), sand.r.add(sand2.r.sub(0.5).mul(1.4)).clamp(0, 1)), wear.mul(0.55)).mul(mix(float(0.88), 1.08, rnd));
+        c = mix(c, c.mul(vec3(0.44, 0.37, 0.30)), oil.mul(0.72)); c = mix(c, vec3(0.055, 0.045, 0.038), bub.mul(0.8).max(crack.mul(0.8)));
+        return { albedo: c, rough: mix(mix(float(0.62), 0.88, wear), 0.42, oil.mul(0.8)).add(rnd.sub(0.5).mul(0.14)), height: cloud.mul(0.20).add(mid.mul(0.16)).add(trowel.mul(0.14)).add(fine.mul(0.06)).add(grain.mul(0.10)).add(rnd.mul(0.05)).sub(wear.mul(0.10)).sub(bub.mul(0.45)).sub(crack.mul(0.35)).add(0.35) };
       }),
       grass: bake(renderer, 1024, 1024, [1.2, 1.2], 0.05, (p) => {
         const a = s(p, 1).r, b = texture(t, vec2(p.x.mul(26).add(s(p, 6).r.mul(2)), p.y.mul(7))).r, c = texture(t, vec2(p.x.mul(7), p.y.mul(24).add(s(p, 5).r.mul(2)))).r, bl = max(b, c), dry = smoothstep(0.5, 0.75, s(p, 3, [0.6, 0.2]).r);
@@ -70,7 +80,7 @@ export class Materials {
     return { q: select(isY, p.xz, select(isX, p.zy, p.xy)), T: select(isY, vec3(1, 0, 0), select(isX, vec3(0, 0, 1), vec3(1, 0, 0))), B: select(isY, vec3(0, 0, 1), vec3(0, 1, 0)) };
   }
   /** Millimetre-scale grain for close views: slope (xy) and tone (z), q in metres. */
-  micro(q: N): N { const a = texture(this.noise.tile, q.mul(13)), b = texture(this.noise.tile, q.mul(vec2(13, 13)).add(vec2(0.0045, 0))), c = texture(this.noise.tile, q.mul(vec2(13, 13)).add(vec2(0, 0.0045))); return vec3(a.r.sub(b.r).mul(2.6), a.r.sub(c.r).mul(2.6), a.r.sub(0.5).mul(2)); }
+  micro(q: N): N { const t = this.noise.fine, k = 2.6, e = 0.0011, a = texture(t, q.mul(k)), b = texture(t, q.mul(k).add(vec2(e, 0))), c = texture(t, q.mul(k).add(vec2(0, e))); return vec3(a.r.sub(b.r).mul(2.6), a.r.sub(c.r).mul(2.6), a.r.sub(0.5).mul(2)); }
   sample(b: Baked, q: N): { color: N; rough: N; nxy: N; height: N; metal: N } {
     const A = texture(b.a, q), M = texture(b.n, q); return { color: A.rgb.mul(A.rgb), rough: A.a, nxy: M.xy, height: M.b, metal: M.a };
   }
@@ -109,7 +119,9 @@ export class Materials {
     const f = this.box(positionWorld, normalWorld), s = this.sample(this.tex.clay, f.q.div(0.5).add(vec2(r1, r2)));
     const mi = this.micro(f.q).toVar(), n = this.perturb(normalWorld, f.T, f.B, s.nxy.add(mi.xy.mul(0.8)), 1.35), p = positionWorld;
     let c = s.color.mul(mix(float(0.55), 1.30, r1)).mul(mix(vec3(1.0, 1.02, 1.06), vec3(1.06, 0.84, 0.72), r2)).mul(mi.z.mul(0.24).add(1));
-    c = mix(vec3(c.dot(vec3(0.3, 0.6, 0.1))), c, 0.74); c = mix(c, vec3(0.42, 0.30, 0.20), smoothstep(0.82, 0.95, r3).mul(0.5));
+    c = mix(vec3(c.dot(vec3(0.3, 0.6, 0.1))), c, 0.80); c = mix(c, vec3(0.40, 0.29, 0.20).mul(s.color.dot(vec3(1.6))).add(0.03), smoothstep(0.80, 0.95, r3).mul(0.55)); c = mix(c, c.mul(vec3(0.42, 0.40, 0.44)), smoothstep(0.16, 0.05, r3).mul(0.7));     // a few underfired and a few overburnt ones
+    // edges worn back to raw clay, faces dusted with the mortar that was wiped off them
+    const e3 = abs(positionGeometry).div(vec3(0.1175, 0.026, 0.055)), near = max(e3.x.sub(1).mul(0.1175), e3.y.sub(1).mul(0.026)).add(0.006), rub = smoothstep(0.0005, 0.0055, near.add(texture(t, f.q.mul(5).add(r1)).r.sub(0.5).mul(0.010))); c = mix(c, vec3(0.44, 0.385, 0.32).mul(mi.z.mul(0.3).add(1)), rub.mul(0.42).mul(smoothstep(0.35, 0.65, texture(t, f.q.mul(2.2).add(r2)).r)));
     const lime = smoothstep(0.55, 0.74, texture(t, f.q.mul(1.3).add(r2)).r.mul(0.6).add(texture(t, f.q.mul(6).add(r1)).r.mul(0.4))).mul(smoothstep(0.35, 0.95, r3)); c = mix(c, vec3(0.46, 0.41, 0.35).mul(mi.z.mul(0.2).add(1)), lime.mul(0.42));
     const lick = texture(t, vec2(p.x.mul(0.55), p.y.mul(0.22))).r, fine = texture(t, f.q.mul(1.7)).r;
     const zone = smoothstep(-0.30, 0.10, p.y.sub(0.96)).mul(smoothstep(1.05, 0.2, abs(p.x.add(0.25)))).mul(smoothstep(0.42, 0.0, p.z));

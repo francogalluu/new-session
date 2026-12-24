@@ -15,7 +15,7 @@ const m = g.createRadialGradient(470, 340, 20, 480, 350, 190); m.addColorStop(0,
 const n = g.getImageData(0, 0, W, H); for (let i = 0; i < n.data.length; i += 4) { const e = (R() - 0.5) * 22; n.data[i]! += e; n.data[i + 1]! += e; n.data[i + 2]! += e; } g.putImageData(n, 0, 0);
 
 const log = (k: string) => (...a: unknown[]) => console.log(k, JSON.stringify(a));
-const hud: Hud = new Hud(document.getElementById('ui')!, { onPlay: () => hud.play(), onTool: log('tool'), onView: log('view'), onPause: log('pause'), onSpeed: log('speed'), onRestart: log('restart'), onSetting: log('setting'), onReply: log('reply'), onServe: log("onServe"), onFuel: log('fuel') });
+const hud: Hud = new Hud(document.getElementById('ui')!, { onPlay: () => hud.play(), onTool: log('tool'), onView: log('view'), onPause: log('pause'), onSpeed: log('speed'), onRestart: log('restart'), onSetting: log('setting'), onReply: log('reply'), onOrder: log('onOrder'), onServe: log("onServe"), onFuel: log('fuel') });
 (window as unknown as { hud: Hud }).hud = hud;
 c.addEventListener('pointerdown', log('canvas'));
 window.addEventListener('keydown', (e) => console.log('gamekey', e.key));
