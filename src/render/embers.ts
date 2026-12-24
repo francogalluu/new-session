@@ -35,7 +35,7 @@ export class EmberBed {
     }
   }
   private material(mats: Materials): THREE.Material {
-    const vol = mats.noise.vol, st = attribute('iState', 'vec4'), T = st.x, ash = st.y, air = st.z, buried = st.w.fract(), seed = st.w.floor().div(97);
+    const vol = mats.noise.vol, st = attribute('iState', 'vec4'), T = st.x.sub(0.55).mul(1.35).add(0.655), ash = st.y.mul(0.74), air = st.z, buried = st.w.fract(), seed = st.w.floor().div(97);
     const p = positionGeometry.mul(0.17).add(vec3(seed.mul(3.1), seed.mul(7.7), seed.mul(1.3)));
     const a = texture3D(vol, p), b = texture3D(vol, p.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), c = texture3D(vol, p.mul(4.1));
     // cracks: borders of worley cells, mostly along the grain

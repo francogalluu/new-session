@@ -45,6 +45,11 @@ export class View {
     const c = s.shadow.camera; c.left = -1.9; c.right = 1.9; c.top = 1.7; c.bottom = -1.7; c.near = 1; c.far = 16; s.shadow.mapSize.setScalar(this.quality === 'baja' ? 1024 : this.quality === 'media' ? 2048 : 4096); s.shadow.radius = this.quality === 'alta' ? 5 : 3; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.0025;
     (s as N).colorNode = vec3(1, 0.72, 0.44).mul(7.6).mul(leafGobo(this.noise.tile, this.time)); this.sun = s; this.scene.add(s, s.target);
   }
+  /** Resolves when the GPU has really finished; captures need it so frames do not pile up. */
+  async finish(): Promise<void> {
+    const b = this.renderer.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+    if (b.device) await b.device.queue.onSubmittedWorkDone(); else if (b.gl) { const gl = b.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+  }
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.embers.update(s.embers, s.emberCount); this.meat.update(s); }

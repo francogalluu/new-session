@@ -5,7 +5,7 @@ import { BOARD, FIREBOX, GRILL } from '../config/layout';
 interface Shot { p: [number, number, number]; t: [number, number, number]; fov: number; bokeh: number; }
 /** First-person stations. The head leans between them; nothing teleports. */
 export const SHOTS: Record<ViewName | 'titulo' | 'corte', Shot> = {
-  parrilla: { p: [0.10, 1.47, 0.66], t: [0.075, 1.00, 0.015], fov: 42, bokeh: 2.2 },
+  parrilla: { p: [0.09, 1.40, 0.55], t: [0.075, 1.02, 0.025], fov: 43, bokeh: 2.2 },
   brasas: { p: [-0.10, 1.19, 0.86], t: [-0.16, 0.86, 0.02], fov: 46, bokeh: 2.0 },
   tabla: { p: [0.95, 1.46, 0.50], t: [1.00, 0.985, 0.02], fov: 40, bokeh: 2.6 },
   titulo: { p: [-0.10, 1.26, 0.74], t: [0.16, 1.02, -0.06], fov: 40, bokeh: 3.4 },

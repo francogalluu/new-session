@@ -172,7 +172,7 @@ export class Backyard {
 
   // ---------------------------------------------------------------- tools
   private tools(): void {
-    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.55, 0.535, 0.51).mul(mix(float(0.75), 1.08, steelN)), rough: mix(float(0.20), 0.42, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
+    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.36, 0.355, 0.35).mul(mix(float(0.55), 1.15, steelN)).mul(mix(float(0.55), 1.1, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.24), 0.52, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
     // tongs: two sprung strips meeting at a bow, tips scalloped. Local: tip at origin, handle toward +z and up
     for (const s of [1, -1]) { const a = new THREE.Group(), pts: THREE.Vector3[] = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push(v3(s * (0.004 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40)); }
       a.add(mesh(sweep([[-0.0008, -0.0075], [0.0008, -0.0075], [0.0012, 0], [0.0008, 0.0075], [-0.0008, 0.0075], [-0.0004, 0]], pts, v3(0, 1, 0), (t) => [1, t < 0.10 ? 1.55 - 5.5 * t : 1]), steel)); this.tongs.add(a); this.tongArms.push(a); }

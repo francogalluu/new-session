@@ -37,7 +37,7 @@ export class Flares {
     }
     this.smoke += (vap / dt - this.smoke) * (1 - Math.exp(-dt / 6));
     if (best > 0.25 * FUEL_IGNITE && list.length < MAX_FLARES) {
-      const q = best / FUEL_IGNITE, p = 1 - Math.exp(-dt * 0.05 * q * q * q * (0.10 + 1.9 * close * close * close));
+      const q = best / FUEL_IGNITE, p = 1 - Math.exp(-dt * 0.05 * q * q * q * (0.22 + 1.8 * close * close * close));
       if (rng.next() < p) {
         const x = bx + rng.range(-0.02, 0.02), z = bz + rng.range(-0.02, 0.02);
         let free = true; for (const f of list) if ((f.x - x) ** 2 + (f.z - z) ** 2 < 0.0049) free = false;
@@ -45,7 +45,7 @@ export class Flares {
       }
     }
     for (let k = list.length - 1; k >= 0; k--) {
-      const f = list[k]!, raw = this.near(f.x, f.z) / FUEL_FULL * (0.12 + 1.2 * close * close), target = clamp((raw - 0.16) * 1.19);   // below that the flame gutters out
+      const f = list[k]!, raw = this.near(f.x, f.z) / FUEL_FULL * (0.19 + 1.15 * close * close), target = clamp((raw - 0.16) * 1.19);   // below that the flame gutters out
       f.s += (target - f.s) * (1 - Math.exp(-dt / (target > f.s ? 5 : 11)));
       f.x += rng.range(-1, 1) * 0.0006 * Math.sqrt(dt); f.z += rng.range(-1, 1) * 0.0006 * Math.sqrt(dt);
       if (f.s < 0.035) { this.onEvent('flareOut', f.x, f.z, 0.2); list.splice(k, 1); }

@@ -22,14 +22,14 @@ export interface HudLine { who: string; text: string; ms?: number; replies?: { i
 export interface Settings { calidad: 'baja' | 'media' | 'alta'; volumen: number; sensibilidad: number; dificultad: 'facil' | 'normal' | 'dificil' }
 
 const TOOLS: { id: Tool; name: string; how: string }[] = [
-  { id: 'pinza', name: 'Pinza', how: 'Para llevar la carne y darla vuelta. No la pinches.' },
-  { id: 'pala', name: 'Pala', how: 'Arrimás brasa o la corrés. Donde hay brasa, hay calor.' },
+  { id: 'pinza', name: 'Pinza', how: 'Agarrás la carne y la llevás. Con la F, la das vuelta.' },
+  { id: 'pala', name: 'Pala', how: 'Arrimás brasa o la corrés. Con la L, otro leño.' },
   { id: 'sal', name: 'Sal', how: 'Gruesa y desde arriba. De los dos lados, si te acordás.' },
   { id: 'abanico', name: 'Abanico', how: 'Avivás la brasa. Suave, que vuela la ceniza.' },
   { id: 'mano', name: 'Mano', how: 'La dejás arriba y contás. Ese es el termómetro.' },
   { id: 'cuchillo', name: 'Cuchillo', how: 'Para el final, y después de que descanse.' },
 ];
-const VIEWS: { id: View; name: string }[] = [{ id: 'parrilla', name: 'Parrilla' }, { id: 'brasas', name: 'Brasas' }, { id: 'tabla', name: 'Tabla' }];
+const VIEWS: { id: View; name: string }[] = [{ id: 'brasas', name: 'Brasas' }, { id: 'parrilla', name: 'Parrilla' }, { id: 'tabla', name: 'Tabla' }];
 const REPLY_KEYS = ['z', 'x', 'c'];
 const LOADING = [
   'Prendiendo el fuego...', 'Buscando los fósforos que estaban acá recién...', 'Limpiando la parrilla con media cebolla...', 'Esperando al Tincho. Bueno, arrancamos sin el Tincho.',
@@ -204,7 +204,8 @@ export class Hud {
       const b = this.btn('eh-view', `Mirar: ${v.name}`, () => { this.setView(v.id); this.cb.onView(v.id); }, lettering(v.name, 15, v.name.length), line(200, 9, v.name.length));
       b.setAttribute('aria-pressed', 'false'); this.views.set(v.id, b); vs.append(b);
     }
-    this.logB = this.btn('eh-log', 'Echar un leño al fuego', () => this.cb.onLog(), icon('lenio'), h('span', '', 'Echar un leño'));
+    vs.prepend(h('kbd', '', 'Q')); vs.append(h('kbd', '', 'E'));
+    this.logB = this.btn('eh-log', 'Echar un leño al fuego', () => this.cb.onLog(), icon('lenio'), h('span', '', 'Echar un leño'), h('kbd', '', 'L'));
     const crank = h('div', 'eh-crank', icon('manija'), h('span', '', 'Rueda: subís o bajás la parrilla'));
     this.clock = h('div', 'eh-clock'); this.clock.setAttribute('role', 'timer'); this.clock.setAttribute('aria-label', 'Hora');
     this.thermoN = h('span'); this.thermo = h('div', 'eh-thermo', icon('termo'), this.thermoN); this.thermo.hidden = true;

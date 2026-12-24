@@ -100,7 +100,7 @@ export function leafGobo(tile: THREE.Texture, time: N): N {
   const q = vec2(dot(p, a), dot(p, b)), sway = vec2(time.mul(0.31).sin().mul(0.012), time.mul(0.47).cos().mul(0.009));
   const n1 = texture(tile, q.mul(0.21).add(sway.mul(0.4)).add(vec2(0.13, 0.41))).level(3).r;
   const n2 = texture(tile, q.mul(0.62).add(sway)).level(2.6).g;
-  const m = smoothstep(0.36, 0.56, n1.mul(0.75).add(n2.mul(0.35)));
+  const m = smoothstep(0.31, 0.50, n1.mul(0.75).add(n2.mul(0.35)));
   return mix(float(0.16), 1, m);
 }
 void vec4;

@@ -186,7 +186,7 @@ export class EmberBed {
       this.vx[i] = clamp(dx / dt * f, -1, 1); this.vz[i] = clamp(dz / dt * f, -1, 1);
       this.vy[i] = touch[i] ? clamp(dy / dt * 0.6, -0.75, 0.1) : dy / dt;
       const mv = dx * dx + dy * dy + dz * dz;
-      if (touch[i] && mv < 1.6e-7) { this.awake[i]!--; if (!this.awake[i]) { this.vx[i] = this.vy[i] = this.vz[i] = 0; } }
+      if (touch[i] && mv < 1.6e-7) { this.awake[i]!--; if (!this.awake[i]) this.sleep(i); }
       else { if (mv > 1e-6) this.awake[i] = SLEEP_TICKS; }
       if (this.awake[i]) still++;
     }
@@ -247,6 +247,13 @@ export class EmberBed {
     if (this.z[i]! < FIREBOX.z0 + r) this.z[i] = FIREBOX.z0 + r; else if (this.z[i]! > FIREBOX.z1 - r) this.z[i] = FIREBOX.z1 - r;
   }
 
+  /** Puts an ember to rest, unless it only leans on its neighbours: then it keeps sinking until something carries it. */
+  private sleep(i: number): void {
+    this.vx[i] = this.vy[i] = this.vz[i] = 0;
+    const g = this.supportGap(i);
+    if (g > 0.1 * this.r[i]!) { this.y[i]! -= Math.min(g, 0.003); this.awake[i] = 2; }
+  }
+
   /** Vertical distance ember i could still fall before touching something. */
   supportGap(i: number): number {
     const { x, y, z, r } = this, ri = r[i]!;
@@ -286,7 +293,7 @@ export class EmberBed {
         if (Math.abs(t) < b.hw && s > -BLADE_BACK && s < r && this.y[i]! < FLOOR + BLADE_TOP) {
           const q = r - s;
           this.wake(i); moved++;
-          this.stir(i, q * 40);
+          this.stir(i, q * 28);
           if (this.rng.next() < 0.004) this.onEvent('spark', this.x[i]!, this.y[i]! + r, this.z[i]!, 0.3 + 0.7 * this.rng.next());
         } else if (this.awake[i]) this.stir(i, 0.02);
       }
@@ -301,7 +308,7 @@ export class EmberBed {
   private stir(i: number, amount: number): void {
     const a = clamp(amount, 0, 0.5);
     this.ash[i]! *= 1 - a;
-    this.air[i] = Math.min(1, this.air[i]! + a * 1.2);
+    this.air[i] = Math.min(1, this.air[i]! + a * 0.95);
   }
 
   blow(x: number, z: number, strength: number): void {

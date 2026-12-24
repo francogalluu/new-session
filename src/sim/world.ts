@@ -26,7 +26,7 @@ const TURNS = [
 /** Slow sub-systems, updated every other step when running headless at speed. */
 const SLOW = [Sub.fire, Sub.heat, Sub.upper, Sub.biology] as const, FAST = [Sub.under, Sub.fat, Sub.conduct] as const;
 const DROP_KG = 2.4e-4;
-const DT_MAX = 4;                       // simulated seconds per update when running headless at speed
+const DT_FAST = 5;                      // simulated seconds per update when running headless at speed
 const LV = 2.26e6;
 
 /** The whole simulation. Pure: no worker or DOM APIs. Same seed + same messages = same result. */
@@ -42,7 +42,7 @@ export class SimWorld {
   private acc = new Float64Array(SUBS);      // simulated time owed to each sub-system
   private rates = { evap: 0, drip: 0, smoke: 0, sizzle: 0 };
   private dripRate = 0; private sear = 0;
-  private slowDt = 0;
+  private slowDt = 0; private fastDt = DT_FAST;
   private quiet = false;                       // no events while a preset is being cooked
   private pool: Snapshot[] = [];
   private p2 = { x: 0, z: 0 };
@@ -108,12 +108,12 @@ export class SimWorld {
 
   /** Headless fast-forward: every sub-system with a larger, still accurate step. */
   private advance(seconds: number): void {
-    const n = Math.max(1, Math.ceil(seconds / DT_MAX)), dt = seconds / n;
+    const n = Math.max(1, Math.ceil(seconds / this.fastDt)), dt = seconds / n;
     for (let k = 0; k < n; k++) {
       this.simTime += dt; this.tick += Math.round(dt * SIM_HZ / TIME_SCALE);
       for (let q = 0; q < 2; q++) this.bed.mech(1 / SIM_HZ);
       this.slowDt += dt;
-      if (this.slowDt >= 1.5 * DT_MAX || seconds < DT_MAX) { for (const p of SLOW) this.phase(p, this.slowDt); this.slowDt = 0; }
+      if (this.slowDt >= 1.5 * this.fastDt || seconds < this.fastDt) { for (const p of SLOW) this.phase(p, this.slowDt); this.slowDt = 0; }
       for (const p of FAST) this.phase(p, dt);
     }
   }
@@ -187,7 +187,7 @@ export class SimWorld {
 
   // -------------------------------------------------------------------------------------------- presets
 
-  private cookUntil(maxS: number, done: () => boolean): void { const t0 = this.simTime; while (this.simTime - t0 < maxS && !done()) this.advance(DT_MAX); }
+  private cookUntil(maxS: number, done: () => boolean): void { const t0 = this.simTime; while (this.simTime - t0 < maxS && !done()) this.advance(this.fastDt); }
   private place(flipped: boolean): void { this.meat.setPose({ ...PRESET_POSE, flipped, place: 'parrilla' }); }
   /** A cook's handful: ~120 g/m² in many pinches. */
   saltFace(face: 0 | 1): void {
@@ -202,7 +202,7 @@ export class SimWorld {
   }
 
   private runPreset(p: SimPreset): void {
-    this.quiet = true;
+    this.quiet = true; this.fastDt = DT_FAST; this.slowDt = 0;
     const S = this.meat.stats, first = () => this.cookUntil(2400, () => S.coreC > 42.5 && S.brown[0] > 0.55);
     this.saltFace(0); this.saltFace(1);
     this.place(false);
@@ -217,7 +217,7 @@ export class SimWorld {
         this.cookUntil(1500, () => this.flares.list.length >= 2 && this.flares.list.reduce((a, f) => a + f.s, 0) > 0.9);
         break;
       case 'quemado': {
-        let fanned = 0;
+        let fanned = 0; this.fastDt = 6.5;
         this.grillH = GRILL.minH; this.fire.addLog(); this.fire.addLog();
         this.tend();
         // someone keeps fanning the coals and forgets about the meat

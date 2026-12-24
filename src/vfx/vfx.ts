@@ -83,7 +83,7 @@ export class Vfx {
       const a = shape.mul(wisp).mul(life).mul(par.z).mul(soft).mul(near).clamp(0, 0.9).toVar();
       // lighting: strong forward scatter from the low sun behind it, cut into shafts by the tree gobo and the back wall's shadow
       const wp = c.add(cameraWorldMatrix.mul(vec4(q.mul(siz).mul(0.5), 0, 0)).xyz), S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z), v = wp.sub(cameraPosition).normalize(), mu = dot(v, S), hg = float(0.36).div(pow(float(1.36).sub(mu.mul(1.2)).max(0.05), 1.5)).mul(0.9).add(0.22);
-      const crossX = wp.x.add(wp.z.sub(FIREBOX.z0).mul(SUN_DIR.x / -SUN_DIR.z)), lit = smoothstep(FIREBOX.x1 + 0.04, FIREBOX.x1 + 0.22, crossX), rim = smoothstep(0.62, 0.36, n).mul(0.6).add(0.6);
+      const crossX = wp.x.add(wp.z.sub(FIREBOX.z0).mul(SUN_DIR.x / -SUN_DIR.z)), lit = smoothstep(FIREBOX.x1 + 0.04, FIREBOX.x1 + 0.22, crossX).mul(smoothstep(1.00, 1.09, wp.y)), rim = smoothstep(0.62, 0.36, n).mul(0.6).add(0.6);
       const gob = this.gobo(wp), glow = smoothstep(1.35, 0.85, wp.y).mul(0.20).mul(par.w.add(0.4));
       const L = vec3(4.4, 2.75, 1.45).mul(hg).mul(lit).mul(gob).mul(rim).add(vec3(0.20, 0.215, 0.235)).add(vec3(1.0, 0.30, 0.07).mul(glow));
       return vec4(L.mul(a).mul(vec3(0.90, 0.92, 0.95)), a);
@@ -92,7 +92,7 @@ export class Vfx {
   }
   private gobo(p: N): N {
     const s = SUN_DIR, a = new THREE.Vector3(0, 1, 0).cross(s).normalize(), b = s.clone().cross(a), q = vec2(dot(p, vec3(a.x, a.y, a.z)), dot(p, vec3(b.x, b.y, b.z))), tile = this.mats.noise.tile;
-    const n1 = tsl.texture(tile, q.mul(0.21).add(vec2(0.13, 0.41))).level(3).r, n2 = tsl.texture(tile, q.mul(0.62)).level(2.6).g; return mix(float(0.16), 1, smoothstep(0.36, 0.56, n1.mul(0.75).add(n2.mul(0.35))));
+    const n1 = tsl.texture(tile, q.mul(0.21).add(vec2(0.13, 0.41))).level(3).r, n2 = tsl.texture(tile, q.mul(0.62)).level(2.6).g; return mix(float(0.16), 1, smoothstep(0.31, 0.50, n1.mul(0.75).add(n2.mul(0.35))));
   }
   private sparkMat(): THREE.NodeMaterial {
     const m = new THREE.NodeMaterial(), P = attribute('iPos', 'vec4'), V = attribute('iVel', 'vec4'), cv = cameraViewMatrix.mul(vec4(P.xyz, 1)), vv = cameraViewMatrix.mul(vec4(V.xyz, 0)).xy, sp = length(vv).max(0.001), dir = vv.div(sp), len = sp.mul(0.016).clamp(0.0012, 0.045), wd = float(0.0011);
@@ -120,13 +120,13 @@ export class Vfx {
     const r = this.rng;
     for (let i = 0; i < FLARES; i++) { const f = this.flares[i]!, src = s.flares[i]; f.s += ((src ? src.s : 0) - f.s) * Math.min(1, dt * 7); f.u.value = f.s * 0.95; f.m.visible = f.s > 0.02; if (src) f.m.position.set(src.x, FIREBOX.floorY + 0.03, src.z); }
     for (const e of s.events) {
-      if (e.type === 'drip') { this.puff(e.x, FIREBOX.floorY + 0.06, e.z, 0.16 + 0.26 * e.s, 0.07, 0.45, 1); }
+      if (e.type === 'drip') { this.puff(e.x, FIREBOX.floorY + 0.06, e.z, 0.10 + 0.18 * e.s, 0.05, 0.45, 1); }
       else if (e.type === 'pop' || e.type === 'spark') this.spark(e.x, e.y, e.z, 2 + ((e.s * 9) | 0), 0.7 + e.s * 0.6);
       else if (e.type === 'flare') this.spark(e.x, FIREBOX.floorY + 0.07, e.z, 10, 1);
     }
     // steady smoke: thin veil off the meat, a little more from the wood fire, thick when fat burns
     const mk = s.pose.place === 'parrilla' ? s.rates.smoke : 0, flareS = s.flares.reduce((a, f) => a + f.s, 0);
-    this.emit += dt * (4 + 15 * mk + 10 * flareS); while (this.emit > 1) { this.emit--; const o = s.pose, a = r.next() * 6.283, d = Math.sqrt(r.next()); if (s.pose.place === 'parrilla') this.puff(o.x + Math.cos(a) * 0.17 * d, FIREBOX.floorY + s.grillH + 0.02, o.z + Math.sin(a) * 0.10 * d, (0.055 + 0.24 * mk + 0.22 * flareS) * this.smokeScale, r.range(0.10, 0.17), 0.30, 0.5); else this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
+    this.emit += dt * (4 + 15 * mk + 6 * flareS); while (this.emit > 1) { this.emit--; const o = s.pose, a = r.next() * 6.283, d = Math.sqrt(r.next()); if (s.pose.place === 'parrilla') this.puff(o.x + Math.cos(a) * 0.17 * d, FIREBOX.floorY + s.grillH + 0.02, o.z + Math.sin(a) * 0.10 * d, (0.055 + 0.24 * mk + 0.07 * flareS) * this.smokeScale, r.range(0.10, 0.17), 0.30, 0.5); else this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
     this.emitB += dt * (2 + 5 * s.bed.flame); while (this.emitB > 1) { this.emitB--; this.puff(-0.78 + r.gauss() * 0.07, 1.22 + r.next() * 0.15, -0.02 + r.gauss() * 0.06, 0.16 * this.smokeScale, r.range(0.14, 0.22), 0.55, 0.2); }
     const gust = 1 + 0.6 * Math.sin(t * 0.5) + 0.3 * Math.sin(t * 1.27 + 1); const A = this.pm.array as Float32Array, B = this.pn.array as Float32Array;
     for (let i = 0; i < PUFFS; i++) { const p = this.puffs[i]!; p.age += dt; const a = Math.min(1, p.age / Math.max(0.01, p.life)), k = Math.max(0, p.y - 1.0); const sw = Math.sin(t * 1.7 + p.seed * 40 + p.y * 5) * 0.05; p.vx += (this.wind.x * gust * (0.2 + k) + sw - p.vx) * dt * 0.9; p.vz += (this.wind.z * gust * (0.2 + k) - p.vz) * dt * 0.9; p.vy += (0.24 - p.vy) * dt * 0.5; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = a >= 1 ? 0 : p.size; B[i * 4] = a; B[i * 4 + 1] = p.seed; B[i * 4 + 2] = p.dens; B[i * 4 + 3] = p.warm; }

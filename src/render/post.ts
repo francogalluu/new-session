@@ -15,7 +15,7 @@ export interface PostOpts { quality: Quality; }
 export class Post {
   readonly pipeline: THREE.RenderPipeline;
   readonly focus: N = uniform(1.15); readonly focusRange: N = uniform(1.1); readonly bokeh: N = uniform(2.4);
-  readonly exposure: N = uniform(1); readonly haze: N = uniform(1); readonly fade: N = uniform(1); readonly sting: N = uniform(0);
+  readonly exposure: N = uniform(1.18); readonly haze: N = uniform(1); readonly fade: N = uniform(1); readonly sting: N = uniform(0);
   readonly sceneViewZ: N; readonly prePass: N;
   private scenePass: N; private vfxPass: N; private aoNode: N;
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
@@ -31,7 +31,7 @@ export class Post {
     this.aoNode = ao(depth, nrm, camera); this.aoNode.resolutionScale = this.q === 'alta' ? 1 : 0.5; this.aoNode.radius.value = 0.10; this.aoNode.thickness.value = 0.12; this.aoNode.samples.value = this.q === 'alta' ? 12 : 8; this.aoNode.useTemporalFiltering = true; this.aoNode.scale.value = 1.5;
     this.scenePass.contextNode = builtinAOContext(this.aoNode.getTextureNode().sample(screenUV).r);
     const beauty = this.scenePass.getTextureNode('output'), aa = traa(beauty, depth, vel, camera), aaTex = convertToTexture(aa);
-    this.vfxPass = pass(vfx, camera, { depthBuffer: false }); this.vfxPass.setResolutionScale(this.q === 'alta' ? 0.75 : 0.5); const fx = this.vfxPass.getTextureNode('output');
+    this.vfxPass = pass(vfx, camera, { depthBuffer: false }); this.vfxPass.setResolutionScale(this.q === 'alta' ? 0.75 : this.q === 'media' ? 0.66 : 0.5); const fx = this.vfxPass.getTextureNode('output');
     // heat haze: refraction proportional to the optical path through the hot column over the bed
     const cw = uniform(camera.matrixWorld), pi = uniform(camera.projectionMatrixInverse), cp = uniform(camera.position), U = uv();
     const vp = getViewPosition(U, depth.sample(U).r, pi), wp = cw.mul(vec4(vp, 1)).xyz, ray = wp.sub(cp), dist = ray.length(), rd = ray.div(dist), inv = vec3(1).div(rd.add(1e-5));
@@ -47,7 +47,7 @@ export class Post {
     out = out.mul(mix(vec3(1), vec3(1.6, 0.55, 0.35), this.sting));
     let ldr: N = renderOutput(vec4(out, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb;
     const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.22); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.42); ldr = ldr.mul(mix(vec3(0.965, 0.985, 1.03), vec3(1.025, 1.0, 0.955), smoothstep(0.05, 0.7, l)));
-    const g = rand(U.add(fract(time.mul(0.731)))).add(rand(U.mul(1.37).add(fract(time.mul(0.377))))).sub(1); ldr = ldr.add(g.mul(mix(float(0.030), 0.010, l))).mul(this.fade);
+    const g = rand(U.add(fract(time.mul(0.731)))).add(rand(U.mul(1.37).add(fract(time.mul(0.377))))).sub(1); ldr = ldr.add(g.mul(mix(float(0.017), 0.007, l))).mul(this.fade);
     this.pipeline.outputNode = vec4(ldr.clamp(0, 1), 1); this.pipeline.outputColorTransform = false; void dot; void denoise;
   }
   /** Compiles every pipeline before the first visible frame. */

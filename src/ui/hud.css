@@ -62,7 +62,8 @@
 .eh-crank { opacity: .9; }
 .eh-crank .eh-i, .eh-log .eh-i { width: 1.8em; height: 1.8em; }
 .eh-log { font-size: 1.05em; } .eh-log:hover { color: var(--ocre); }
-.eh-views { display: flex; gap: 1.25em; font-size: 1.05em; }
+.eh-views { display: flex; align-items: baseline; gap: 1.1em; font-size: 1.05em; }
+.eh-br kbd { opacity: .9; font-style: normal; text-shadow: 0 0 .14em var(--tinta), 0 0 .2em var(--tinta), 0 0 .5em var(--tinta); }
 .eh-view { opacity: .82; padding: .1em .1em .3em; }
 .eh-view .eh-line { position: absolute; left: -.3em; bottom: -.12em; width: calc(100% + .6em); height: .42em; color: var(--ocre); opacity: 0; filter: drop-shadow(0 0 .12em var(--tinta)); }
 .eh-view:hover, .eh-view[aria-pressed=true] { opacity: 1; }

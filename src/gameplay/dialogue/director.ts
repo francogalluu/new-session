@@ -26,7 +26,7 @@ export class DialogueDirector {
   private sinceFlip = 1e9; private sinceSalt = 1e9; private sincePlace = 1e9;
   private flareT = 0; private flareQuiet = 9; private flares = 0; private sinceFlare = 1e9;
   private areaLag = 0; private corePeak = 0; private lastFace: 0 | 1 = 1; private lastSalt = 0; private lastPlace = 'tabla'; private lastFlips = 0;
-  private log: { a: string; t: number }[] = []; private count: Record<string, number> = {};
+  private log: { a: string; t: number }[] = []; private lastAct = new Map<string, number>(); private count: Record<string, number> = {};
   private _mood = Object.fromEntries(CAST.map((c) => [c, 0])) as Record<CharacterId, number>;
   // who is talking
   private cur: Line | null = null; private curPrio = 0; private left = 0; private spoke = 0;
@@ -90,12 +90,19 @@ export class DialogueDirector {
     const acts = [...ctx.actions];
     // the state is the truth even if the gameplay forgets to report an action
     if (ctx.flips > this.lastFlips && !acts.includes('flip')) acts.push('flip');
-    if (onGrill && this.lastPlace === 'tabla' && !acts.includes('place')) acts.push('place');
+    const landed = onGrill && this.lastPlace === 'tabla';
+    if (landed && !acts.includes('place')) acts.push('place');
     this.lastFlips = ctx.flips; if (place !== 'aire') this.lastPlace = place;
-    for (const a of acts) { this.log.push({ a, t: this.t }); this.count[a] = (this.count[a] ?? 0) + 1; }
+    for (const a of acts) {
+      // the game reports continuous gestures (raking, fanning, wheel clicks) many times per second: one entry per gesture
+      if (a === 'place' && !landed) continue;                  // sliding it along the grill is not putting it back
+      if (a !== 'flip' && this.t - (this.lastAct.get(a) ?? -9) < 1.2) { this.lastAct.set(a, a === 'hand' ? this.t : this.lastAct.get(a)!); continue; }
+      this.lastAct.set(a, this.t);
+      this.log.push({ a, t: this.t }); this.count[a] = (this.count[a] ?? 0) + 1;
+    }
     while (this.log.length && this.log[0]!.t < this.t - 20) this.log.shift();
     if (acts.includes('flip')) this.sinceFlip = 0;
-    if (acts.includes('place')) this.sincePlace = 0;
+    if (landed) this.sincePlace = 0;
     if (m.saltG > this.lastSalt + 0.05) { this.sinceSalt = 0; this.lastSalt = m.saltG; }
 
     this.corePeak = Math.max(this.corePeak, m.coreC);
