@@ -20,7 +20,7 @@ export class Vfx {
   readonly scene = new THREE.Scene();
   readonly wind = new THREE.Vector3(-0.10, 0, 0.05);
   private flame: THREE.Mesh; private uFlame = uniform(0.7); private flares: { m: THREE.Mesh; u: N; s: number }[] = [];
-  private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
+  private plume!: THREE.Mesh; private uPlume = uniform(0); private uSoot = uniform(0); private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
   private sp: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; heat: number }[] = []; private sa: THREE.InstancedBufferAttribute; private sb: THREE.InstancedBufferAttribute;
   private rng = new Rng(4242); private frame = uniform(0); smokeScale = 1;
 
@@ -28,6 +28,7 @@ export class Vfx {
   constructor(private mats: Materials, private time: N, private sceneViewZ: N, steps: number) {
     this.flame = this.makeFlame(this.uFlame, 0.62, 0.60, 0.52, steps, 1); this.flame.position.set((BRASERO.x0 + BRASERO.x1) / 2, BRASERO.barsY + 0.02, (BRASERO.z0 + BRASERO.z1) / 2); this.scene.add(this.flame);
     for (let i = 0; i < FLARES; i++) { const u = uniform(0), m = this.makeFlame(u, 0.28, 0.46, 0.28, Math.round(steps * 0.8), 7 + i * 3); m.visible = false; this.flares.push({ m, u, s: 0 }); this.scene.add(m); }
+    this.plume = this.makePlume(Math.round(steps * 0.85)); this.scene.add(this.plume);
     // smoke
     const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position!); g.setAttribute('uv', q.attributes.uv!); g.instanceCount = PUFFS;
     this.pm = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4); this.pn = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4); this.pm.setUsage(THREE.DynamicDrawUsage); this.pn.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', this.pm); g.setAttribute('iPar', this.pn);
@@ -55,18 +56,43 @@ export class Vfx {
         const qx = q.x.add(wv.r.sub(0.5).mul(2.0).mul(k)), qz = q.z.add(wv.a.sub(0.5).mul(2.0).mul(k)), r = length(vec2(qx, qz));
         const n = texture3D(vol, vec3(p.x.mul(6.2).add(wv.a.mul(0.45)), p.y.mul(1.55).sub(sp.mul(1.05)).add(seed * 0.31), p.z.mul(6.2))), n2 = texture3D(vol, vec3(p.x.mul(10), p.y.mul(4.6).sub(sp.mul(1.9)), p.z.mul(10))).r;
         const hgt = level.mul(1.15).add(0.02), body = float(0.86).sub(r.mul(1.05)).sub(pow(y.div(hgt), 1.35).mul(0.80)).add(n.r.sub(0.5).mul(2.75)).add(n2.sub(0.5).mul(0.50)).sub(0.10).toVar();
-        const dens = smoothstep(0.0, 0.20, body).mul(smoothstep(0.0, 0.05, y)).mul(smoothstep(1.0, 0.86, max(q.x.abs(), q.z.abs()))).mul(smoothstep(1, 0.88, y)).mul(level.mul(3).clamp(0, 1));
+        const dens = smoothstep(0.0, 0.13, body).mul(smoothstep(0.0, 0.05, y)).mul(smoothstep(1.0, 0.86, max(q.x.abs(), q.z.abs()))).mul(smoothstep(1, 0.88, y)).mul(level.mul(3).clamp(0, 1));
         // reaction sheet hot at the rim, sooty yellow inside, reddening as it climbs and thins
-        const sheet = smoothstep(0.0, 0.16, body).mul(smoothstep(0.55, 0.14, body).mul(0.86).add(0.14)), heat = body.mul(0.9).add(0.35).sub(y.mul(0.45)).clamp(0, 1);
-        const col = mix(vec3(1.25, 0.115, 0.006), mix(vec3(3.0, 0.72, 0.045), vec3(4.2, 1.85, 0.34), smoothstep(0.55, 1, heat)), smoothstep(0.16, 0.66, heat));
-        acc.addAssign(col.mul(sheet).mul(dens).mul(dt).mul(6).mul(al.oneMinus())); al.addAssign(al.oneMinus().mul(float(1).sub(exp(dens.mul(dt).mul(-3.2)))));
+        const sheet = smoothstep(0.0, 0.16, body).mul(smoothstep(0.60, 0.16, body).mul(0.70).add(0.30)), heat = body.mul(1.05).add(0.52).sub(y.div(hgt.max(0.15)).mul(0.62)).clamp(0, 1);
+        const col = mix(vec3(1.5, 0.13, 0.006), mix(vec3(3.4, 0.74, 0.032), vec3(6.0, 2.5, 0.36), smoothstep(0.62, 1.0, heat)), smoothstep(0.14, 0.60, heat));
+        acc.addAssign(col.mul(sheet).mul(dens).mul(dt).mul(6).mul(al.oneMinus())); al.addAssign(al.oneMinus().mul(float(1).sub(exp(dens.mul(dt).mul(-8.5)))));
         t.addAssign(dt);
       });
-      return vec4(acc.mul(1.05), al.mul(0.28));
+      return vec4(acc.mul(1.25), al.mul(0.62));
     })());
     const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
   }
 
+  /** One continuous column over the meat: threads near the drip points that merge and break up as they climb. */
+  private makePlume(steps: number): THREE.Mesh {
+    const w = 0.86, h = 0.92, d = 0.52, g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0); const m = new THREE.NodeMaterial(); m.side = THREE.BackSide; const vol = this.mats.noise.vol, T = this.time, lv = this.uPlume;
+    premul(m, Fn(() => {
+      const ro = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz, rd = modelWorldMatrixInverse.mul(vec4(positionWorld.sub(cameraPosition), 0)).xyz.normalize().toVar(), inv = vec3(1).div(rd.add(1e-5));
+      const a = vec3(-w / 2, 0, -d / 2).sub(ro).mul(inv), b = vec3(w / 2, h, d / 2).sub(ro).mul(inv), lo = min(a, b), hi = max(a, b), t0 = max(max(lo.x, lo.y), max(lo.z, 0.10)).toVar(), t1 = min(min(hi.x, hi.y), hi.z).toVar();
+      const fwd = cameraWorldMatrix.mul(vec4(0, 0, -1, 0)).xyz; t1.assign(min(t1, this.sceneViewZ.negate().div(dot(rd, fwd).max(0.05))));
+      const dt = t1.sub(t0).max(0).div(steps).toVar(), t = t0.add(dt.mul(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588))))).toVar(), acc = vec3(0).toVar(), al = float(0).toVar();
+      const mid = modelWorldMatrix.mul(vec4(ro.add(rd.mul(t0.add(t1).mul(0.5))), 1)).xyz, gob = this.gobo(mid), S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z), mu = dot(rd, S), hg = float(0.36).div(pow(float(1.36).sub(mu.mul(1.2)).max(0.05), 1.5)).mul(0.9).add(0.30);
+      Loop(steps, () => {
+        If(t.greaterThan(t1).or(al.greaterThan(0.93)), () => { Break(); });
+        const p = ro.add(rd.mul(t)), y = p.y.div(h).toVar(), wv = texture3D(vol, vec3(p.x.mul(1.25), p.y.mul(0.85).sub(T.mul(0.17)), p.z.mul(1.25))), k = y.mul(0.62).add(0.05);
+        const qx = p.x.add(y.pow(1.4).mul(0.13)).add(wv.r.sub(0.5).mul(k).mul(1.5)).toVar(), qz = p.z.add(wv.a.sub(0.5).mul(k)).toVar();
+        const rx = mix(float(0.175), 0.105, smoothstep(0.0, 0.30, y)).add(y.mul(0.17)), rz = mix(float(0.095), 0.075, smoothstep(0, 0.3, y)).add(y.mul(0.12)), env = smoothstep(1.0, 0.25, length(vec2(qx.div(rx), qz.div(rz))));
+        const n = texture3D(vol, vec3(qx.mul(3.4), p.y.mul(0.75).sub(T.mul(0.36)), qz.mul(3.4))), n2 = texture3D(vol, vec3(qx.mul(8.5).add(n.a.mul(0.5)), p.y.mul(2.6).sub(T.mul(0.62)), qz.mul(8.5))).r;
+        const f = n.r.add(n2.sub(0.5).mul(0.30)), thread = smoothstep(0.050, 0.004, f.sub(0.5).abs()), cloud = smoothstep(0.44, 0.66, f.add(n2.sub(0.5).mul(0.35)));
+        const dens = env.mul(mix(thread, cloud.mul(0.55).add(thread.mul(0.30)), smoothstep(0.12, 0.65, y.add(lv.mul(0.18))))).mul(smoothstep(0.0, 0.05, y)).mul(smoothstep(1.0, 0.72, y)).mul(lv).toVar();
+        const wp = modelWorldMatrix.mul(vec4(p, 1)).xyz, crossX = wp.x.add(wp.z.sub(FIREBOX.z0).mul(SUN_DIR.x / -SUN_DIR.z)), lit = smoothstep(FIREBOX.x1 + 0.04, FIREBOX.x1 + 0.22, crossX).mul(smoothstep(1.00, 1.09, wp.y));
+        const L = vec3(4.4, 2.75, 1.45).mul(hg).mul(lit).mul(gob).add(vec3(0.27, 0.285, 0.31)).add(vec3(1.0, 0.34, 0.09).mul(smoothstep(0.42, 0.0, y).mul(0.30))).mul(mix(vec3(0.86, 0.90, 0.96), vec3(0.40, 0.39, 0.38), this.uSoot));
+        const o = float(1).sub(exp(dens.mul(dt).mul(-17))); acc.addAssign(L.mul(o).mul(al.oneMinus())); al.addAssign(al.oneMinus().mul(o)); t.addAssign(dt);
+      });
+      return vec4(acc, al);
+    })());
+    const o = new THREE.Mesh(g, m); o.renderOrder = 2; o.frustumCulled = false; return o;
+  }
   private billboard(size: N, rot: N, c: N): N {
     const p = positionGeometry, s = rot.sin(), k = rot.cos(), r = vec2(p.x.mul(k).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(k))).mul(size);
     return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(c, 1)).add(vec4(r, 0, 0)));
@@ -126,7 +152,9 @@ export class Vfx {
     }
     // steady smoke: thin veil off the meat, a little more from the wood fire, thick when fat burns
     const mk = s.pose.place === 'parrilla' ? s.rates.smoke : 0, flareS = s.flares.reduce((a, f) => a + f.s, 0);
-    this.emit += dt * (4 + 15 * mk + 6 * flareS); while (this.emit > 1) { this.emit--; const o = s.pose, a = r.next() * 6.283, d = Math.sqrt(r.next()); if (s.pose.place === 'parrilla') this.puff(o.x + Math.cos(a) * 0.17 * d, FIREBOX.floorY + s.grillH + 0.02, o.z + Math.sin(a) * 0.10 * d, (0.055 + 0.24 * mk + 0.07 * flareS) * this.smokeScale, r.range(0.10, 0.17), 0.30, 0.5); else this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
+    const on = s.pose.place === 'parrilla', burnt = (s.meat.charArea[0] + s.meat.charArea[1]) / 2, want = on ? Math.min(1.5, 0.12 + 0.75 * mk + 0.14 * flareS + 0.7 * burnt) * this.smokeScale : 0;
+    this.uPlume.value += (want - this.uPlume.value) * Math.min(1, dt * (on ? 1.6 : 3)); this.uSoot.value = Math.min(1, 0.5 * flareS + 1.2 * burnt); this.plume.visible = this.uPlume.value > 0.02; if (on) this.plume.position.set(s.pose.x, FIREBOX.floorY + s.grillH + 0.012, s.pose.z);
+    this.emit += dt * (on ? 0 : 4); while (this.emit > 1) { this.emit--; this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
     this.emitB += dt * (2 + 5 * s.bed.flame); while (this.emitB > 1) { this.emitB--; this.puff(-0.78 + r.gauss() * 0.07, 1.22 + r.next() * 0.15, -0.02 + r.gauss() * 0.06, 0.16 * this.smokeScale, r.range(0.14, 0.22), 0.55, 0.2); }
     const gust = 1 + 0.6 * Math.sin(t * 0.5) + 0.3 * Math.sin(t * 1.27 + 1); const A = this.pm.array as Float32Array, B = this.pn.array as Float32Array;
     for (let i = 0; i < PUFFS; i++) { const p = this.puffs[i]!; p.age += dt; const a = Math.min(1, p.age / Math.max(0.01, p.life)), k = Math.max(0, p.y - 1.0); const sw = Math.sin(t * 1.7 + p.seed * 40 + p.y * 5) * 0.05; p.vx += (this.wind.x * gust * (0.2 + k) + sw - p.vx) * dt * 0.9; p.vz += (this.wind.z * gust * (0.2 + k) - p.vz) * dt * 0.9; p.vy += (0.24 - p.vy) * dt * 0.5; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = a >= 1 ? 0 : p.size; B[i * 4] = a; B[i * 4 + 1] = p.seed; B[i * 4 + 2] = p.dens; B[i * 4 + 3] = p.warm; }

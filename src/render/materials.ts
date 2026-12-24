@@ -7,7 +7,7 @@ const { texture, texture3D, vec2, vec3, vec4, float, uv, Fn, mix, smoothstep, po
 
 export interface MatOpts {
   color: N; rough: N; metal?: N; normalW?: N; emissive?: N; f0?: N; coat?: N; coatRough?: N; coatNormalW?: N; ao?: N; embers?: boolean;
-  spec?: boolean; side?: THREE.Side; opacity?: N;
+  specTint?: N; spec?: boolean; side?: THREE.Side; opacity?: N;
 }
 const toView = (n: N): N => n.transformDirection(cameraViewMatrix);
 
@@ -75,11 +75,12 @@ export class Materials {
   perturb(n: N, T: N, B: N, nxy: N, k: number | N = 1): N { return n.add(T.mul(nxy.x.mul(k))).add(B.mul(nxy.y.mul(k))).normalize(); }
 
   make(o: MatOpts): THREE.MeshPhysicalNodeMaterial {
-    const m = o.coat !== undefined ? new THREE.MeshPhysicalNodeMaterial() : (new THREE.MeshStandardNodeMaterial() as unknown as THREE.MeshPhysicalNodeMaterial);
+    const m = o.coat !== undefined || o.specTint ? new THREE.MeshPhysicalNodeMaterial() : (new THREE.MeshStandardNodeMaterial() as unknown as THREE.MeshPhysicalNodeMaterial);
     const nW = o.normalW ?? normalWorld, col = vec3(o.color), M = m as N;
     M.colorNode = o.opacity !== undefined ? vec4(col, o.opacity) : col; M.roughnessNode = float(o.rough).clamp(0.05, 1); M.metalnessNode = float(o.metal ?? 0);
     if (o.normalW) M.normalNode = toView(o.normalW);
     if (o.coat !== undefined) { M.clearcoatNode = float(o.coat); M.clearcoatRoughnessNode = float(o.coatRough ?? 0.15); if (o.coatNormalW) M.clearcoatNormalNode = toView(o.coatNormalW); }
+    if (o.specTint) { const st = vec3(o.specTint).toVar(), mx = tsl.max(st.r, tsl.max(st.g, st.b)).max(0.001); M.specularColorNode = st.div(mx); M.specularIntensityNode = mx; }
     M.aoNode = o.ao !== undefined ? skyVis(positionWorld).mul(o.ao) : skyVis(positionWorld);
     let em: N = o.emissive ?? vec3(0);
     if (o.embers !== false) {
