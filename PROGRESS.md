@@ -10,7 +10,7 @@ no external assets). Everything the player sees or hears is Rioplatense Spanish.
 | Gameplay (`src/gameplay`) | A bot with real mouse/keyboard events salts, cooks, flips, rests, cuts and serves |
 | UI and dialogue (`src/ui`, `src/gameplay/dialogue`) | Integrated; 324 lines plus verdict phrases |
 | QA | Independent pass done, 20 of 23 findings fixed and the main ones re-checked on the production build |
-| Render, vfx, post (`src/render`, `src/vfx`) | Art pass done after critique round 1 (average 5/10); round 2 pending |
+| Render, vfx, post (`src/render`, `src/vfx`) | Three independent critiques so far: about 5, 5.7 and 6.4 out of 10 (target 9). Inside-out swept geometry fixed after the third, not re-scored yet |
 | Audio (`src/audio`) | Integrated, measured from spectrograms; nobody has listened to it yet |
 
 ## Known limits
@@ -19,8 +19,8 @@ no external assets). Everything the player sees or hears is Rioplatense Spanish.
 - Low, medium and high presets exist, but only medium and low have been looked at in the real game.
 
 ## Next steps
-1. Second art critique; work on the lowest score.
-2. Clip with sound (`tools/clip.cjs`), publish a playable build.
+1. Re-score; keep working on the lowest items: cut section, cooked crust, flames, metal.
+2. Measure frame time on a real GPU (`?debug=1`) and listen to the sound.
    Open from QA: narrow windows push the far-left meat under the tool rail; the family goes quiet if nothing is touched for 7 minutes; `target` is always "a punto".
 3. Show M1 to the user and WAIT for their OK before M2 (all cuts, fire management, butcher shop).
 
