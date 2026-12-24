@@ -14,7 +14,7 @@ no answer yet. The repo is public: no keys, no personal data. Push to `main`, no
 ## START HERE: handoff to a new session
 `docs/HANDOFF.md` says what is new, what was really seen or tested, what is broken and what comes next, in order.
 
-## Status: M0 done, M1 approved and playable start to finish, M2 in progress
+## Status: M0 done, M1 approved, M2 playable except the shop, M3 started
 | Area | State |
 |---|---|
 | Simulation (`src/sim`) | Finished for M1. 44 tests pass in 10 files (about 95 s). About 0.6-0.8 ms per 60 Hz step |
@@ -39,7 +39,7 @@ no answer yet. The repo is public: no keys, no personal data. Push to `main`, no
 | Shop (`src/shop`) | Logic only, own tests. No 3D scene, no UI, not connected |
 | Bot | Full run from a cold hearth to the verdict with ten pieces: 7.8/10, 555 s of play, fire ready after 102 s |
 
-## Next steps
+## Next steps (older list; `docs/HANDOFF.md` wins)
 1. Shop scene and UI: `Shop`, `Purchase` into `init { pieces, fuel, lit: false }`, with a quick order "Dame lo de siempre".
 2. Unit tests for kindling (no paper or no sticks = no fire; damp wood) and for each cut's browning and core times.
 3. Sausages can still end pale if the fire is weak: check with a human-like bot. Family lines know only the main piece.

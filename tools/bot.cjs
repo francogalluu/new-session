@@ -38,6 +38,12 @@ const { open } = require('./captura.cjs');
     if (i === 45) await shot('mitad');
   }
   await shot('lista'); await run(20); await look('tabla'); await p.keyboard.press('6'); await run(0.4); const big = s.cuts.find((c) => c.kind === 'vacio') ?? s.cuts[0]; await point(big.id); await p.mouse.down(); await run(0.2); await p.mouse.up(); await new Promise((r) => setTimeout(r, 300)); await run(2.5); await shot('corte', 5);
-  await p.keyboard.press('Enter'); await run(3); await shot('veredicto'); log('segundos de juego', real.toFixed(0)); console.log(await p.evaluate(() => document.querySelector('.eh-paper')?.innerText.replace(/\n+/g, ' / ') + ' ' + [...document.querySelectorAll('.eh-paper [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' / ')));
+  await p.keyboard.press('Enter'); await run(0.6); await p.keyboard.press('Enter'); await p.mouse.move(W / 2, H / 2);
+  // carry the board: hold W and keep it level with the mouse, a little late, the way a person does; then serve what each guest likes best
+  await p.keyboard.down('w'); const sv = () => p.evaluate(() => { const v = window.asador.game.service; return v && { st: v.state, roll: v.roll.x, pitch: v.pitch.x, opts: v.opts.map((o) => o.key), who: v.speaking, lost: v.lost, served: v.served.map((q) => q.name + ' ' + q.score) }; });
+  let mx = 0, my = 0; for (let i = 0; i < 60; i++) { const v = await sv(); if (!v || v.st !== 'lleva') break; if (i === 20) await shot('tabla'); mx += (Math.max(-1, Math.min(1, mx + v.roll * 5)) - mx) * 0.7; my += (Math.max(-1, Math.min(1, my + v.pitch * 5)) - my) * 0.7; await p.mouse.move(W / 2 * (1 + mx), H / 2 * (1 + my)); await run(0.1, 0.033); }
+  await p.keyboard.up('w'); for (let i = 0; i < 40; i++) { const v = await sv(); if (!v || v.st === 'listo') break; if (v.opts.length) { await p.keyboard.press(String(1 + i % v.opts.length)); if (v.served.length === 3) await shot('mesa'); } await run(0.7); }
+  log('mesa', JSON.stringify(await sv())); log('eventos', JSON.stringify(await p.evaluate(() => ({ hubo: window.asador.game.events?.log, perdidas: window.asador.game.gone.map((c) => c.kind) }))));
+  await run(4); await shot('veredicto'); log('segundos de juego', real.toFixed(0)); console.log(await p.evaluate(() => document.querySelector('.eh-paper')?.innerText.replace(/\n+/g, ' / ') + ' ' + [...document.querySelectorAll('.eh-paper [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' / ')));
   console.log('pistas:'); hints.forEach((x) => console.log('  ', x)); console.log('dichos:', said.size); await b.close();
 })().catch((e) => { console.error('BOT FALLO', e.message.slice(0, 600)); process.exit(1); });
