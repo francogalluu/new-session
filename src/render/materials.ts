@@ -43,7 +43,7 @@ export class Materials {
         const stain = smoothstep(0.52, 0.70, s(p, 1, [0.62, 0.17]).r);
         const col = mix(vec3(0.36, 0.175, 0.075), vec3(0.155, 0.06, 0.025), late.mul(0.75).add(fib.sub(0.5).mul(0.6))).mul(mix(float(1), 0.35, pore.mul(0.6)));
         return { albedo: mix(mix(col, col.mul(vec3(0.38, 0.30, 0.26)), stain.mul(0.75)), vec3(0.42, 0.25, 0.13), scars.mul(0.30)), rough: mix(float(0.56), 0.36, stain).add(fib.sub(0.5).mul(0.25)).add(scars.mul(0.2)),
-          height: fib.mul(0.30).sub(pore.mul(0.35)).sub(scars.mul(0.9)).sub(late.mul(0.12)).add(0.6) };
+          height: fib.mul(0.30).sub(pore.mul(0.14)).sub(scars.mul(0.9)).sub(late.mul(0.12)).add(0.6) };
       }),
       // limewashed plaster with damp and flaking, 2 m tile
       plaster: bake(renderer, 1024, 1024, [2, 2], 0.012, (p) => {

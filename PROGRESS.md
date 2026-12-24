@@ -3,24 +3,28 @@
 Brief: first-person 3D asado simulator in the browser (Three.js r188 WebGPU/TSL + WebGL2 fallback, TypeScript strict, Vite,
 no external assets). Everything the player sees or hears is Rioplatense Spanish. Design and risks: `docs/M0-design.md`.
 
-## Status: M0 done, M1 in progress (vertical slice: embers, grill, one vacío)
+## Status: M0 done, M1 playable start to finish, being reviewed (embers, grill, one vacío)
 | Area | State |
 |---|---|
-| Render, vfx, post (`src/render`, `src/vfx`) | Working on WebGL2 with a painted snapshot; look still being tuned |
-| Simulation (`src/sim`) | All modules present, calibration and tests in progress |
-| Audio (`src/audio`) | Built and measured from spectrograms; nobody has listened to it yet |
-| UI and dialogue (`src/ui`, `src/gameplay/dialogue`) | In progress |
-| Gameplay loop (`src/gameplay/game.ts`, `src/main.ts`) | Written, not yet verified in the browser |
+| Simulation (`src/sim`) | Finished for M1. 38 tests pass (138 s on 4 busy cores). About 0.6-0.8 ms per 60 Hz step |
+| Gameplay (`src/gameplay`) | A bot with real mouse/keyboard events salts, cooks, flips, rests, cuts and serves |
+| UI and dialogue (`src/ui`, `src/gameplay/dialogue`) | Integrated; 324 lines plus verdict phrases |
+| Render, vfx, post (`src/render`, `src/vfx`) | Art pass done after critique round 1 (average 5/10); round 2 pending |
+| Audio (`src/audio`) | Integrated, measured from spectrograms; nobody has listened to it yet |
 
-## Known problems
-- `tools/captura.cjs` (real game + real sim) opens and steps, but the screenshot times out. Not diagnosed yet.
-- No real GPU here, only SwiftShader: frame time on a laptop GPU has never been measured.
-- WebGPU has only been seen rendering a small test frame; day-to-day captures use WebGL2.
+## Known limits
+- Only a software renderer here: frame time on a real GPU has never been measured. WebGPU was only seen on a small test frame.
+- Seconds per frame in captures; the first drawn frame takes 50-90 s (shader compilation on CPU).
+- Low, medium and high presets exist, but only medium and low have been looked at in the real game.
 
 ## Next steps
-1. Fix the capture timeout, look at every sim preset, tune meat against real solver data.
-2. Finish sim tests and calibration, integrate audio and HUD, play a full run with a bot.
-3. Independent art critic and QA passes; then show M1 and WAIT for the user's OK before M2.
+1. Fix what the independent QA pass finds; second art critique; work on the lowest score.
+2. Clip with sound (`tools/clip.cjs`), production build check, publish a playable build.
+3. Show M1 to the user and WAIT for their OK before M2 (all cuts, fire management, butcher shop).
 
 ## Commands
-`npm install` · `npm run dev` · `npm test` · `npm run build` · `tools/serve.sh` + `tools/look.cjs` / `tools/captura.cjs` for captures
+`npm install` · `npm run dev` · `npm test` · `npm run build`
+- `tools/serve.sh [port] [name]`: capture server without hot reload; restart it to pick up edits.
+- `tools/bot.cjs [prefix] [w] [h] [query]`: plays a whole run. `SIN_FOTOS=1` skips pictures (about a minute).
+- `tools/captura.cjs "<query>" w h name=estado/camara[/frames[/js]] ...`: stills. `tools/clip.cjs`: video segment with sound.
+- Page parameters: `?estado= &camara= &calidad= &semilla= &webgl=1 &debug=1 &limpio=1 &captura=1`

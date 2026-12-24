@@ -25,7 +25,7 @@ export class MeatView {
     this.skinA = mk(); this.skinB = mk();
     this.vox = new THREE.Data3DTexture(new Uint8Array(VOX_X * VOX_Y * VOX_Z * 4), VOX_X, VOX_Y, VOX_Z);
     this.vox.format = THREE.RGBAFormat; this.vox.minFilter = this.vox.magFilter = THREE.LinearFilter; this.vox.unpackAlignment = 1; this.vox.needsUpdate = true;
-    const field = meatFieldTexture(); this.detail = [this.bakeFace(renderer, field, 0), this.bakeFace(renderer, field, 1)];
+    const field = meatFieldTexture(); this.detail = [this.bakeFace(renderer, field, 0), this.bakeFace(renderer, field, 1)]; for (const d of this.detail) for (const x of [d.a, d.n]) x.wrapS = x.wrapT = THREE.MirroredRepeatWrapping;
     const { geo, maxT } = meatGeometry(); this.thickness = maxT;
     this.mat = this.material(1); this.sectionMat = this.section();
     this.mesh = new THREE.Mesh(geo, this.mat); this.half = new THREE.Mesh(geo, this.material(-1));
@@ -63,8 +63,8 @@ export class MeatView {
 
   private material(side: 1 | -1): THREE.Material {
     const face = attribute('face', 'float'), rim = attribute('rim', 'float'), q0 = uv(), t = this.mats.noise.tile, vol = this.mats.noise.vol;
-    // The sides are steep in the uv plane, so detail folds back inward by the height lost: no stretched streaks on the rim.
-    const isF = face.greaterThan(0.5), drop = isF.select(float(this.thickness).sub(positionGeometry.y), positionGeometry.y).max(0), q = q0.sub(normalGeometry.xz.mul(drop).mul(0.75).div(vec2(VACIO.length, VACIO.width))).toVar(), D = this.detail, pick = (k: 'a' | 'n') => mix(texture(D[0][k], q), texture(D[1][k], q), isF.select(float(1), float(0)));
+    // The sides are steep in the uv plane, so detail unrolls outward by the height lost (mirrored past the bake's edge): no stretched streaks on the rim.
+    const isF = face.greaterThan(0.5), drop = isF.select(float(this.thickness).sub(positionGeometry.y), positionGeometry.y).max(0), q = q0.add(normalGeometry.xz.mul(drop).mul(0.9).div(vec2(VACIO.length, VACIO.width))).toVar(), D = this.detail, pick = (k: 'a' | 'n') => mix(texture(D[0][k], q), texture(D[1][k], q), isF.select(float(1), float(0)));
     const da = pick('a'), dn = pick('n'), fat = da.r.mul(da.r).mul(isF.select(smoothstep(0.62, 0.40, rim.add(texture(t, q.mul(vec2(9, 5))).r.sub(0.5).mul(0.35))), float(1))).toVar(), fib = da.g.mul(da.g).toVar(), sil = da.b.mul(da.b), lobe = da.a, hgt = dn.b;
     // solver fields, with a hair of domain warp so the 2 mm cells never read as a grid
     const wq = q0.add(texture(t, q.mul(5)).ra.sub(0.5).mul(vec2(0.006, 0.010))), at = vec2(wq.x, wq.y.clamp(0.004, 0.996).add(face).mul(0.5)), mq = vec2(q0.x.add(texture(t, q.mul(9)).r.sub(0.5).mul(0.0022)), q0.y.clamp(0.004, 0.996).add(face).mul(0.5));
