@@ -21,7 +21,7 @@ export class Backyard {
   readonly wheel = new THREE.Group();
   readonly tongs = new THREE.Group();
   readonly tongArms: THREE.Object3D[] = [];
-  readonly shovel = new THREE.Group();
+  readonly shovel = new THREE.Group(); readonly shovelRod = new THREE.Group();
   readonly knife = new THREE.Group();
   readonly fan = new THREE.Group();
   readonly logs = new THREE.Group();
@@ -188,7 +188,8 @@ export class Backyard {
     this.root.add(this.tongs);
     // shovel: flat blade with raised sides, long rod, wooden grip. Blade edge at origin, blade width along z, pushes along x
     const sh = this.shovel, bw = 0.15, bl = 0.13, sg = new THREE.PlaneGeometry(bl, bw, 14, 16).rotateX(-Math.PI / 2), P = sg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i) + bl / 2, z = P.getZ(i), e = Math.max(0, Math.abs(z) / (bw / 2) - 0.8) / 0.2, bk = Math.max(0, x / bl - 0.75) / 0.25; P.setXYZ(i, x, 0.024 * e * e * Math.min(1, x / 0.03) + 0.028 * bk * bk, z); } sg.computeVertexNormals();
-    const bm = m.iron(0.85); bm.side = THREE.DoubleSide; sh.add(mesh(sg, bm)); sh.add(mesh(sweep(circle(0.0065, 12), [v3(bl * 0.7, 0.012, 0), v3(bl + 0.03, 0.045, 0), v3(bl + 0.16, 0.16, 0), v3(bl + 0.52, 0.52, 0)], v3(0, 0, 1)), iron)); sh.add(mesh(sweep(circle(0.0125, 16), [v3(bl + 0.46, 0.46, 0), v3(bl + 0.50, 0.50, 0), v3(bl + 0.60, 0.60, 0)], v3(0, 0, 1), (t) => [0.85 + 0.3 * Math.sin(t * 3), 0.85 + 0.3 * Math.sin(t * 3)]), wood)); sh.visible = false; this.root.add(sh);
+    const bm = m.iron(0.85); bm.side = THREE.DoubleSide; sh.add(mesh(sg, bm)); const rod = this.shovelRod; rod.position.set(bl * 0.7, 0.012, 0); // the rod pivots at the heel, so it can duck under the grill's front rail
+    rod.add(mesh(sweep(circle(0.0065, 12), [v3(0, 0, 0), v3(0.05, 0.004, 0), v3(0.30, 0, 0), v3(1.10, 0, 0)], v3(0, 0, 1)), iron)); rod.add(mesh(sweep(circle(0.0125, 16), [v3(1.02, 0, 0), v3(1.10, 0, 0), v3(1.34, 0, 0)], v3(0, 0, 1), (t) => [0.85 + 0.3 * Math.sin(t * 3), 0.85 + 0.3 * Math.sin(t * 3)]), wood)); sh.add(rod); sh.visible = false; this.root.add(sh);
     // criollo knife: carbon steel blade, horn and wood handle with brass bolster. Blade along -z from the bolster
     const kn = this.knife, bs = new THREE.Shape(); bs.moveTo(0, -0.012); bs.quadraticCurveTo(0.12, -0.016, 0.175, -0.010); bs.quadraticCurveTo(0.200, -0.004, 0.212, 0.008); bs.lineTo(0, 0.012); bs.closePath();
     const bg = new THREE.ExtrudeGeometry(bs, { depth: 0.0006, bevelEnabled: true, bevelThickness: 0.0011, bevelSize: 0.0042, bevelSegments: 2, curveSegments: 24 }); bg.translate(0, 0, -0.0003); bg.rotateX(Math.PI / 2); kn.add(mesh(bg, steel)); const brass = m.plain([0.62, 0.40, 0.14], 0.3, 1); kn.add(mesh(rbox(0.012, 0.013, 0.027, 0.004, 3), brass, -0.006, 0, 0));

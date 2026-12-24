@@ -203,8 +203,8 @@ export class MeatView {
     this.group.position.set(x, base + lift + 0.0005, z); this.group.rotation.set(0, yaw, tilt);
     const hw = VACIO.width * 0.5 * (this.shrink.value as number);
     // pivot about the mid-plane, lifting by the swept half width while on edge
-    this.body.rotation.x = a; const c = Math.cos(a), sn = Math.sin(a), mid = th / 2;
-    this.body.position.set(0, mid + Math.abs(sn) * hw * 0.86 - mid * c, -mid * sn);
+    this.body.rotation.x = -a; const c = Math.cos(a), sn = Math.sin(a), mid = th / 2;
+    this.body.position.set(0, mid + Math.abs(sn) * hw * 0.86 - mid * c, mid * sn); // the near edge rises and rolls away from the cook
     this.flipSign.value = c >= 0 ? 1 : -1;
   }
 }

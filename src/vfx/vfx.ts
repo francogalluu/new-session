@@ -152,7 +152,7 @@ export class Vfx {
     }
     // steady smoke: thin veil off the meat, a little more from the wood fire, thick when fat burns
     const mk = s.pose.place === 'parrilla' ? s.rates.smoke : 0, flareS = s.flares.reduce((a, f) => a + f.s, 0);
-    const on = s.pose.place === 'parrilla', burnt = (s.meat.charArea[0] + s.meat.charArea[1]) / 2, want = on ? Math.min(1.5, 0.10 + 0.55 * mk + 0.14 * flareS + 0.7 * burnt) * this.smokeScale : 0;
+    const on = s.pose.place === 'parrilla', burnt = (s.meat.charArea[0] + s.meat.charArea[1]) / 2, want = on ? Math.min(1.5, 0.09 + 0.44 * mk + 0.14 * flareS + 0.7 * burnt) * this.smokeScale : 0;
     this.uPlume.value += (want - this.uPlume.value) * Math.min(1, dt * (on ? 1.6 : 3)); this.uSoot.value = Math.min(1, 0.5 * flareS + 1.2 * burnt); this.plume.visible = this.uPlume.value > 0.02; if (on) this.plume.position.set(s.pose.x, FIREBOX.floorY + s.grillH + 0.012, s.pose.z);
     this.emit += dt * (on ? 0 : 4); while (this.emit > 1) { this.emit--; this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
     this.emitB += dt * (2 + 5 * s.bed.flame); while (this.emitB > 1) { this.emitB--; this.puff(-0.78 + r.gauss() * 0.07, 1.22 + r.next() * 0.15, -0.02 + r.gauss() * 0.06, 0.16 * this.smokeScale, r.range(0.14, 0.22), 0.55, 0.2); }

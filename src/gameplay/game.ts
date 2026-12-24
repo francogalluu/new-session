@@ -116,7 +116,7 @@ export class Game {
     else { this.sx.to(this.pose.x, dt); this.sz.to(this.pose.z, dt); this.lift.to(0, dt); if (this.lift.x < 0) { this.lift.x = 0; this.lift.v = 0; } }
     this.yaw.to(this.pose.yaw, dt);
     // flip: 0.7 s, slaps down at half way (matches the sound)
-    let roll = this.pose.flipped ? 1 : 0; if (this.flipT >= 0) { this.flipT += dt; const a = clamp((this.flipT - 0.06) / 0.38), e = a * a * (3 - 2 * a); roll = this.flipFrom ? 1 - e : e; if (a >= 1) { this.flipT = -1; this.pose.flipped = !this.flipFrom; roll = this.pose.flipped ? 1 : 0; this.rig.shake = 0.3; if (!this.held) this.sendPose(this.pose.place); } }
+    let roll = this.pose.flipped ? 1 : 0; if (this.flipT >= 0) { this.flipT += dt; const a = clamp((this.flipT - 0.06) / 0.48), e = a * a * (3 - 2 * a); this.turn = e; roll = this.flipFrom ? 1 + e : e; if (a >= 1) { this.flipT = -1; this.pose.flipped = !this.flipFrom; roll = this.pose.flipped ? 1 : 0; this.rig.shake = 0.3; if (!this.held) this.sendPose(this.pose.place); } }
     V.meat.place(this.pose, this.meatY, this.lift.x, roll, this.yaw.x, this.sx.x, this.sz.x, this.held ? clamp(-this.sx.v * 0.10, -0.22, 0.22) : 0);
     this.tools(dt, s, p, play);
     // cut opening
@@ -140,19 +140,25 @@ export class Game {
     this.dtTalk += dt;
     if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { const v = makeVerdict(s.meat, { target: 'punto', realSeconds: this.realT, flips: this.flips, flares: this.flares, rested: this.rested, coreMax: this.coreMax, hard: this.hud.settings.dificultad === 'dificil', evenness: 1 - clamp(Math.abs(s.meat.brown[0] - s.meat.brown[1]) * 1.3 + Math.abs(s.meat.char[0] - s.meat.char[1])) }); this.hud.verdict(v); if (v.applause) this.audio?.play('aplauso'); } }
   }
-  private dtTalk = 0; private noteT = -1; private jaw = 0; private from: MeatPose['place'] = 'tabla'; private coreMax = 0; private gustT = 12; private gustX = 0; private gustN = 0;
+  private dtTalk = 0; private noteT = -1; private jaw = 0; private turn = 0; private bend = 0; private tip = new THREE.Vector3(1, 1, 0); private from: MeatPose['place'] = 'tabla'; private coreMax = 0; private gustT = 12; private gustX = 0; private gustN = 0;
   reply(id: string): void { const l = this.dir.reply(id); if (l) this.hud.say(l); }
 
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {
     const Y = this.v.yard, x = this.hx.x, y = this.hy.x, z = this.hz.x; Y.restTools(); let sting = 0;
     if (play && this.tool === 'pinza' && (this.held || this.flipT >= 0 || this.view3 !== 'brasas')) {
-      const T = Y.tongs, grip = this.held || this.flipT >= 0 ? 1 : this.down ? 0.8 : 0, ex = grip ? this.sx.x + 0.10 : x, ez = grip ? this.sz.x + VACIO.width * 0.31 : z + 0.02, ey = grip ? this.meatY + this.lift.x + 0.026 : y;
-      T.position.set(ex, ey, ez); this.jaw += ((grip ? 1 : 0) - this.jaw) * Math.min(1, dt * 14); const gap = 0.011 + 0.005 * this.jaw; // gripping: one jaw over the piece, one under
-      T.rotation.set(-0.72 + clamp(this.hz.v * 0.08, -0.2, 0.2), 0.42 + (x - 0.1) * 0.2, 1.38 * this.jaw + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; });
+      const T = Y.tongs, grip = this.held || this.flipT >= 0 ? 1 : this.down ? 0.8 : 0, turning = this.flipT >= 0, r = VACIO.width * 0.31;
+      // while turning, the tongs hold the near edge up and over, then let it fall and pull back
+      const th = turning ? Math.PI * this.turn : 0, on = th < 1.9, A = Math.min(th, 1.9), lie = Math.sin(th) * VACIO.width * 0.43;
+      const ex = grip ? this.sx.x + 0.10 : x, ez = grip ? this.sz.x + r * Math.cos(A) + (on ? 0 : (th - 1.9) * 0.10) : z + 0.02, ey = grip ? this.meatY + this.lift.x + 0.026 + (on ? lie + r * Math.sin(A) : 0.15) : y;
+      _tip.set(ex, ey, ez); if (this.held && !turning) T.position.copy(_tip); else T.position.copy(this.tip.lerp(_tip, 1 - Math.exp(-dt * (turning && on ? 45 : 16)))); this.tip.copy(T.position); this.bend += ((turning && on ? Math.sin(A) * 0.55 : 0) - this.bend) * Math.min(1, dt * 20);
+      this.jaw += ((grip ? 1 : 0) - this.jaw) * Math.min(1, dt * 14); const gap = 0.011 + 0.005 * this.jaw; // gripping: one jaw over the piece, one under
+      T.rotation.set(-0.72 - this.bend + clamp(this.hz.v * 0.08, -0.2, 0.2), 0.42 + (x - 0.1) * 0.2, 1.38 * this.jaw + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; });
     }
     if (play && this.tool === 'pala') {
       const S = Y.shovel; S.visible = true; const q = p.clone(), vx = this.hx.v, vz = this.hz.v, sp = Math.hypot(vx, vz); if (sp > 0.05) { const a = Math.atan2(-vz, vx) + Math.PI, d = Math.atan2(Math.sin(a - this.shA), Math.cos(a - this.shA)), lim = Math.atan2(Math.sin(this.shA + d * Math.min(1, dt * 9)), Math.cos(this.shA + d * Math.min(1, dt * 9))); this.shA = lim; }
-      S.position.set(x, FIREBOX.floorY + (this.down ? 0.004 : 0.07), z); S.rotation.set(0, clamp(Math.sin(this.shA) * 0.6 - 1.15, -1.9, -0.5), 0);
+      S.position.set(x, FIREBOX.floorY + (this.down ? 0.004 : 0.07), z); const yaw = clamp(Math.sin(this.shA) * 0.6 - 1.15, -1.9, -0.5); S.rotation.set(0, yaw, 0);
+      const lean = -Math.sin(yaw), run = (GRILL.z1 + 0.05 - z) / lean - 0.09, room = this.gh.x - 0.06 - (S.position.y - FIREBOX.floorY + 0.012); // the rod ducks under the front channel, then rises to the hands
+      Y.shovelRod.rotation.z = run > 0.02 ? clamp(Math.atan2(room, run), 0.03, 0.62) : 0.62;
       if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
     }
     if (play && this.tool === 'sal' && this.down) {
@@ -171,4 +177,4 @@ export class Game {
   }
   private edgeT = 0; private shA = 0; private rakeN = 0; private saltSnd = 0;
 }
-const _v2 = new THREE.Vector2(), _a = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3(); void BRASERO;
+const _tip = new THREE.Vector3(); const _v2 = new THREE.Vector2(), _a = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3(); void BRASERO;

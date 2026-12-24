@@ -9,3 +9,4 @@
 - The vacío has real relief: lumps, cross-grain puckers and an uneven outline that grow as it contracts; the cut shows the seared edge the solver stored.
 - Art passes after critiques 2 and 3 (5.7, then 6.4 out of 10): crisp seared crust, carbonised state, one volumetric smoke column, juice on the board, long-grain board, steel tongs that grip, nearer camera that follows the piece.
 - Fixed: every swept shape (grill channels, frame, chains, tongs, handles) was drawn inside out.
+- Fixed: the shovel's rod went through the grill; the flip now lifts the near edge with the tongs and rolls the piece away from the cook.
