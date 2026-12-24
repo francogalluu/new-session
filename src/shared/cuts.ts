@@ -94,7 +94,7 @@ const SHAPES: Record<CutKind, Shape> = {
       return clamp(Math.max(f0, smooth(0.84 - 0.2 * c.marbling, 0.95 - 0.12 * c.marbling, vnoise3(u * 40, v * 8, w * 6, c.seed + 51)) * 0.7));
     },
   },
-  chorizo: sausage(0.0052, 0.56, 0.70, 0.95), morcilla: sausage(0.0060, 0.70, 0.80, 0.8),
+  chorizo: sausage(0.0034, 0.60, 0.74, 0.85), morcilla: sausage(0.0060, 0.70, 0.80, 0.8),
   molleja: {
     // sweetbread: a cluster of soft lobes
     outline: (c, u, v) => {

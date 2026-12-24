@@ -13,7 +13,7 @@ const W = window as unknown as { go: (g: Go) => Promise<string>; ready: boolean 
     const k = g.cam.split(',').map(Number); v.camera.fov = k[6]!; v.camera.position.set(k[0]!, k[1]!, k[2]!); v.camera.lookAt(k[3]!, k[4]!, k[5]!); v.camera.updateProjectionMatrix();
     v.post.focus.value = g.focus ?? Math.hypot(k[0]! - k[3]!, k[1]! - k[4]!, k[2]! - k[5]!); if (g.bokeh !== undefined) v.post.bokeh.value = g.bokeh;
     const D = (globalThis as unknown as { __d?: { value: number } }).__d; if (D) D.value = g.dbg ?? 0;
-    const h = g.h ?? GRILL.startH; v.apply(s); v.yard.setGrill(h); v.meat.place(s.pose, FIREBOX.floorY + h, 0, g.flip ? 1 : 0, 0.08, 0.08, 0);
+    const h = g.h ?? GRILL.startH; v.apply(s); v.yard.setGrill(h); v.meat.place(FIREBOX.floorY + h, 0, g.flip ? 1 : 0, 0.08, 0.08, 0);
     for (let i = 0; i < 90; i++) v.vfx.update(1 / 30, (t += 1 / 30), s);
     const t0 = performance.now(), n = g.frames ?? 7; let info = ''; for (let i = 0; i < n; i++) { v.render(1 / 60, (t += 1 / 60), s); if (!i) info = `${v.renderer.info.render.drawCalls} calls ${(v.renderer.info.render.triangles / 1e6).toFixed(2)}M tris`; await new Promise((r) => requestAnimationFrame(r)); }
     return `${info} ${((performance.now() - t0) / n).toFixed(0)}ms/frame`;

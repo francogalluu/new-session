@@ -3,22 +3,37 @@
 const { open } = require('./captura.cjs');
 (async () => {
   const [pre = 'bot', w = 960, h = 540, query = 'webgl=1&calidad=baja'] = process.argv.slice(2), t0 = Date.now(), W = +w, H = +h, { b, p } = await open(query, W, H);
-  const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...a), said = new Set();
-  const st = () => p.evaluate(() => { const { game: g, snapshot } = window.asador, s = snapshot(), r = (x) => Math.round(x * 100) / 100; return { phase: g.phase, place: g.pose.place, flipped: g.pose.flipped, view: g.view3, sim: r(s.simTime), core: r(s.meat.coreC), brown: s.meat.brown.map(r), char: s.meat.char.map(r), salt: r(s.meat.saltG), hint: document.querySelector('.eh-hint')?.textContent, text: document.querySelector('#ui').innerText.replace(/\s+/g, ' ').slice(0, 400) }; });
-  const run = async (sec, dt = 0.1) => { const t = await p.evaluate(async ([n, dt]) => { const T = []; for (let i = 0; i < n; i++) { await window.asador.frame(dt, false); if (i % 10 === 0) T.push(document.querySelector('.eh-subs')?.textContent ?? ''); } return T; }, [Math.ceil(sec / dt), dt]); t.filter(Boolean).forEach((x) => said.add(x)); };
-  const shot = async (n, k = 3) => { if (process.env.SIN_FOTOS) { const s = await st(); log(n, JSON.stringify(s)); return s; } await p.evaluate(async (k) => { for (let i = 0; i < k; i++) await window.asador.frame(1 / 30); }, k); await p.screenshot({ path: `shots/${pre}_${n}.png`, timeout: 60000 }); const s = await st(); log(n, JSON.stringify(s)); return s; };
+  const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...a), said = new Set(), hints = new Set(); let real = 0;
+  const st = () => p.evaluate(() => { const { game: g, snapshot } = window.asador, s = snapshot(), r = (x) => Math.round(x * 100) / 100; return { phase: g.phase, view: g.view3, min: Math.round(s.simTime / 60), bed: r(s.bed.massUnderGrill), hint: document.querySelector('.eh-hint.on')?.textContent ?? '', cuts: g.cuts.map((c) => ({ id: c.id, kind: c.kind, place: c.pose.place, dn: c.pose.flipped ? 1 : 0, flips: c.flips, cooked: c.cooked, core: r(c.stats.coreC), brown: c.stats.brown.map(r), char: c.stats.char.map(r), melt: r(c.stats.melt), burst: r(c.stats.burst) })) }; });
+  const run = async (sec, dt = 0.1) => { real += sec; const t = await p.evaluate(async ([n, dt]) => { const T = []; for (let i = 0; i < n; i++) { await window.asador.frame(dt, false); if (i % 10 === 0) T.push([document.querySelector('.eh-subs.on')?.textContent ?? '', document.querySelector('.eh-hint.on')?.textContent ?? '']); } return T; }, [Math.ceil(sec / dt), dt]); t.forEach(([x, y]) => { if (x) said.add(x); if (y) hints.add(y); }); };
+  const shot = async (n, k = 3) => { if (!process.env.SIN_FOTOS) { await p.evaluate(async (k) => { for (let i = 0; i < k; i++) await window.asador.frame(1 / 30); }, k); await p.screenshot({ path: `shots/${pre}_${n}.png`, timeout: 60000 }); } const s = await st(); log(n, s.phase, s.min + ' min', '|', s.hint, '|', s.cuts.map((c) => `${c.kind[0]}${c.kind[1]}${c.id}:${c.place[0]}${c.flips} ${c.core} ${c.brown} ${c.char}${c.burst > 0.05 ? ' b' + c.burst : ''}${c.melt > 0.05 ? ' m' + c.melt : ''}`).join(' · ')); return s; };
   const at = (x, y, z) => p.evaluate(([x, y, z]) => { const c = window.asador.view.camera, v = c.position.clone().set(x, y, z).project(c); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, y, z]);
-  const meat = () => p.evaluate(() => { const g = window.asador.game; return [g.sx.x, g.meatY + 0.02, g.sz.x]; });
-  const until = async (f, max, step = 2) => { let t = 0, s; do { await run(step); t += step; s = await st(); } while (!f(s) && t < max); log(f(s) ? 'ok' : 'TIMEOUT', t + 's', JSON.stringify(s)); return s; };
-  log('abierto'); await shot('titulo');
-  await p.getByRole('button').first().click(); await run(1.5); await shot('previa');
-  // salt
-  await p.keyboard.press('3'); let m = await meat(); for (const dx of [-0.12, -0.04, 0.05, 0.13]) { await p.mouse.move(...await at(m[0] + dx, m[1], m[2])); await run(0.4); await p.mouse.down(); await run(0.7); await p.mouse.up(); } log('salado', JSON.stringify(await st()));
-  // carry to the grill: walk the pointer left until the view changes, then drop
-  const carry = async (tx, tz, want) => { await p.keyboard.press('1'); await run(0.5); m = await meat(); await p.mouse.move(...await at(...m)); await run(0.4); await p.mouse.down(); await run(0.3); await p.mouse.move(want === 'parrilla' ? W * 0.10 : W * 0.97, H * 0.55, { steps: 4 }); await run(1.6); for (let i = 0; i < 4; i++) { const q = await at(tx, m[1], tz); await p.mouse.move(Math.max(2, Math.min(W - 2, q[0])), Math.max(2, Math.min(H - 2, q[1]))); await run(0.6); } await p.mouse.up(); await run(0.8); const s = await st(); log('soltado', want, s.place === want ? 'ok' : 'FALLO', JSON.stringify(s)); return s; };
-  await carry(0.05, 0.02, 'parrilla'); await shot('puesta');
-  await until((s) => /dala vuelta/i.test(s.hint ?? '') || s.brown[0] > 0.62 || s.brown[1] > 0.62, 200); await p.keyboard.press('f'); await run(1); const f = await shot('vuelta'); log('dado vuelta', f.flipped ? 'ok' : 'FALLO');
-  await until((s) => s.core > 57, 260); await shot('lista'); await carry(1.05, 0.05, 'tabla');
-  await until((s) => /cuchillo/i.test(s.hint ?? s.text), 60); await p.keyboard.press('6'); await run(0.6); m = await meat(); await p.mouse.move(...await at(m[0] + 0.02, m[1], m[2])); await run(0.5); await p.mouse.down(); await run(0.2); await p.mouse.up(); await new Promise((r) => setTimeout(r, 300)); await run(2.5); await shot('corte', 5);
-  await p.keyboard.press('Enter'); await run(3); await shot('veredicto'); log('subtitulos distintos', said.size); [...said].slice(0, 12).forEach((x) => console.log('  ', x)); await b.close();
+  const clip = (q) => [Math.max(2, Math.min(W - 2, q[0])), Math.max(2, Math.min(H - 2, q[1]))];
+  const where = (id) => p.evaluate((id) => { const g = window.asador.game, c = g.cuts.find((q) => q.id === id); return [c.sx.x, g.floorOf(c) + c.rest.x + c.spec.thickness * 0.6, c.sz.x]; }, id);
+  const point = async (id) => { await p.mouse.move(...clip(await at(...await where(id)))); await run(0.3); await p.mouse.move(...clip(await at(...await where(id)))); await run(0.1); };
+  const look = async (v) => { for (let i = 0; i < 3; i++) { const s = (await st()).view; if (s === v) return; await p.keyboard.press(['brasas', 'parrilla', 'tabla'].indexOf(v) > ['brasas', 'parrilla', 'tabla'].indexOf(s) ? 'e' : 'q'); await run(0.9); } };
+  const carry = async (id, tx, tz, want) => {
+    await look(want === 'parrilla' ? 'tabla' : 'parrilla'); await p.keyboard.press('1'); await run(0.2); await point(id); await p.mouse.down(); await run(0.2); const ok = await p.evaluate((id) => window.asador.game.held?.id === id, id);
+    await p.mouse.move(want === 'parrilla' ? W * 0.10 : W * 0.97, H * 0.55, { steps: 3 }); await run(1.2); for (let i = 0; i < 3; i++) { await p.mouse.move(...clip(await at(tx, want === 'parrilla' ? 1.07 : 1.0, tz))); await run(0.4); } await p.mouse.up(); await run(0.5);
+    const c = (await st()).cuts.find((q) => q.id === id); if (!ok || c.place !== want) log('LLEVAR', c.kind + id, want, 'FALLO', ok ? '' : '(no la agarró)'); return c.place === want;
+  };
+  log('abierto'); await shot('titulo'); await p.getByRole('button').first().click(); await run(1.5); let s = await shot('previa');
+  await p.keyboard.press('3'); for (const c of s.cuts.filter((c) => ['vacio', 'tira', 'molleja', 'matambre'].includes(c.kind))) { await point(c.id); await p.mouse.down(); await run(c.kind === 'vacio' ? 2.6 : 1); await p.mouse.up(); } await shot('salado');
+  // big things first, small ones when the first side is done
+  const SPOT = { vacio: [0.02, -0.12], tira: [0.02, 0.10], matambre: [0.1, 0.1], chorizo: [0.40, 0.05], morcilla: [0.36, 0.2], molleja: [-0.3, 0.2], provoleta: [0.45, -0.2] }, LATE = { chorizo: 60, morcilla: 110, molleja: 60, provoleta: 100 }, READY = { vacio: 56, tira: 60, matambre: 64, chorizo: 72, morcilla: 58, molleja: 72 };
+  const start = real; let n = 0;
+  for (let i = 0; i < 400 && real - start < 520; i++) {
+    s = await st(); if (s.cuts.every((c) => c.place === 'tabla' && c.cooked)) break; let did = false;
+    for (const c of s.cuts) {
+      if (c.place === 'tabla' && !c.cooked && real - start >= (LATE[c.kind] ?? 0)) { await carry(c.id, ...SPOT[c.kind], 'parrilla'); did = true; if (++n === s.cuts.length) await shot('llena'); break; }
+      if (c.place !== 'parrilla') continue; const up = 1 - c.dn, done = c.kind === 'provoleta' ? c.melt > 0.6 : c.core > READY[c.kind] && c.flips > 0;
+      if (done || Math.min(...c.char) > 0.3) { await carry(c.id, ['vacio', 'matambre'].includes(c.kind) ? 1.02 : 1.44, 0.05, 'tabla'); did = true; break; }
+      if (c.kind !== 'provoleta' && (c.brown[c.dn] > 0.45 && c.brown[up] < 0.35 || c.char[c.dn] > 0.1)) { await look('parrilla'); await p.keyboard.press('1'); await point(c.id); const e = await p.evaluate(() => window.asador.game.hover?.id ?? -1); if (e !== c.id) log('APUNTAR', c.kind + c.id, 'da', e, await p.evaluate((q) => { const g = window.asador.game, el = document.elementFromPoint(q[0], q[1]); return `${el?.tagName}.${el?.className} mx ${g.mx.toFixed(2)} my ${g.my.toFixed(2)} held ${g.held?.id}`; }, clip(await at(...await where(c.id))))); await p.keyboard.press('f'); await run(0.8); did = true; break; }
+    }
+    if (!did) { await look('parrilla'); if (s.bed < 1.2 && s.cuts.some((c) => c.place === 'parrilla')) { await p.keyboard.press('2'); await run(0.8); for (const z of [-0.1, 0.08]) { await p.mouse.move(...clip(await at(-0.72, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.5, -0.25, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); } await p.keyboard.press('l'); await p.keyboard.press('1'); await look('parrilla'); } await run(2); }
+    if (i === 45) await shot('mitad');
+  }
+  await shot('lista'); await run(20); await look('tabla'); await p.keyboard.press('6'); await run(0.4); const big = s.cuts.find((c) => c.kind === 'vacio') ?? s.cuts[0]; await point(big.id); await p.mouse.down(); await run(0.2); await p.mouse.up(); await new Promise((r) => setTimeout(r, 300)); await run(2.5); await shot('corte', 5);
+  await p.keyboard.press('Enter'); await run(3); await shot('veredicto'); log('segundos de juego', real.toFixed(0)); console.log(await p.evaluate(() => document.querySelector('.eh-paper')?.innerText.replace(/\n+/g, ' / ') + ' ' + [...document.querySelectorAll('.eh-paper [aria-label]')].map((e) => e.getAttribute('aria-label')).join(' / ')));
+  console.log('pistas:'); hints.forEach((x) => console.log('  ', x)); console.log('dichos:', said.size); await b.close();
 })().catch((e) => { console.error('BOT FALLO', e.message.slice(0, 600)); process.exit(1); });

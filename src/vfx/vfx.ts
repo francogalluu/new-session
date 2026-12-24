@@ -20,7 +20,7 @@ export class Vfx {
   readonly scene = new THREE.Scene();
   readonly wind = new THREE.Vector3(-0.10, 0, 0.05);
   private flame: THREE.Mesh; private uFlame = uniform(0.7); private flares: { m: THREE.Mesh; u: N; s: number }[] = [];
-  private plume!: THREE.Mesh; private uPlume = uniform(0); private uSoot = uniform(0); private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
+  private plume!: THREE.Mesh; private uPlume = uniform(0); private uWide = uniform(1); private uSoot = uniform(0); private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
   private sp: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; heat: number }[] = []; private sa: THREE.InstancedBufferAttribute; private sb: THREE.InstancedBufferAttribute;
   private rng = new Rng(4242); private frame = uniform(0); smokeScale = 1;
 
@@ -81,7 +81,7 @@ export class Vfx {
         If(t.greaterThan(t1).or(al.greaterThan(0.93)), () => { Break(); });
         const p = ro.add(rd.mul(t)), y = p.y.div(h).toVar(), wv = texture3D(vol, vec3(p.x.mul(1.25), p.y.mul(0.85).sub(T.mul(0.17)), p.z.mul(1.25))), k = y.mul(0.62).add(0.05);
         const qx = p.x.add(y.pow(1.4).mul(0.13)).add(wv.r.sub(0.5).mul(k).mul(1.5)).toVar(), qz = p.z.add(wv.a.sub(0.5).mul(k)).toVar();
-        const rx = mix(float(0.175), 0.105, smoothstep(0.0, 0.30, y)).add(y.mul(0.17)), rz = mix(float(0.095), 0.075, smoothstep(0, 0.3, y)).add(y.mul(0.12)), env = smoothstep(1.0, 0.25, length(vec2(qx.div(rx), qz.div(rz))));
+        const rx = mix(float(0.175), 0.105, smoothstep(0.0, 0.30, y)).mul(this.uWide).add(y.mul(0.17)), rz = mix(float(0.095), 0.075, smoothstep(0, 0.3, y)).add(y.mul(0.12)), env = smoothstep(1.0, 0.25, length(vec2(qx.div(rx), qz.div(rz))));
         const n = texture3D(vol, vec3(qx.mul(3.4), p.y.mul(0.75).sub(T.mul(0.36)), qz.mul(3.4))), n2 = texture3D(vol, vec3(qx.mul(8.5).add(n.a.mul(0.5)), p.y.mul(2.6).sub(T.mul(0.62)), qz.mul(8.5))).r;
         const f = n.r.add(n2.sub(0.5).mul(0.30)), thread = smoothstep(0.050, 0.004, f.sub(0.5).abs()), cloud = smoothstep(0.44, 0.66, f.add(n2.sub(0.5).mul(0.35)));
         const dens = env.mul(mix(thread, cloud.mul(0.55).add(thread.mul(0.30)), smoothstep(0.12, 0.65, y.add(lv.mul(0.18))))).mul(smoothstep(0.0, 0.17, y).mul(0.85).add(0.15)).mul(smoothstep(0.0, 0.03, y)).mul(smoothstep(1.0, 0.72, y)).mul(lv).toVar();
@@ -151,9 +151,10 @@ export class Vfx {
       else if (e.type === 'flare') this.spark(e.x, FIREBOX.floorY + 0.07, e.z, 10, 1);
     }
     // steady smoke: thin veil off the meat, a little more from the wood fire, thick when fat burns
-    const mk = s.pose.place === 'parrilla' ? s.rates.smoke : 0, flareS = s.flares.reduce((a, f) => a + f.s, 0);
-    const on = s.pose.place === 'parrilla', burnt = (s.meat.charArea[0] + s.meat.charArea[1]) / 2, want = on ? Math.min(1.5, 0.09 + 0.44 * mk + 0.14 * flareS + 0.7 * burnt) * this.smokeScale : 0;
-    this.uPlume.value += (want - this.uPlume.value) * Math.min(1, dt * (on ? 1.6 : 3)); this.uSoot.value = Math.min(1, 0.5 * flareS + 1.2 * burnt); this.plume.visible = this.uPlume.value > 0.02; if (on) this.plume.position.set(s.pose.x, FIREBOX.floorY + s.grillH + 0.012, s.pose.z);
+    let W = 0, cx = 0, cz = 0, xx = 0, mk = 0, ch = 0, ar = 0; for (const m of s.meats) if (m.pose.place === 'parrilla') { const sp = m.stats, b = (sp.charArea[0] + sp.charArea[1]) / 2, w = 0.15 + m.rates.smoke + b; W += w; cx += w * m.pose.x; cz += w * m.pose.z; xx += w * m.pose.x ** 2; mk = Math.max(mk, m.rates.smoke); ch += b; ar++; }
+    const flareS = s.flares.reduce((a, f) => a + f.s, 0);
+    const on = W > 0, burnt = ar ? ch / ar : 0, want = on ? Math.min(1.5, 0.09 + 0.44 * mk + 0.14 * flareS + 0.7 * burnt) * this.smokeScale : 0;
+    this.uPlume.value += (want - this.uPlume.value) * Math.min(1, dt * (on ? 1.6 : 3)); this.uSoot.value = Math.min(1, 0.5 * flareS + 1.2 * burnt); this.plume.visible = this.uPlume.value > 0.02; if (on) { const k = Math.min(1, dt * 2), P = this.plume.position, first = this.uPlume.value < 0.03; cx /= W; cz /= W; P.set(first ? cx : P.x + (cx - P.x) * k, FIREBOX.floorY + s.grillH + 0.012, first ? cz : P.z + (cz - P.z) * k); this.uWide.value += (Math.min(1.7, 0.75 + 5 * Math.sqrt(Math.max(0, xx / W - cx * cx))) - this.uWide.value) * k; }
     this.emit += dt * (on ? 0 : 4); while (this.emit > 1) { this.emit--; this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
     this.emitB += dt * (2 + 5 * s.bed.flame); while (this.emitB > 1) { this.emitB--; this.puff(-0.78 + r.gauss() * 0.07, 1.22 + r.next() * 0.15, -0.02 + r.gauss() * 0.06, 0.16 * this.smokeScale, r.range(0.14, 0.22), 0.55, 0.2); }
     const gust = 1 + 0.6 * Math.sin(t * 0.5) + 0.3 * Math.sin(t * 1.27 + 1); const A = this.pm.array as Float32Array, B = this.pn.array as Float32Array;

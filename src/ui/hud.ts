@@ -11,18 +11,20 @@ export type View = 'parrilla' | 'brasas' | 'tabla';
 export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad';
 export interface HudCallbacks {
   onPlay(): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
-  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onLog(): void;
+  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onLog(): void; onServe(): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
   items: { label: string; score: number; note: string }[];     // 0..10 each
-  phrase: string; who: string; applause: boolean;
+  phrase: string; who: string; applause: boolean; title?: string;
 }
+export interface PieceInfo { name: string; rows: [label: string, text: string, tone: string][]; x: number; y: number }   // x,y: 0..1 of the screen
+export interface StatusRow { name: string; text: string; tone: string; k: number }                                     // k: 0..1 how far along
 export interface HudLine { who: string; text: string; ms?: number; replies?: { id: string; label: string }[]; interrupt?: boolean }
 export interface Settings { calidad: 'baja' | 'media' | 'alta'; volumen: number; sensibilidad: number; dificultad: 'facil' | 'normal' | 'dificil' }
 
 const TOOLS: { id: Tool; name: string; how: string }[] = [
-  { id: 'pinza', name: 'Pinza', how: 'Agarrás la carne y la llevás. Con la F, la das vuelta.' },
+  { id: 'pinza', name: 'Pinza', how: 'Agarrás y llevás. F da vuelta lo que apuntás; G, todo.' },
   { id: 'pala', name: 'Pala', how: 'Arrimás brasa o la corrés. Con la L, otro leño.' },
   { id: 'sal', name: 'Sal', how: 'Gruesa y desde arriba. De los dos lados, si te acordás.' },
   { id: 'abanico', name: 'Abanico', how: 'Avivás la brasa. Suave, que vuela la ceniza.' },
@@ -67,7 +69,7 @@ export class Hud {
   // in-game parts
   private game!: El; private clock!: El; private thermo!: El; private thermoN!: El; private hintEl!: El; private speedB!: El; private logB!: El;
   private tools = new Map<Tool, El>(); private views = new Map<View, El>();
-  private subs!: El; private hand!: El; private stage!: El; private live!: El;
+  private subs!: El; private hand!: El; private stage!: El; private live!: El; private pieceEl!: El; private statusEl!: El; private serveB!: El; private pieceK = ''; private statusK = '';
   private minute = -1; private thermoV = NaN; private hintT: string | null = null; private handLeft = 0;
   // subtitles
   private queue: HudLine[] = []; private cur: { l: HudLine; left: number } | null = null; private gap = 0;
@@ -191,7 +193,7 @@ export class Hud {
     this.menuBack = back;
     const li = (key: string, ic: IconName, name: string, how: string) => h('li', '', h('kbd', '', key), icon(ic), h('div', '', h('b', '', lettering(name, 15, name.length)), h('span', '', how)));
     this.side('eh-help', h('h2', 'eh-h', lettering('Cómo se juega', 17, 3)),
-      h('p', 'eh-lead', 'Un vacío y una parrilla. Lo querés dorado por afuera, parejo por adentro y en la mesa antes de que alguien llame a la pizzería.'),
+      h('p', 'eh-lead', 'Un asado completo y una sola parrilla. Lo grande va primero, lo chico tarda menos, y todo tiene que llegar junto a la mesa. Apuntale a cada cosa y te dice cómo está.'),
       h('ul', 'eh-tools', ...TOOLS.map((t, i) => li(String(i + 1), t.id, t.name, t.how)),
         li('Rueda', 'manija', 'Manija', 'Sube y baja la parrilla. Más abajo, más fuerte.'), li('Esc', 'pausa', 'Pausa', 'La única manera de que esperen.')),
       h('nav', 'eh-menu', this.menuItem('Entendido', back)));
@@ -218,8 +220,10 @@ export class Hud {
     this.speedB = this.btn('eh-speed', 'Velocidad', () => { const x = this.speed === 1 ? 2 : 1; this.setSpeed(x); this.cb.onSpeed(x); });
     const pauseB = this.btn('eh-pauseb', 'Pausa', () => this.togglePause(true), icon('pausa'));
     this.hintEl = h('div', 'eh-hint'); this.hintEl.setAttribute('role', 'status');
+    this.pieceEl = h('div', 'eh-piece'); this.statusEl = h('ul', 'eh-status'); this.statusEl.setAttribute('aria-label', 'Lo que hay en la parrilla');
+    this.serveB = this.btn('eh-serve', 'Servir en la mesa', () => this.cb.onServe(), swoosh(6), lettering('Servir en la mesa', 16, 6), h('kbd', '', 'Enter')); this.serveB.hidden = true;
     this.subs = h('div', 'eh-subs'); this.hand = h('div', 'eh-hand'); this.hand.setAttribute('role', 'status');
-    this.game = h('div', 'eh-game', rail, h('div', 'eh-tr', this.clock, h('div', 'eh-ctl', this.speedB, pauseB), this.thermo), h('div', 'eh-br', this.logB, crank, vs), this.hintEl, this.hand);
+    this.game = h('div', 'eh-game', rail, h('div', 'eh-tr', this.clock, h('div', 'eh-ctl', this.speedB, pauseB), this.thermo, this.statusEl), h('div', 'eh-br', this.logB, crank, vs), this.hintEl, this.hand, this.pieceEl, this.serveB);
     this.setTool('pinza'); this.setView('parrilla'); this.setClock(0); this.setSpeed(1);
   }
   play(): void {
@@ -251,6 +255,18 @@ export class Hud {
     if (text === null) { this.hintEl.classList.remove('on'); return; }
     this.hintEl.replaceChildren(line(90, 6, 2), h('span', '', text), line(90, 6, 4)); this.hintEl.classList.add('on');
   }
+
+  /** Name and state of what the cursor is on. */
+  piece(p: PieceInfo | null): void {
+    const k = p ? p.name + p.rows.map((r) => r.join()).join() : ''; if (k !== this.pieceK) { this.pieceK = k; this.pieceEl.classList.toggle('on', !!p); if (p) this.pieceEl.replaceChildren(h('b', '', p.name), ...p.rows.map(([a, b, t]) => h('div', 't-' + t, h('i', '', a), h('span', '', b)))); }
+    if (p) { this.pieceEl.style.left = `${Math.min(88, Math.max(16, p.x * 100))}%`; this.pieceEl.style.top = `${Math.min(84, Math.max(20, p.y * 100))}%`; }
+  }
+  /** What is on the grill, one row per kind of cut. */
+  status(rows: StatusRow[]): void {
+    const k = rows.map((r) => r.name + r.text + r.tone + Math.round(r.k * 25)).join(); if (k === this.statusK) return; this.statusK = k;
+    this.statusEl.replaceChildren(...rows.map((r) => { const b = h('div', 'bar'); b.style.setProperty('--k', String(r.k)); return h('li', 't-' + r.tone, h('b', '', r.name), h('span', '', r.text), b); }));
+  }
+  serve(on: boolean): void { this.serveB.hidden = !on; }
 
   /* ---------------------------------------------------------------- subtitles */
   say(l: HudLine): void {
@@ -303,7 +319,7 @@ export class Hud {
     });
     const total = h('div', 'eh-total', ring(), lettering(nice(v.total), 17, 9)); total.setAttribute('aria-label', `Nota final: ${nice(v.total)} de 10`);
     const again = this.btn('eh-item eh-again', 'Otra vez', () => this.cb.onRestart(), swoosh(8), lettering('Otra vez', 16, 8));
-    const h2 = h('h2', 'eh-vh', lettering('El vacío del domingo', 15, 5));
+    const h2 = h('h2', 'eh-vh', lettering(v.title ?? 'El vacío del domingo', 15, 5));
     const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), again);
     paper.setAttribute('aria-label', 'Veredicto de la familia');
     this.stage.className = 'eh-stage eh-end';

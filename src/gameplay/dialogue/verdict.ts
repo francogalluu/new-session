@@ -3,6 +3,8 @@ import type { MeatStats } from '../../shared/protocol';
 import type { Verdict } from '../../ui/hud';
 import { clamp, hash3, lerp, smooth } from '../../shared/rng';
 import { NAMES, rawness, type CharacterId } from './types';
+import type { Cut } from '../piece';
+import { INFO, cap, judge } from '../cuts';
 
 export interface VerdictExtra {
   target: 'jugoso' | 'punto' | 'cocido';
@@ -60,6 +62,22 @@ const B_TIEMPO: Bands = [[8.5, ['Salió justo cuando la gente se sentaba.', 'Nad
 
 export function outcome(m: MeatStats, x: VerdictExtra): Outcome { return build(m, x).kind; }
 export function makeVerdict(stats: MeatStats, extra: VerdictExtra): Verdict { return build(stats, extra).v; }
+
+/** One mark per kind of cut, weighted by how much of it there was. A lone piece of beef keeps its detailed verdict. */
+export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; realSeconds: number; flares: number; hard: boolean }): Verdict {
+  const extra = (c: Cut): VerdictExtra => { const s = c.stats; return { ...x, flips: c.flips, rested: c.rested, coreMax: c.peak, evenness: 1 - clamp(Math.abs(s.brown[0] - s.brown[1]) * 1.3 + Math.abs(s.char[0] - s.char[1])) }; };
+  const mark = (c: Cut) => { if (!c.cooked) return { score: 1, note: 'Quedó sin cocinar. Para mañana, dijeron.', b: null }; if (!INFO[c.kind].beef) return { ...judge(c.kind, c.stats, c.peak), b: null };
+    const b = build({ ...c.stats, saltG: c.stats.saltG * 3.3 / Math.max(0.5, c.spec.massKg) }, { ...extra(c), target: c.kind === 'matambre' ? 'cocido' : x.target }), w = [...b.v.items].sort((p, q) => p.score - q.score)[0]!; return { score: b.v.total, note: b.v.total >= 6.8 ? b.v.items[0]!.note : w.note, b }; };
+  if (cuts.length === 1 && INFO[cuts[0]!.kind].beef) return build(cuts[0]!.stats, extra(cuts[0]!)).v;
+  let W = 0, T = 0; const items: Verdict['items'] = [], beef: { w: number; k: Outcome }[] = [];
+  for (const k of [...new Set(cuts.map((c) => c.kind))]) {
+    const l = cuts.filter((c) => c.kind === k).map((c) => ({ c, ...mark(c) })), s = l.reduce((a, q) => a + q.score, 0) / l.length, w = Math.sqrt(l.reduce((a, q) => a + q.c.spec.massKg, 0)) + 0.35; W += w; T += w * s;
+    items.push({ label: l.length > 1 ? INFO[k].many : cap(INFO[k].name), score: s, note: l.reduce((a, q) => (Math.abs(q.score - s) < Math.abs(a.score - s) ? q : a)).note }); for (const q of l) if (q.b) beef.push({ w: q.c.spec.massKg, k: q.b.kind });
+  }
+  const total = Math.round(clamp(T / W - (x.realSeconds * (x.hard ? 1.35 : 1) > 1300 ? 1 : 0), 0, 10) * 10) / 10, main = beef.sort((a, b) => b.w - a.w)[0]?.k, kind: Outcome = total >= 8.2 ? 'gloria' : total >= 6.6 ? 'bien' : main && main !== 'gloria' && main !== 'bien' ? main : 'floja';
+  const p = PHRASES[kind].filter(([, t]) => !t.startsWith('Jugoso') && !t.includes('vacío') && !t.startsWith('Sin nada rojo')), n = Math.floor(hash3(Math.round(total * 10), Math.round(x.realSeconds), cuts.length, 5) * 997), [who, phrase] = p[n % p.length]!;
+  return { total, phrase, who: NAMES[who], applause: total >= 7.5, items: items.slice(0, 7), title: 'El asado del domingo' };
+}
 
 function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
   const k = Math.floor(hash3(Math.round(m.coreC * 10), Math.round(m.saltG * 10), Math.round(x.realSeconds), x.flips + 11) * 997);

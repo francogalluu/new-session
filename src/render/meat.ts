@@ -6,8 +6,7 @@ import { meatFieldTexture, meatGeometry, sectionGeometry } from './geo';
 import { VACIO } from '../shared/vacio';
 import { boneAt, fatAt, outline, type CutSpec } from '../shared/cuts';
 import { LOOKS } from './looks';
-import { BOARD } from '../config/layout';
-import type { MeatPose, MeatSnap, VoxAnswer } from '../shared/protocol';
+import type { MeatSnap, VoxAnswer } from '../shared/protocol';
 const { attribute, texture, texture3D, uv, vec2, vec3, vec4, float, mix, smoothstep, positionGeometry, positionLocal, normalLocal, normalGeometry, uniform, modelWorldMatrix, Fn, max, abs, step, length, positionWorld, sin, fract, floor, cross } = tsl;
 
 /** Everything visible here is a function of solver output (skinA/skinB/voxels) and of the cut's own fat fields. */
@@ -262,8 +261,8 @@ export class MeatView {
     turn(this.mesh, -0.80 * k * f, -0.012); turn(this.half, 0.80 * k * f, 0.012);
   }
   /** pose -> transform. `lift` raises it (tongs), `roll` 0..1 is the animated flip around the long axis. */
-  place(pose: MeatPose, grillY: number, lift: number, roll: number, yaw: number, x: number, z: number, tilt = 0): void {
-    const base = (pose.place === 'tabla' ? BOARD.y : grillY), th = this.thickness * (this.plump.value as number), a = roll * Math.PI;
+  place(base: number, lift: number, roll: number, yaw: number, x: number, z: number, tilt = 0): void {
+    const th = this.thickness * (this.plump.value as number), a = roll * Math.PI;
     this.group.position.set(x, base + lift + 0.0005, z); this.group.rotation.set(0, yaw, tilt);
     const hw = this.spec.width * 0.5 * (this.shrink.value as number);
     // pivot about the mid-plane, lifting by the swept half width while on edge

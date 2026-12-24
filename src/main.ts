@@ -6,38 +6,43 @@ import { Hud, type View as ViewName, type Tool } from './ui/hud';
 import { Game } from './gameplay/game';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
+import { onlyOne, usualOrder } from './gameplay/cuts';
+import { CUT_KINDS, type CutKind, type Piece } from './shared/cuts';
 import type { SimPreset, Snapshot } from './shared/protocol';
 
-/* URL (debug): ?estado=crudo|mitad|listo|quemado|llamarada  &camara=parrilla|brasas|tabla|titulo|corte  &calidad=  &semilla=
+/* URL (debug): ?estado=crudo|mitad|listo|quemado|llamarada  &corte=vacio|chorizo|... (one piece only)  &camara=parrilla|brasas|tabla|titulo|corte  &calidad=  &semilla=
    &webgl=1  &debug=1  &limpio=1 (no HUD)  &captura=1 (frame-exact stepping through window.asador) */
 const P = new URLSearchParams(location.search), canvas = document.getElementById('escena') as HTMLCanvasElement, ui = document.getElementById('ui')!;
 const capture = P.has('captura'), fixed = P.get('semilla'); let seed = +(fixed ?? (capture ? 7 : 1 + Math.floor(Math.random() * 9999)));
 
+const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && CUT_KINDS.includes(solo) ? onlyOne(solo, seed) : usualOrder(seed));
+
 async function boot(): Promise<void> {
+  let pieces = order();
   let game: Game | null = null, audio: AudioEngine | null = null, view: View, sim: SimClient, snap: Snapshot;
   const hud = new Hud(ui, {
     onPlay: () => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (game) { game.audio = audio; game.start(); } },
     onTool: (t) => game?.setTool(t), onView: (v) => game?.setView(v),
     onPause: (p) => { if (game) { game.paused = p; hud.pause(p); audio?.setMuted(p); } }, onSpeed: (x) => game?.setSpeed(x), onRestart: () => { void restart(); },
     onSetting: (k, v) => { if (k === 'volumen') audio?.setVolume(+v > 1 ? +v / 100 : +v); if (k === 'sensibilidad' && game) game.rig.sens = +v > 3 ? +v / 50 : +v; if (k === 'calidad') { scaleMax = SCALE[v as Quality]; scale = Math.min(scale, scaleMax); resize(); } },
-    onReply: (id) => game?.reply(id), onLog: () => game?.log(),
+    onReply: (id) => game?.reply(id), onLog: () => game?.log(), onServe: () => game?.serve(),
   });
   let dead = false; const die = (why: string): void => { if (dead) return; dead = true; audio?.setMuted(true); hud.error(why); };
   /** A new run in place: fresh fire and meat, same compiled picture. */
   const restart = async (): Promise<void> => {
     if (!game) return; if (!fixed && !capture) seed = 1 + Math.floor(Math.random() * 9999);
-    game.dispose(); game.paused = true; sim.send({ t: 'init', seed, preset: 'inicio' }); view.meat.setCut(null);
-    const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed); game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
+    game.dispose(); game.paused = true; pieces = order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces });
+    const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces); game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
   };
   hud.loading(0);
   const SCALE: Record<Quality, number> = { alta: 1.25, media: 1, baja: 0.75 }, quality = (P.get('calidad') ?? hud.settings.calidad) as Quality;
   let scaleMax = capture ? 1 : SCALE[quality], scale = Math.min(scaleMax, Math.max(0.5, capture ? 1 : devicePixelRatio));
-  const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset);
-  view = await View.create(canvas, { quality, forceWebGL: P.has('webgl'), onProgress: (p) => hud.loading(p), onLost: () => die('La placa de video se quedó sin fuego. Recargá y arrancamos de nuevo.') });
+  const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, { pieces });
+  view = await View.create(canvas, { quality, pieces, forceWebGL: P.has('webgl'), onProgress: (p) => hud.loading(p), onLost: () => die('La placa de video se quedó sin fuego. Recargá y arrancamos de nuevo.') });
   sim = await simP; hud.loading(0.85); sim.onFail = () => die('Se cortó la cocción: algo falló en la simulación.');
   snap = await sim.step(1);
   const resize = () => view.resize(innerWidth, innerHeight, scale); resize(); addEventListener('resize', resize);
-  game = new Game(view, sim, hud, seed); game.bind(canvas); game.adopt(snap, preset); game.rig.sens = hud.settings.sensibilidad;
+  game = new Game(view, sim, hud, seed, pieces); game.bind(canvas); game.adopt(snap, preset); game.rig.sens = hud.settings.sensibilidad;
   view.apply(snap); view.vfx.wind.set(-0.10, 0, 0.05);
   if (!capture) { hud.loading(0.92); await view.post.compile().catch(() => undefined); }
   const over = P.has('debug') ? new Overlay(view.renderer) : null;
@@ -46,7 +51,7 @@ async function boot(): Promise<void> {
   const draw = (dt: number, s: Snapshot, fresh: boolean) => { game!.update(dt, s, fresh); view.render(dt, game!.time, s); if (fresh) s.events = []; };
   if (capture) {
     // frame-exact path for tools/: the sim, the game and the picture advance only when asked to
-    Object.assign(window, { asador: { get game() { return game; }, view, sim, hud, restart, frame: async (dt: number, picture = true) => { snap = await sim.step(game!.phase === 'titulo' ? 0 : Math.max(1, Math.round(dt * 60))); if (!picture) { game!.update(dt, snap, true); snap.events = []; view.camera.updateMatrixWorld(); return true; } view.apply(snap); draw(dt, snap, true); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }, snapshot: () => snap, preset: async (name: SimPreset) => { view.meat.setCut(null); sim.send({ t: 'preset', preset: name }); snap = await sim.step(1); game!.adopt(snap, name); view.apply(snap); }, camera: (c: ViewName) => { game!.rig.shot = c; game!.rig.snap(); } } });
+    Object.assign(window, { asador: { get game() { return game; }, view, sim, hud, restart, frame: async (dt: number, picture = true) => { snap = await sim.step(game!.phase === 'titulo' ? 0 : Math.max(1, Math.round(dt * 60))); if (!picture) { game!.update(dt, snap, true); snap.events = []; view.camera.updateMatrixWorld(); return true; } view.apply(snap); draw(dt, snap, true); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }, snapshot: () => snap, preset: async (name: SimPreset) => { for (const m of view.meats.values()) m.setCut(null); sim.send({ t: 'preset', preset: name }); snap = await sim.step(1); game!.adopt(snap, name); view.apply(snap); }, camera: (c: ViewName) => { game!.rig.shot = c; game!.rig.snap(); } } });
     if (P.has('limpio')) hud.hidden(true); if (!cam && preset === 'inicio') hud.title(); Object.assign(window, { listo: true }); return;
   }
   let last = performance.now(), acc = 0, busy = false, fresh = false, simMs = 0, slow = 0, fast = 0, avg = 16;

@@ -205,7 +205,7 @@ export class AudioEngine {
   /** Follow the simulation. t = context time at which this snapshot becomes audible. */
   update(s: Snapshot, t: number): void {
     t = Math.max(t, this.ctx.currentTime);
-    const p = s.pose, y = p.place === 'tabla' ? BOARD.y + 0.02 : FIREBOX.floorY + s.grillH + (p.place === 'aire' ? 0.16 : 0.01);
+    const grill = s.meats.filter((m) => m.pose.place === 'parrilla'), p = grill.length ? grill.reduce((a, m) => (m.rates.sizzle > a.rates.sizzle ? m : a)).pose : s.pose, y = p.place === 'tabla' ? BOARD.y + 0.02 : FIREBOX.floorY + s.grillH + (p.place === 'aire' ? 0.16 : 0.01);
     if (Math.abs(p.x - this.meatAt[0]) + Math.abs(y - this.meatAt[1]) + Math.abs(p.z - this.meatAt[2]) + Math.abs(p.yaw - this.meatYaw) > 0.008) { this.meatAt = [p.x, y, p.z]; this.meatYaw = p.yaw; this.placeMeat(t); }
 
     // Sizzle. Low: separate spits. Middle: a patter. High: a dense cloud with the spits still poking through.

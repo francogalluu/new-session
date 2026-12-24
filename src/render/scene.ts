@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
-import { BOARD, BRASERO, FIREBOX, GRILL } from '../config/layout';
+import { BOARD, BRASERO, FIREBOX, GRILL, TRAY } from '../config/layout';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft, woodLog } from './geo';
 import type { Materials } from './materials';
 import { Rng, fbm3, hash3 } from '../shared/rng';
@@ -147,11 +147,20 @@ export class Backyard {
     const heap = new THREE.SphereGeometry(0.0435, 40, 16, 0, 6.2832, 0, 1.2); heap.scale(1, 0.42, 1); this.saltBowl.add(mesh(heap, salt, 0, 0.0125, 0)); for (let i = 0; i < 900; i++) { const a = r.next() * 6.283, d = Math.sqrt(r.next()) * 0.041, s = r.range(0.0007, 0.0019); cr.push({ p: v3(Math.cos(a) * d, 0.0125 + 0.42 * Math.sqrt(Math.max(0, 0.0435 ** 2 - d * d)) + s * 0.4, Math.sin(a) * d), r: [r.next() * 3, r.next() * 3, r.next() * 3], s: v3(s, s * r.range(0.7, 1), s) }); }
     for (let i = 0; i < 90; i++) { const a = r.next() * 6.283, d = 0.055 + 0.07 * r.next() ** 2, s = r.range(0.0006, 0.0013); cr.push({ p: v3(Math.cos(a) * d, s * 0.5 - 0.0, Math.sin(a) * d), r: [0, r.next() * 3, 0], s: v3(s, s, s) }); }
     this.saltBowl.add(inst(rbox(1, 1, 1, 0.12, 1), salt, cr)); this.saltBowl.position.set(0.79, 0.955, -0.20); this.root.add(this.saltBowl);
-    this.fernet(1.33, 0.955, -0.19);
+    this.fernet(1.19, 0.955, -0.25); this.tray();
     // checked dish towel, rumpled
     const tg = new THREE.PlaneGeometry(0.30, 0.22, 90, 66).rotateX(-Math.PI / 2), P = tg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), n = fbm3(x * 9 + z * 5, z * 4, 0, 3, 5), k = Math.abs(fbm3(x * 5 + 3, z * 11 + x * 6, 1, 2, 6) - 0.5); P.setXYZ(i, x * 0.92 + z * 0.12, 0.004 + n * 0.024 + 0.030 * Math.max(0, 0.16 - k) / 0.16 * 0.6, z + 0.012 * Math.sin(x * 22)); } tg.computeVertexNormals();
     const tu = uv(), cx = smoothstep(0.44, 0.50, abs(fract(tu.x.mul(9)).sub(0.5))).max(smoothstep(0.22, 0.26, abs(fract(tu.x.mul(3)).sub(0.5)))), cz = smoothstep(0.22, 0.26, abs(fract(tu.y.mul(2.2)).sub(0.5))), weave = sin(tu.x.mul(900)).mul(sin(tu.y.mul(660))).mul(0.06).add(1);
-    const tm = m.make({ color: mix(vec3(0.60, 0.55, 0.48), vec3(0.34, 0.035, 0.03), cx.mul(0.5).add(cz.mul(0.5))).mul(weave), rough: float(0.95), side: THREE.DoubleSide, normalW: normalWorld.add(vec3(sin(tu.x.mul(1700)), 0, sin(tu.y.mul(1250))).mul(0.16)).add(vec3(texture(m.noise.tile, tu.mul(9)).r.sub(0.5), 0, texture(m.noise.tile, tu.mul(9).add(0.3)).r.sub(0.5)).mul(0.5)).normalize() }); const tw = mesh(tg, tm, 1.42, 0.956, 0.16); tw.rotation.y = 0.35; this.root.add(tw);
+    const tm = m.make({ color: mix(vec3(0.60, 0.55, 0.48), vec3(0.34, 0.035, 0.03), cx.mul(0.5).add(cz.mul(0.5))).mul(weave), rough: float(0.95), side: THREE.DoubleSide, normalW: normalWorld.add(vec3(sin(tu.x.mul(1700)), 0, sin(tu.y.mul(1250))).mul(0.16)).add(vec3(texture(m.noise.tile, tu.mul(9)).r.sub(0.5), 0, texture(m.noise.tile, tu.mul(9).add(0.3)).r.sub(0.5)).mul(0.5)).normalize() }); const tw = mesh(tg, tm, 0.93, 0.956, 0.335); tw.rotation.y = -0.12; tw.scale.set(1, 0.7, 0.62); this.root.add(tw);
+  }
+  /** White enamel dish with a blue rim, chipped where it always gets knocked. */
+  private tray(): void {
+    const m = this.mats, w = TRAY.w + 0.05, d = TRAY.d + 0.05, h = 0.030, g = new THREE.PlaneGeometry(w, d, 72, 96).rotateX(-Math.PI / 2), P = g.attributes.position as THREE.BufferAttribute, R = 0.07, rim = new Float32Array(P.count);
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), qx = Math.max(0, Math.abs(x) - (w / 2 - R)), qz = Math.max(0, Math.abs(z) - (d / 2 - R)), l = Math.max(Math.abs(x) - (w / 2 - R), Math.abs(z) - (d / 2 - R), 0), n = Math.hypot(qx, qz) || 1, k = Math.min(1, l / n), nx = Math.sign(x) * (Math.min(Math.abs(x), w / 2 - R) + qx * k), nz = Math.sign(z) * (Math.min(Math.abs(z), d / 2 - R) + qz * k), e = R - l, t = Math.max(0, Math.min(1, (0.030 - e) / 0.020)); rim[i] = 1 - Math.min(1, e / 0.012); P.setXYZ(i, nx, h * t * t * (3 - 2 * t) - 0.004 * Math.max(0, rim[i]! - 0.4), nz); }
+    g.computeVertexNormals(); g.setAttribute('rim', new THREE.BufferAttribute(rim, 1));
+    const p = positionGeometry, t = m.noise.tile, rr = attribute('rim', 'float'), n1 = texture(t, p.xz.mul(5)).r, n2 = texture(t, p.xz.mul(21)).r, chip = smoothstep(0.60, 0.63, n1.mul(0.5).add(n2.mul(0.5))).mul(smoothstep(0.25, 0.7, rr)), blue = smoothstep(0.42, 0.50, rr.add(n2.sub(0.5).mul(0.06))), fleck = smoothstep(0.66, 0.72, texture(t, p.xz.mul(3.7).add(0.3)).r.mul(0.5).add(texture(t, p.xz.mul(17)).r.mul(0.5))).mul(0.35);
+    const mat = m.make({ color: mix(mix(mix(vec3(0.70, 0.695, 0.66).mul(mix(float(0.90), 1.03, n1)), vec3(0.30, 0.30, 0.30), fleck), vec3(0.018, 0.045, 0.16), blue), vec3(0.030, 0.020, 0.016), chip), rough: mix(float(0.20).add(n1.sub(0.5).mul(0.16)), 0.8, chip), coat: chip.oneMinus().mul(0.6), coatRough: float(0.10), side: THREE.DoubleSide });
+    this.root.add(mesh(g, mat, TRAY.x, TRAY.y - 0.0015, TRAY.z));
   }
   board!: THREE.Mesh;
 

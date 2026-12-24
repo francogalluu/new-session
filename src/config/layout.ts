@@ -10,6 +10,10 @@ export const GRILL = {
 } as const;
 /** Worktop to the right of the grill, with the wooden board. */
 export const BOARD = { x: 1.02, y: 0.985, z: 0.04, w: 0.46, d: 0.32 } as const;
+/** Enamelled dish to the right of the board, for what waits its turn. */
+export const TRAY = { x: 1.445, y: 0.967, z: 0.05, w: 0.36, d: 0.44 } as const;
+/** Height of whatever lies on the counter at world x. */
+export const counterY = (x: number): number => (x > (BOARD.x + BOARD.w / 2 + TRAY.x - TRAY.w / 2) / 2 ? TRAY.y : BOARD.y);
 
 /** 0..1 contact weight of the V lips at world x (bars are fixed in x). */
 export function barContact(x: number): number {
