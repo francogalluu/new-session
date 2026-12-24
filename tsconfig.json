@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "types": ["node", "@webgpu/types", "vite/client"],
+    "strict": true, "noUnusedLocals": false, "noImplicitOverride": true,
+    "skipLibCheck": true, "noEmit": true, "isolatedModules": true, "useDefineForClassFields": true
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}
