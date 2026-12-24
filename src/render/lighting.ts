@@ -16,8 +16,8 @@ export class EmberLight {
   /** xyz = centre, w = radiant scalar (already scaled to render units). */
   readonly data = Array.from({ length: EMITTERS }, () => new THREE.Vector4());
   readonly u: N = uniformArray(this.data, 'vec4');
-  readonly tint: N = uniform(new THREE.Color(1.0, 0.30, 0.055));
-  readonly flameTint: N = uniform(new THREE.Color(1.0, 0.42, 0.11));
+  readonly tint: N = uniform(new THREE.Color(1.0, 0.36, 0.10));
+  readonly flameTint: N = uniform(new THREE.Color(1.0, 0.50, 0.19));
   readonly gain: N = uniform(0.5);
   private base = new Float32Array(EMITTERS);
   readonly total = { value: 0 };

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import { BOARD, BRASERO, FIREBOX, GRILL } from '../config/layout';
-import { circle, merge, rbox, sweep, v3, vChannel, charcoal } from './geo';
+import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft, woodLog } from './geo';
 import type { Materials } from './materials';
 import { Rng, fbm3, hash3 } from '../shared/rng';
 import { SUN_DIR } from './lighting';
@@ -50,8 +50,8 @@ export class Backyard {
     for (let x = wallX0 + 0.055; x < wallX1; x += bd + j) bricks.push({ p: v3(x + r.gauss() * 0.001, 0.775 + r.gauss() * 0.0015, FIREBOX.z1 + 0.075), r: [r.gauss() * 0.01, Math.PI / 2 + r.gauss() * 0.008, r.gauss() * 0.008], s: v3(1, r.range(0.97, 1.05), 1) });
     // lower front courses
     for (let c = 0; c < 12; c++) { const y = 0.745 - 0.0 - c * (bh + j) - bh / 2 - 0.002, off = c % 2 ? 0 : (bl + j) / 2; for (let x = wallX0 + off; x < wallX1 + bl / 2; x += bl + j) { const a = Math.max(wallX0, x - bl / 2), b = Math.min(wallX1, x + bl / 2); if (b - a > 0.03) put((a + b) / 2, y, FIREBOX.z1 + 0.13, 0, (b - a) / bl); } }
-    const bg = rbox(bl, bh, bd, 0.006, 2); this.root.add(inst(bg, m.brick(), bricks));
-    const mortar = m.world(m.tex.stone, 0.5, (s) => ({ color: mix(s.color.mul(1.25), vec3(0.02, 0.017, 0.015), smoothstep(0.0, 0.35, positionWorld.y.sub(0.9)).mul(smoothstep(1.0, 0.2, abs(positionWorld.x.add(0.25)))).mul(smoothstep(0.42, 0, positionWorld.z)).mul(0.88)), rough: float(0.95), spec: false }));
+    const bm = m.brick(); for (let k = 0; k < 4; k++) this.root.add(inst(brickGeometry(bl, bh, bd, k + 1), bm, bricks.filter((_, i) => i % 4 === k)));
+    const mortar = m.world(m.tex.stone, 0.5, (s) => ({ color: mix(vec3(0.36, 0.325, 0.28).mul(s.color.mul(1.6).add(0.55)), vec3(0.02, 0.017, 0.015), smoothstep(0.0, 0.35, positionWorld.y.sub(0.9)).mul(smoothstep(1.0, 0.2, abs(positionWorld.x.add(0.25)))).mul(smoothstep(0.42, 0, positionWorld.z)).mul(0.88)), rough: float(0.95), spec: false }));
     this.root.add(mesh(new THREE.BoxGeometry(wallX1 - wallX0, 1.52, bd - 0.008), mortar, (wallX0 + wallX1) / 2, 1.45, FIREBOX.z0 - bd / 2 - 0.004));
     this.root.add(mesh(new THREE.BoxGeometry(bd - 0.007, 1.52, 0.74), mortar, FIREBOX.x0 - bd / 2 - 0.002, 1.45, 0.02));
     this.root.add(mesh(new THREE.BoxGeometry(bd - 0.007, 0.315, 0.74), mortar, FIREBOX.x1 + bd / 2, 0.85, 0.02));
@@ -151,7 +151,7 @@ export class Backyard {
     // checked dish towel, rumpled
     const tg = new THREE.PlaneGeometry(0.30, 0.22, 90, 66).rotateX(-Math.PI / 2), P = tg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), n = fbm3(x * 9 + z * 5, z * 4, 0, 3, 5), k = Math.abs(fbm3(x * 5 + 3, z * 11 + x * 6, 1, 2, 6) - 0.5); P.setXYZ(i, x * 0.92 + z * 0.12, 0.004 + n * 0.024 + 0.030 * Math.max(0, 0.16 - k) / 0.16 * 0.6, z + 0.012 * Math.sin(x * 22)); } tg.computeVertexNormals();
     const tu = uv(), cx = smoothstep(0.44, 0.50, abs(fract(tu.x.mul(9)).sub(0.5))).max(smoothstep(0.22, 0.26, abs(fract(tu.x.mul(3)).sub(0.5)))), cz = smoothstep(0.22, 0.26, abs(fract(tu.y.mul(2.2)).sub(0.5))), weave = sin(tu.x.mul(900)).mul(sin(tu.y.mul(660))).mul(0.06).add(1);
-    const tm = m.make({ color: mix(vec3(0.60, 0.55, 0.48), vec3(0.34, 0.035, 0.03), cx.mul(0.5).add(cz.mul(0.5))).mul(weave), rough: float(0.95), side: THREE.DoubleSide }); const tw = mesh(tg, tm, 1.42, 0.956, 0.16); tw.rotation.y = 0.35; this.root.add(tw);
+    const tm = m.make({ color: mix(vec3(0.60, 0.55, 0.48), vec3(0.34, 0.035, 0.03), cx.mul(0.5).add(cz.mul(0.5))).mul(weave), rough: float(0.95), side: THREE.DoubleSide, normalW: normalWorld.add(vec3(sin(tu.x.mul(1700)), 0, sin(tu.y.mul(1250))).mul(0.16)).add(vec3(texture(m.noise.tile, tu.mul(9)).r.sub(0.5), 0, texture(m.noise.tile, tu.mul(9).add(0.3)).r.sub(0.5)).mul(0.5)).normalize() }); const tw = mesh(tg, tm, 1.42, 0.956, 0.16); tw.rotation.y = 0.35; this.root.add(tw);
   }
   board!: THREE.Mesh;
 
@@ -172,10 +172,10 @@ export class Backyard {
 
   // ---------------------------------------------------------------- tools
   private tools(): void {
-    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.50, 0.545, 0.60).mul(mix(float(0.86), 1.06, steelN)).mul(mix(float(0.72), 1.08, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.20), 0.36, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
+    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.52, 0.53, 0.545).mul(mix(float(0.86), 1.06, steelN)).mul(mix(float(0.72), 1.08, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.20), 0.36, steelN).add(smoothstep(0.50, 0.66, texture(m.noise.tile, positionGeometry.xz.mul(vec2(13, 17))).r).mul(0.16)), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
     // tongs: two sprung flat stainless strips with folded edges and scalloped, sooty tips. Local: tip at origin, handle toward +z and up
     const zt = positionGeometry.z, soot = smoothstep(0.075, 0.0, zt.add(steelN.sub(0.5).mul(0.06))), brush = texture(m.noise.tile, vec2(positionGeometry.y.mul(60), zt.mul(1.3))).r, blot = texture(m.noise.tile, vec2(zt.mul(2.3), positionGeometry.y.mul(7))).r;
-    const inox = m.make({ color: mix(vec3(0.27, 0.34, 0.43).mul(mix(float(0.90), 1.05, brush)), vec3(0.030, 0.021, 0.015), soot.mul(0.88)), rough: mix(mix(float(0.17), 0.23, brush), 0.66, soot).add(smoothstep(0.52, 0.70, blot).mul(0.12)), metal: soot.mul(0.7).oneMinus() });
+    const inox = m.make({ color: mix(vec3(0.37, 0.385, 0.41).mul(mix(float(0.84), 1.06, brush)), vec3(0.030, 0.021, 0.015), soot.mul(0.88)), rough: mix(mix(float(0.17), 0.23, brush), 0.66, soot).add(smoothstep(0.52, 0.70, blot).mul(0.12)), metal: soot.mul(0.7).oneMinus() });
     const HW = 0.0092, arc = (d: number): [number, number][] => Array.from({ length: 17 }, (_, i) => { const k = d * ((i / 16) * 2 - 1), fold = 0.0022 * Math.pow(Math.max(0, Math.abs(k) - 0.72) / 0.28, 1.6); return [-fold + (d > 0 ? 0.0005 : -0.0005), HW * k]; });
     for (const s of [1, -1]) {
       const a = new THREE.Group(), pts: THREE.Vector3[] = []; for (let i = 0; i <= 64; i++) { const t = Math.pow(i / 64, 1.5); pts.push(v3(s * (0.004 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40)); }
@@ -237,7 +237,13 @@ export class Backyard {
     g.add(T);
     // woodpile, stacked against the garden wall side
     const pile: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let row = 0; row < 6; row++) for (let i = 0; i < 11 - (row % 2); i++) { const k = r.range(0.85, 1.15); pile.push({ p: v3(1.75 + i * 0.105 + (row % 2) * 0.05, 0.06 + row * 0.092, -1.75 + r.gauss() * 0.02), r: [Math.PI / 2, 0, r.next() * 6], s: v3(k, 1, k) }); }
-    const lg = new THREE.CylinderGeometry(0.053, 0.05, 0.42, 14, 1), end = abs(normalWorld.z), rings = sin(tsl.length(positionGeometry.xz).mul(620)).mul(0.12).add(1); g.add(inst(lg, m.make({ color: mix(vec3(0.075, 0.045, 0.030), vec3(0.36, 0.16, 0.085).mul(rings), smoothstep(0.7, 0.9, end)).mul(mix(float(0.7), 1.2, hash(id))), rough: float(0.9), embers: false }), pile));
+    const pgl = positionGeometry, cutF = attribute('cut', 'float'), rr = tsl.length(pgl.xz), wob = tsl.texture3D(m.noise.vol, pgl.mul(vec3(9, 2, 9))).r.sub(0.5), rings = sin(rr.add(wob.mul(0.012)).mul(720)).mul(0.10).add(1), check = smoothstep(0.030, 0.0, tsl.texture3D(m.noise.vol, vec3(pgl.x.mul(4), pgl.y.mul(0.8), pgl.z.mul(4))).b);
+    const bk = texture(t, vec2(tsl.atan(pgl.z, pgl.x).mul(0.48), pgl.y.mul(1.6))), bk2 = texture(t, vec2(tsl.atan(pgl.z, pgl.x).mul(1.9), pgl.y.mul(5))).r, barkC = mix(vec3(0.030, 0.021, 0.015), vec3(0.20, 0.145, 0.105), smoothstep(0.30, 0.70, bk.r.mul(0.6).add(bk2.mul(0.4)))).mul(smoothstep(0.0, 0.10, bk.b).mul(0.6).add(0.4)), heart = mix(vec3(0.27, 0.105, 0.050), vec3(0.50, 0.33, 0.19), smoothstep(0.036, 0.047, rr.add(wob.mul(0.02)))).mul(rings).mul(mix(float(0.75), 1.15, texture(t, pgl.xy.mul(vec2(7, 1.6))).r));
+    const lmat = m.make({ color: mix(barkC, heart, smoothstep(0.35, 0.65, cutF)).mul(check.mul(0.7).oneMinus()).mul(mix(float(0.65), 1.25, hash(id))), rough: float(0.9), embers: false }); for (let k = 0; k < 4; k++) g.add(inst(woodLog(0.053, 0.42, k + 1, k % 2 === 1), lmat, pile.filter((_, i) => (i * 7) % 4 === k)));
+    // lawn: real blades where the player can see them, over the baked turf
+    const blade = grassTuft(9), bt = uv().y, tufts: typeof pile = [], ng = Math.round(15000 * quality); for (let i = 0; i < ng; i++) { const near = r.next() < 0.55, x = near ? r.range(-0.4, 4.6) : r.range(-2.2, 9.3), z = near ? -1.52 - 2.2 * r.next() ** 1.3 : r.next() < 0.7 ? r.range(-5.45, -1.5) : r.range(-1.6, 2.4); if (z > -1.52 && x < 3.72) { i--; continue; } const k = r.range(0.55, 1.25) * (0.65 + 0.7 * fbm3(x * 0.9, z * 0.9, 0, 2, 5)); tufts.push({ p: v3(x, -0.004, z), r: [r.gauss() * 0.12, r.next() * 6.283, r.gauss() * 0.12], s: v3(1, k, 1) }); }
+    const dryB = smoothstep(0.52, 0.80, texture(t, positionWorld.xz.mul(0.21)).r.mul(0.7).add(hash(id.add(9)).mul(0.35))), gm = m.make({ color: mix(vec3(0.012, 0.022, 0.006), mix(mix(vec3(0.060, 0.105, 0.020), vec3(0.115, 0.150, 0.034), h1), vec3(0.34, 0.27, 0.115), dryB.mul(0.8)), smoothstep(0.0, 0.75, bt)), rough: float(0.55), embers: false, side: THREE.DoubleSide, normalW: vec3(0, 1, 0).add(normalWorld.mul(0.45)).normalize(), emissive: vec3(0.16, 0.20, 0.035).mul(pow(dot(v.negate(), S).clamp(0, 1), 2).mul(1.2).add(0.16)).mul(bt) }) as N;
+    gm.positionNode = positionLocal.add(vec3(sin(this.time.mul(1.7).add(positionWorld.x.mul(2.2)).add(positionWorld.z)).mul(0.006).mul(this.wind).mul(bt.mul(bt)), 0, 0)); g.add(inst(blade, gm, tufts, false));
     this.root.add(g);
   }
 }

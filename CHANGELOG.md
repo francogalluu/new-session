@@ -1,4 +1,9 @@
 # Changelog
+## Milestone 2, work in progress (24 Dec 2026)
+- Contracts, solver and shaders for seven cuts and many pieces at once; lighting the fire with paper, sticks and a match in the solver. The playable game still uses one vacío.
+- Shop logic (stock, prices, list, basket, Cacho's lines) with its own tests; no scene yet.
+- Realism pass: neutral light and grade, sharpening, chipped bricks, grass blades, split logs, finer fat, crust and steel.
+
 ## 0.1.0 (in progress)
 - M0: design, shared sim/render contract, scaffold.
 - M1 WIP: renderer, coals as area light, procedural vacío, volumetric fire, smoke, haze, sparks, synthesised audio, gameplay loop.

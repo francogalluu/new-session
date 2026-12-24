@@ -5,8 +5,10 @@ import { clamp, fbm3, smooth, vnoise3, lerp } from './rng';
  * the piece you cook. Meat-local coordinates: u,v in 0..1 over the bounding rectangle (u = long axis = local x,
  * v = local z), w in 0..1 through the thickness. w=1 is the fat-cap face, w=0 the lean face.
  */
-export interface CutSpec { seed: number; length: number; width: number; thickness: number; fatCap: number; marbling: number; massKg: number; }
-export const VACIO: CutSpec = { seed: 7, length: 0.44, width: 0.25, thickness: 0.043, fatCap: 0.0065, marbling: 0.35, massKg: 2.6 };
+import type { CutSpec } from './cuts';
+export type { CutSpec };
+/** The reference vacío: tests and debug presets are calibrated on it. */
+export const VACIO: CutSpec = { kind: 'vacio', bones: 0, freshness: 1, fatHue: 0.35, res: { vx: 60, vy: 34, vz: 14, sw: 176, sh: 100 }, seed: 7, length: 0.44, width: 0.25, thickness: 0.043, fatCap: 0.0065, marbling: 0.35, massKg: 2.6 };
 
 /** Signed "insideness": >0 inside the outline, 0 at the rim, in units of roughly half the width. */
 export function outline(c: CutSpec, u: number, v: number): number {

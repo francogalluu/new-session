@@ -7,8 +7,8 @@ import { CameraRig } from './rig';
 import { DialogueDirector } from './dialogue/director';
 import { makeVerdict } from './dialogue/verdict';
 import { BOARD, BRASERO, FIREBOX, GRILL } from '../config/layout';
-import { VACIO, fatAt, outline } from '../shared/vacio';
-import { HEAT_H, HEAT_W, VOX_X, VOX_Y, VOX_Z, type MeatPose, type Snapshot, type VoxAnswer } from '../shared/protocol';
+import { VACIO, outline } from '../shared/vacio';
+import { HEAT_H, HEAT_W, type MeatPose, type Snapshot, type VoxAnswer } from '../shared/protocol';
 import { clamp } from '../shared/rng';
 
 export type Phase = 'titulo' | 'previa' | 'cocinando' | 'reposo' | 'cortando' | 'final';
@@ -85,7 +85,7 @@ export class Game {
     if (this.pose.place !== 'tabla' || !this.wasCooked) { this.note(this.pose.place === 'tabla' ? 'Primero cocinala: el cuchillo es para el final.' : 'Llevala a la tabla y ahí la cortás.'); return; } if (this.cutX !== null) return; const h = this.onMeat(p, 0.05); if (!h) return;
     this.hud.clearLines();
     this.cutX = clamp((h.u - 0.5) * VACIO.length, -0.12, 0.13); this.phase = 'cortando'; this.rested = this.sim.latest.simTime - this.restStart; this.act('cut'); this.audio?.play('cuchillo', p.x, p.y, p.z, 1); this.open = 0;
-    void this.sim.vox().then((x: VoxAnswer) => { this.v.meat.setVox(x, (i) => fatAt(VACIO, ((i % VOX_X) + 0.5) / VOX_X, ((((i / VOX_X) | 0) % VOX_Y) + 0.5) / VOX_Y, (((i / (VOX_X * VOX_Y)) | 0) + 0.5) / VOX_Z)); this.v.meat.setCut(this.cutX); this.rig.shot = 'corte'; });
+    void this.sim.vox().then((x: VoxAnswer) => { this.v.meat.setVox(x); this.v.meat.setCut(this.cutX); this.rig.shot = 'corte'; });
   }
   serve(): void { if (this.phase === 'final') return; this.phase = 'final'; this.finalT = 0; this.rig.shot = 'veredicto'; this.hint(null); }
 

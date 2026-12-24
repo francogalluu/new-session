@@ -407,6 +407,8 @@ export class EmberBed {
 
   /** Mass of live charcoal, optionally only in x > xMin. */
   mass(xMin = -9): number { let s = 0; for (let i = 0; i < this.n; i++) if (!this.dead[i] && this.x[i]! > xMin) s += this.m[i]!; return s; }
+  /** Whether anything in the bed still glows visibly. */
+  glowing(): boolean { for (let i = 0; i < this.n; i++) if (!this.dead[i] && this.temp[i]! > 480) return true; return false; }
   meanTemp(): number { let s = 0, w = 0; for (let i = 0; i < this.n; i++) if (!this.dead[i]) { s += this.temp[i]! * this.m[i]!; w += this.m[i]!; } return w > 0 ? s / w : T_AIR; }
 
   write(out: Float32Array): void {

@@ -3,7 +3,7 @@ import { HEAT_H, HEAT_W, type Flare } from '../shared/protocol';
 import { clamp, smooth, type Rng } from '../shared/rng';
 import { HDX, HDZ, HEAT_N, heatIndex, type Radiosity } from './radiosity';
 
-const MAX_FLARES = 6;
+
 /** kg of burning fat within reach that sustains a full flame / that is needed for ignition to be likely. */
 const FUEL_FULL = 7e-4, FUEL_IGNITE = 4.5e-4, FUEL_TAU = 9;
 
@@ -11,6 +11,8 @@ const FUEL_FULL = 7e-4, FUEL_IGNITE = 4.5e-4, FUEL_TAU = 9;
 export class Flares {
   readonly list: Flare[] = [];
   readonly fuel = new Float32Array(HEAT_N);
+  /** Flames that can burn at once; a full grill gets more. */
+  max = 6;
   smoke = 0;                                                  // kg/s of fat vapour
   onEvent: (type: 'flare' | 'flareOut', x: number, z: number, s: number) => void = () => {};
   constructor(private rng: Rng, private rad: Radiosity) {}
@@ -36,7 +38,7 @@ export class Flares {
       if (s > best) { best = s; bx = x; bz = z; }
     }
     this.smoke += (vap / dt - this.smoke) * (1 - Math.exp(-dt / 6));
-    if (best > 0.25 * FUEL_IGNITE && list.length < MAX_FLARES) {
+    if (best > 0.25 * FUEL_IGNITE && list.length < this.max) {
       const q = best / FUEL_IGNITE, p = 1 - Math.exp(-dt * 0.05 * q * q * q * (0.22 + 1.8 * close * close * close));
       if (rng.next() < p) {
         const x = bx + rng.range(-0.02, 0.02), z = bz + rng.range(-0.02, 0.02);

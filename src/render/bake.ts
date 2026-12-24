@@ -3,7 +3,7 @@ import { tsl, type N } from './tsl';
 const { uv, vec2, vec3, vec4, texture, float } = tsl;
 
 /** A baked PBR tile. `a` = sqrt(albedo) + roughness, `n` = tangent normal xy + height + metalness. */
-export interface Baked { a: THREE.Texture; n: THREE.Texture; }
+export interface Baked { a: THREE.Texture; n: THREE.Texture; dispose(): void; }
 export interface Recipe { albedo: N; rough: N; height: N; metal?: N; }
 
 function rt(w: number, h: number, type: THREE.TextureDataType, mips: boolean): THREE.RenderTarget {
@@ -30,5 +30,5 @@ export function bake(renderer: THREE.WebGPURenderer, w: number, h: number, metre
   const nn = vec3(dx.negate(), dy.negate(), 1).normalize(), c = texture(H.texture, uv());
   quad(renderer, Nn, vec4(nn.xy, c.r, c.g));
   H.dispose();
-  return { a: A.texture, n: Nn.texture };
+  return { a: A.texture, n: Nn.texture, dispose: () => { A.dispose(); Nn.dispose(); } };
 }

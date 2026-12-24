@@ -19,11 +19,11 @@ export class Materials {
     this.tex = {
       // fired clay, 0.5 m tile: sandy, pitted, with grog specks
       clay: bake(renderer, 1024, 1024, [0.5, 0.5], 0.004, (p) => {
-        const big = s(p, 1).r, mid = s(p, 3, [0.3, 0.7]).r, fine = s(p, 9, [0.1, 0.2]).r, pit = smoothstep(0.16, 0.02, s(p, 3, [0.5, 0.1]).g).mul(step(0.5, s(p, 2).r));
-        const speck = smoothstep(0.10, 0.04, s(p, 7).g);
+        const big = s(p, 1).r, mid = s(p, 3, [0.3, 0.7]).r, fine = s(p, 9, [0.1, 0.2]).r, pit = smoothstep(0.0, 0.10, s(p, 5, [0.15, 0.55]).r.sub(0.54).mul(1.7).min(0.30).sub(s(p, 3, [0.5, 0.1]).g).add(s(p, 11, [0.5, 0.2]).r.sub(0.5).mul(0.22)));
+        const speck = smoothstep(0.0, 0.07, s(p, 6, [0.71, 0.33]).r.sub(0.56).mul(1.6).min(0.26).sub(s(p, 5, [0.2, 0.9]).g).add(s(p, 17, [0.1, 0.8]).r.sub(0.5).mul(0.20))), grit = s(p, 23, [0.4, 0.1]).r, g2 = s(p, 47, [0.2, 0.6]).r, drag = s(p, [2, 21], [0.6, 0.3]).r, chip = smoothstep(0.60, 0.67, s(p, 5, [0.8, 0.2]).r.mul(0.6).add(mid.mul(0.4)));
         const base = mix(vec3(0.215, 0.093, 0.055), vec3(0.37, 0.185, 0.115), smoothstep(0.3, 0.7, big)).mul(mix(float(0.75), 1.18, mid));
-        return { albedo: mix(mix(base, vec3(0.13, 0.06, 0.04), pit.mul(0.8)), vec3(0.62, 0.45, 0.32), speck.mul(0.35)).mul(mix(float(0.85), 1.1, fine)),
-          rough: float(0.86).add(fine.sub(0.5).mul(0.2)), height: big.mul(0.5).add(mid.mul(0.28)).add(fine.mul(0.16)).sub(pit.mul(0.4)) };
+        return { albedo: mix(mix(base, vec3(0.13, 0.06, 0.04), pit.mul(0.8)), vec3(0.62, 0.45, 0.32), speck.mul(0.45)).mul(mix(float(0.62), 1.34, fine.mul(0.45).add(grit.mul(0.35)).add(g2.mul(0.2)))).mul(chip.mul(0.22).oneMinus()),
+          rough: float(0.86).add(fine.sub(0.5).mul(0.2)), height: big.mul(0.32).add(mid.mul(0.24)).add(fine.mul(0.20)).add(grit.mul(0.14)).add(g2.mul(0.07)).add(drag.mul(0.12)).sub(pit.mul(0.40)).sub(chip.mul(0.10)) };
       }),
       // wrought iron: scale, rust blooms, baked-on grease. 0.4 m tile
       iron: bake(renderer, 1024, 1024, [0.4, 0.4], 0.0012, (p) => {
@@ -69,6 +69,8 @@ export class Materials {
     const a = abs(n), isY = a.y.greaterThan(max(a.x, a.z)), isX = a.x.greaterThan(a.z);
     return { q: select(isY, p.xz, select(isX, p.zy, p.xy)), T: select(isY, vec3(1, 0, 0), select(isX, vec3(0, 0, 1), vec3(1, 0, 0))), B: select(isY, vec3(0, 0, 1), vec3(0, 1, 0)) };
   }
+  /** Millimetre-scale grain for close views: slope (xy) and tone (z), q in metres. */
+  micro(q: N): N { const a = texture(this.noise.tile, q.mul(13)), b = texture(this.noise.tile, q.mul(vec2(13, 13)).add(vec2(0.0045, 0))), c = texture(this.noise.tile, q.mul(vec2(13, 13)).add(vec2(0, 0.0045))); return vec3(a.r.sub(b.r).mul(2.6), a.r.sub(c.r).mul(2.6), a.r.sub(0.5).mul(2)); }
   sample(b: Baked, q: N): { color: N; rough: N; nxy: N; height: N; metal: N } {
     const A = texture(b.a, q), M = texture(b.n, q); return { color: A.rgb.mul(A.rgb), rough: A.a, nxy: M.xy, height: M.b, metal: M.a };
   }
@@ -97,7 +99,7 @@ export class Materials {
   /** World-projected baked material. */
   world(b: Baked, metres: number, extra: (s: { color: N; rough: N; height: N; metal: N; p: N }) => Partial<MatOpts> = () => ({}), k = 1): THREE.MeshPhysicalNodeMaterial {
     const f = this.box(positionWorld, normalWorld), s = this.sample(b, f.q.div(metres));
-    const n = this.perturb(normalWorld, f.T, f.B, s.nxy, k), e = extra({ ...s, p: positionWorld });
+    const mi = this.micro(f.q).toVar(), n = this.perturb(normalWorld, f.T, f.B, s.nxy.add(mi.xy.mul(0.55)), k); s.color = s.color.mul(mi.z.mul(0.16).add(1)); s.rough = s.rough.add(mi.z.mul(0.07)); const e = extra({ ...s, p: positionWorld });
     return this.make({ color: s.color, rough: s.rough, metal: s.metal, normalW: n, ...e });
   }
 
@@ -105,9 +107,10 @@ export class Materials {
   brick(soot = 1): THREE.MeshPhysicalNodeMaterial {
     const id = float(instanceIndex), r1 = hash(id), r2 = hash(id.add(91)), r3 = hash(id.add(377)), t = this.noise.tile;
     const f = this.box(positionWorld, normalWorld), s = this.sample(this.tex.clay, f.q.div(0.5).add(vec2(r1, r2)));
-    const n = this.perturb(normalWorld, f.T, f.B, s.nxy, 1.0), p = positionWorld;
-    let c = s.color.mul(mix(float(0.62), 1.25, r1)).mul(mix(vec3(1, 1, 1), vec3(1.05, 0.85, 0.75), r2));
-    c = mix(vec3(c.dot(vec3(0.3, 0.6, 0.1))), c, 0.82); c = mix(c, vec3(0.42, 0.30, 0.20), smoothstep(0.82, 0.95, r3).mul(0.5));
+    const mi = this.micro(f.q).toVar(), n = this.perturb(normalWorld, f.T, f.B, s.nxy.add(mi.xy.mul(0.8)), 1.35), p = positionWorld;
+    let c = s.color.mul(mix(float(0.55), 1.30, r1)).mul(mix(vec3(1.0, 1.02, 1.06), vec3(1.06, 0.84, 0.72), r2)).mul(mi.z.mul(0.24).add(1));
+    c = mix(vec3(c.dot(vec3(0.3, 0.6, 0.1))), c, 0.74); c = mix(c, vec3(0.42, 0.30, 0.20), smoothstep(0.82, 0.95, r3).mul(0.5));
+    const lime = smoothstep(0.55, 0.74, texture(t, f.q.mul(1.3).add(r2)).r.mul(0.6).add(texture(t, f.q.mul(6).add(r1)).r.mul(0.4))).mul(smoothstep(0.35, 0.95, r3)); c = mix(c, vec3(0.46, 0.41, 0.35).mul(mi.z.mul(0.2).add(1)), lime.mul(0.42));
     const lick = texture(t, vec2(p.x.mul(0.55), p.y.mul(0.22))).r, fine = texture(t, f.q.mul(1.7)).r;
     const zone = smoothstep(-0.30, 0.10, p.y.sub(0.96)).mul(smoothstep(1.05, 0.2, abs(p.x.add(0.25)))).mul(smoothstep(0.42, 0.0, p.z));
     const so = smoothstep(0.34, 0.80, lick.sub(0.5).mul(2.1).add(fine.sub(0.5).mul(0.9)).add(zone.mul(1.0)).sub(0.12)).mul(soot);
