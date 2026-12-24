@@ -5,8 +5,9 @@ import { clamp, fbm3, lerp, smooth, type Rng } from '../shared/rng';
 
 export const EMBER_CAP = 1800;
 export const SIGMA = 5.670374e-8;
-/** Irregular lumps bed into each other a little: centres rest at this fraction of the sum of radii. */
-export const PACK = 0.93;
+/** Irregular lumps bed into each other a little: contact happens at the sum of radii minus this share of the smaller one. */
+export const PACK = 0.13;
+const contactDist = (a: number, b: number) => a + b - PACK * (a < b ? a : b);
 const FLOOR = FIREBOX.floorY;
 const HC = 0.05, HX = Math.ceil((FIREBOX.x1 - FIREBOX.x0) / HC), HZ = Math.ceil((FIREBOX.z1 - FIREBOX.z0) / HC);
 /** Fine grid used to couple neighbours radiatively. */
@@ -29,6 +30,8 @@ export class EmberBed {
   readonly dead = new Uint8Array(EMBER_CAP);
   readonly awake = new Uint8Array(EMBER_CAP);   // >0 awake (countdown to sleep)
   awakeCount = 0;
+  /** Headless mode: embers go straight to where they would come to rest instead of being animated there. */
+  instant = false;
   onEvent: EmberEvent = () => {};
 
   private px = new Float32Array(EMBER_CAP); private py = new Float32Array(EMBER_CAP); private pz = new Float32Array(EMBER_CAP);
@@ -66,10 +69,10 @@ export class EmberBed {
       let best = 1e9;
       for (let k = 0; k < this.n; k++) { const s = this.dead[k] ? this.r[k]! : 1 + this.m[k]! + 0.02 * this.expo[k]!;   // a buried crumb is the least missed
         if (s < best) { best = s; i = k; } }
-      this.wakeAround(this.x[i]!, this.z[i]!, 0.05);
+      if (!this.instant) this.wakeAround(this.x[i]!, this.z[i]!, 0.05);
     }
     this.put(i, x, y, z, this.radius(true), T, 0.08);
-    this.wake(i);
+    if (this.instant) this.settle(i); else this.wake(i);
     return i;
   }
 
@@ -92,8 +95,8 @@ export class EmberBed {
       }
       const r = this.radius();
       this.pocket(x, z, r);
-      for (let t = 0; t < 12 && this.bestY > FLOOR + (g ? 0.050 : 0.072); t++) {  // no towers: roll off to somewhere lower
-        const a = rng.next() * 6.283, d = 0.02 + 0.012 * t;
+      for (let t = 0; t < 45 && this.bestY > FLOOR + (g ? 0.050 : 0.072); t++) {  // no towers: roll off to somewhere lower
+        const a = rng.next() * 6.283, d = 0.02 + 0.006 * t;
         this.pocket(clamp(x + Math.cos(a) * d, FIREBOX.x0, g ? GRILL.x1 : BRASERO.x1 + 0.04), clamp(z + Math.sin(a) * d, FIREBOX.z0, FIREBOX.z1), r);
       }
       const i = this.n++;
@@ -130,7 +133,7 @@ export class EmberBed {
       const ix = Math.floor((cx - FIREBOX.x0) / HC), iz = Math.floor((cz - FIREBOX.z0) / HC);
       for (let b = Math.max(0, iz - 1); b <= Math.min(HZ - 1, iz + 1); b++) for (let q = Math.max(0, ix - 1); q <= Math.min(HX - 1, ix + 1); q++) {
         for (let j = this.head[q + HX * b]!; j >= 0; j = this.next[j]!) {
-          const s = (r + this.r[j]!) * PACK, dx = cx - this.x[j]!, dz = cz - this.z[j]!, h2 = dx * dx + dz * dz;
+          const s = contactDist(r, this.r[j]!), dx = cx - this.x[j]!, dz = cz - this.z[j]!, h2 = dx * dx + dz * dz;
           if (h2 < s * s) { const t = this.y[j]! + Math.sqrt(s * s - h2); if (t > y) y = t; }
           gap = Math.min(gap, Math.abs(Math.sqrt(h2) - s));
         }
@@ -187,7 +190,10 @@ export class EmberBed {
       this.vy[i] = touch[i] ? clamp(dy / dt * 0.6, -0.75, 0.1) : dy / dt;
       const mv = dx * dx + dy * dy + dz * dz;
       if (touch[i] && mv < 1.6e-7) { this.awake[i]!--; if (!this.awake[i]) this.sleep(i); }
-      else { if (mv > 1e-6) this.awake[i] = SLEEP_TICKS; }
+      else if (mv > 1e-6) {
+        this.awake[i] = SLEEP_TICKS;
+        for (let q = this.nbStart[k]!; q < this.nbStart[k + 1]!; q++) { const j = this.nb[q]!; if (!this.awake[j] && y[j]! > y[i]!) this.awake[j] = SLEEP_TICKS; }   // whatever it carried
+      }
       if (this.awake[i]) still++;
     }
     this.awakeCount = still;
@@ -218,7 +224,7 @@ export class EmberBed {
     const { x, y, z, r, nb } = this, i = this.list[k]!, ri = r[i]!, e = this.nbStart[k + 1]!;
     for (let q = this.nbStart[k]!; q < e; q++) {
       const j = nb[q]!;
-      const s = (ri + r[j]!) * PACK, dx = x[i]! - x[j]!, dy = y[i]! - y[j]!, dz = z[i]! - z[j]!;
+      const s = contactDist(ri, r[j]!), dx = x[i]! - x[j]!, dy = y[i]! - y[j]!, dz = z[i]! - z[j]!;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 >= s * s) continue;
       const d = Math.sqrt(d2) + 1e-7, pen = s - d;
@@ -254,6 +260,19 @@ export class EmberBed {
     if (g > 0.1 * this.r[i]!) { this.y[i]! -= Math.min(g, 0.003); this.awake[i] = 2; }
   }
 
+  /** Drops ember i into the lowest spot near its x,z. */
+  private settle(i: number): void {
+    this.awake[i] = 0; this.hash();
+    const x = this.x[i]!, z = this.z[i]!, top = this.y[i]!, r = this.r[i]!; let bx = x, bz = z, by = 9;
+    for (let k = 0; k < 24; k++) {
+      const a = k * 2.39996, d = 0.011 * Math.sqrt(k);
+      this.x[i] = clamp(x + Math.cos(a) * d, FIREBOX.x0 + r, FIREBOX.x1 - r); this.z[i] = clamp(z + Math.sin(a) * d, FIREBOX.z0 + r, FIREBOX.z1 - r); this.y[i] = top + 0.1;
+      const y = this.y[i]! - this.supportGap(i);
+      if (y < by - 1e-4) { by = y; bx = this.x[i]!; bz = this.z[i]!; }
+    }
+    this.x[i] = bx; this.y[i] = by; this.z[i] = bz;
+  }
+
   /** Vertical distance ember i could still fall before touching something. */
   supportGap(i: number): number {
     const { x, y, z, r } = this, ri = r[i]!;
@@ -263,7 +282,7 @@ export class EmberBed {
       const s1 = this.cellStart[Math.min(HX - 1, ix + 1) + HX * b + 1]!;
       for (let k = this.cellStart[Math.max(0, ix - 1) + HX * b]!; k < s1; k++) {
         const j = this.cellItem[k]!; if (j === i || y[j]! > y[i]!) continue;
-        const s = (ri + r[j]!) * PACK, dx = x[i]! - x[j]!, dz = z[i]! - z[j]!, h2 = dx * dx + dz * dz;
+        const s = contactDist(ri, r[j]!), dx = x[i]! - x[j]!, dz = z[i]! - z[j]!, h2 = dx * dx + dz * dz;
         if (h2 < s * s) { const t = y[j]! + Math.sqrt(s * s - h2); if (t > rest) rest = t; }
       }
     }
@@ -283,7 +302,7 @@ export class EmberBed {
   rake(x: number, z: number, dx: number, dz: number, width: number): number {
     const len = Math.hypot(dx, dz);
     if (len < 1e-5) return 0;
-    const steps = Math.min(120, Math.ceil(len / 0.007)), b = this.blade;
+    const steps = Math.min(120, Math.ceil(len / (this.instant ? 0.011 : 0.007))), b = this.blade;
     b.nx = dx / len; b.nz = dz / len; b.hw = width / 2;
     let moved = 0;
     for (let k = 1; k <= steps; k++) {
@@ -375,7 +394,7 @@ export class EmberBed {
       // shrinking neighbours leave gaps: check the support of a slice of the bed each time
       if ((i & 31) === this.phase && !this.awake[i] && this.awakeCount < 200) {
         const g = this.supportGap(i);
-        if (g > 0.0025 || (g > 0.3 * ri && g > 0.0012)) { this.wake(i); if (ri > 0.013 && this.rng.next() < 0.15) this.onEvent('collapse', x[i]!, y[i]!, z[i]!, 0.15 + 8 * ri); }
+        if (!this.instant && (g > 0.0025 || (g > 0.3 * ri && g > 0.0012))) { this.wake(i); if (ri > 0.013 && this.rng.next() < 0.15) this.onEvent('collapse', x[i]!, y[i]!, z[i]!, 0.15 + 8 * ri); }
         else if (g > 0.0002) y[i]! -= g;                               // a millimetre of sag needs no dynamics
       }
     }

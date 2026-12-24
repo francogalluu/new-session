@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VACIO_THERMAL, type CutThermal } from '../src/config/cuts';
 import { VOX_X, VOX_Z } from '../src/shared/protocol';
 import { Rng } from '../src/shared/rng';
+import { cutGrid } from '../src/sim/cutgrid';
 import { juiceCap, Meat } from '../src/sim/meat';
 
 /** Same geometry, one material: lets the 3D solver be compared with 1D closed forms in every thick column. */
@@ -13,35 +14,38 @@ function erfc(x: number): number {                      // Numerical Recipes, re
   const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
   return x >= 0 ? r : 2 - r;
 }
+/** A slab of constant thickness: every column is then an exact 1D problem. */
+const slab = () => { const g = cutGrid(HOMOGENEOUS.spec); return new Meat(HOMOGENEOUS, { ...g, thick: g.thick.slice().fill(0.043) }); };
 const thickCols = (m: Meat) => Array.from(m.g.cols).filter(c => m.g.thick[c]! > 0.040);
 
 describe('volume conduction', () => {
-  it('fixed surface temperature: matches the semi-infinite solution within 1.5 °C of an 80 °C step', () => {
-    const m = new Meat(HOMOGENEOUS), dt = 2, end = 600, Ts = 100, cols = thickCols(m);
-    expect(cols.length).toBeGreaterThan(200);
+  const fixedT = (m: Meat, dt: number, end: number, Ts: number) => {
     for (let t = 0; t < end; t += dt) {
       for (const c of m.g.cols) { const dz = m.g.thick[c]! / VOX_Z, cap = HOMOGENEOUS.muscle.rhoC * dz; m.pend[0][c] = (Ts - m.T[VOX_Z * c]!) * Math.min(0.4 * cap, K / (dz / 2) * dt); }
       m.conduct(dt);
     }
     let worst = 0;
-    for (const c of cols) for (let z = 0; z < 8; z++) {
-      const x = (z + 0.5) * m.g.thick[c]! / VOX_Z, exact = 20 + (Ts - 20) * erfc(x / (2 * Math.sqrt(ALPHA * end)));
-      worst = Math.max(worst, Math.abs(m.T[z + VOX_Z * c]! - exact));
+    for (const c of thickCols(m)) for (let z = 0; z < 8; z++) {
+      const x = (z + 0.5) * m.g.thick[c]! / VOX_Z; worst = Math.max(worst, Math.abs(m.T[z + VOX_Z * c]! - 20 - (Ts - 20) * erfc(x / (2 * Math.sqrt(ALPHA * end)))));
     }
-    expect(worst).toBeLessThan(1.5);
+    return worst;
+  };
+  it('fixed surface temperature on a slab: within 1 °C of the semi-infinite solution for an 80 °C step', () => {
+    expect(fixedT(slab(), 2, 600, 100)).toBeLessThan(1.0);
   });
-
-  it('constant flux: matches the semi-infinite solution within 2.5% of the surface rise', () => {
-    const m = new Meat(HOMOGENEOUS), dt = 2, end = 600, q = 2500;
+  it('fixed surface temperature on the real, uneven cut: lateral smoothing stays under 5 °C', () => {
+    expect(fixedT(new Meat(HOMOGENEOUS), 2, 600, 100)).toBeLessThan(5);
+  });
+  it('constant flux on a slab: within 2% of the surface rise', () => {
+    const m = slab(), dt = 2, end = 600, q = 2500;
     for (let t = 0; t < end; t += dt) { for (const c of m.g.cols) m.pend[1][c] = q * dt; m.conduct(dt); }
     const s = Math.sqrt(ALPHA * end), rise = 2 * q * s / (Math.sqrt(Math.PI) * K);
     let worst = 0;
-    for (const c of thickCols(m)) for (let d = 0; d < 6; d++) {
-      const x = (d + 0.5) * m.g.thick[c]! / VOX_Z;
-      const exact = 20 + rise * Math.exp(-x * x / (4 * s * s)) - q * x / K * erfc(x / (2 * s));
+    for (const c of m.g.cols) for (let d = 0; d < 6; d++) {
+      const x = (d + 0.5) * 0.043 / VOX_Z, exact = 20 + rise * Math.exp(-x * x / (4 * s * s)) - q * x / K * erfc(x / (2 * s));
       worst = Math.max(worst, Math.abs(m.T[VOX_Z - 1 - d + VOX_Z * c]! - exact));
     }
-    expect(worst / rise).toBeLessThan(0.025);
+    expect(worst / rise).toBeLessThan(0.02);
   });
 
   it('conserves energy with insulated boundaries, heterogeneous material included', () => {

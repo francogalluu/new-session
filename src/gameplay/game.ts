@@ -33,7 +33,9 @@ export class Game {
 
   /** Takes over a sim that is already mid-run (debug presets). */
   adopt(s: Snapshot, preset: string): void {
-    this.pose = { ...s.pose }; this.grillH = s.grillH; this.gh.set(s.grillH); this.sx.set(s.pose.x); this.sz.set(s.pose.z); this.yaw.set(s.pose.yaw);
+    // a fresh run starts from the game's own pose: the raw piece waits on the board
+    if (preset === 'inicio') this.sendPose(this.pose.place); else this.pose = { ...s.pose };
+    this.grillH = s.grillH; this.gh.set(s.grillH); this.sx.set(this.pose.x); this.sz.set(this.pose.z); this.yaw.set(this.pose.yaw);
     if (preset !== 'inicio') { this.phase = 'cocinando'; this.placedReal = preset === 'crudo' ? 1 : 150; this.view3 = 'parrilla'; this.salted = true; this.flips = preset === 'crudo' ? 0 : 1; }
     if (this.phase === 'titulo') this.v.meat.group.visible = true;
   }
@@ -88,7 +90,7 @@ export class Game {
   private tutorial(s: Snapshot): void {
     const m = s.meat, up = this.pose.flipped ? 0 : 1, dn = 1 - up; let t: string | null = null;
     if (this.phase === 'previa') t = m.saltG < 4 && !this.salted ? 'Elegí la sal (3) y mantené apretado sobre el vacío para salarlo. O llevalo directo al fuego.' : 'Con la pinza (1), arrastrá el vacío desde la tabla hasta la parrilla.';
-    else if (this.phase === 'cocinando') { if (this.pose.place === 'parrilla') { if (s.flares.length && s.flares[0]!.s > 0.35) t = '¡Se prendió la grasa! Subí la parrilla con la ruedita o corré la carne.'; else if (m.char[dn] > 0.22) t = 'Se está quemando abajo: dala vuelta (F) o subí la parrilla.'; else if (s.bed.massUnderGrill < 1.0 && this.placedReal > 40) t = 'Quedan pocas brasas: con la pala (2) arrastralas desde el brasero.'; else if (this.placedReal < 14) t = 'La ruedita del mouse sube y baja la parrilla. Con la mano (5) medís el calor.'; else if (this.flips === 0 && m.brown[dn] > 0.42) t = 'Ya huele a asado: dala vuelta con F o clic derecho.'; else if (m.coreC > 55) t = 'Está para sacarla: llevala a la tabla y dejala descansar.'; } }
+    else if (this.phase === 'cocinando') { if (this.pose.place === 'parrilla') { if (s.flares.length && s.flares[0]!.s > 0.35) t = '¡Se prendió la grasa! Subí la parrilla con la rueda o corré la carne.'; else if (m.char[dn] > 0.22) t = 'Se está quemando abajo: dala vuelta (F) o subí la parrilla.'; else if (s.bed.massUnderGrill < 1.0 && this.placedReal > 40) t = 'Quedan pocas brasas: con la pala (2) arrastralas desde el brasero.'; else if (this.placedReal < 14) t = 'La rueda del mouse sube y baja la parrilla. Con la mano (5) medís el calor.'; else if (this.flips === 0 && m.brown[dn] > 0.42) t = 'Ya huele a asado: dala vuelta con F o clic derecho.'; else if (m.coreC > 55) t = 'Está para sacarla: arrastrala hacia la derecha, hasta la tabla, y dejala descansar.'; } }
     else if (this.phase === 'reposo') t = s.simTime - this.restStart < 150 ? 'Dejala descansar un cachito, que se acomodan los jugos.' : 'Agarrá el cuchillo (6) y cortá el vacío por donde quieras.';
     else if (this.phase === 'cortando' && this.cutX !== null && this.open > 0.9) t = 'Mirá ese corte. Enter para servir en la mesa.';
     this.hint(t);
@@ -102,7 +104,9 @@ export class Game {
     const planeY = this.view3 === 'tabla' ? BOARD.y + 0.03 : this.tool === 'pala' ? FIREBOX.floorY + 0.012 : this.tool === 'abanico' ? FIREBOX.floorY + 0.10 : FIREBOX.floorY + this.gh.x + 0.03, p = this.point(planeY), tx = clamp(p.x, -1.0, 1.4), tz = clamp(p.z, -0.32, 0.5);
     // hx/hz follow faster than the meat, which hangs from them
     this.hx.to(tx, dt); this.hz.to(tz, dt); const raised = this.held ? 0.10 : this.down ? 0 : 0.05; this.hy.to(planeY + raised, dt);
-    if (this.held) { this.sx.to(this.hx.x + this.grab.x, dt); this.sz.to(this.hz.x + this.grab.y, dt); const over = this.sx.x > 0.66 ? BOARD.y : FIREBOX.floorY + this.gh.x; this.pose.place = this.sx.x > 0.66 ? 'tabla' : 'parrilla'; this.lift.to(0.085, dt); void over; if (this.sx.x > 0.62 && this.view3 !== 'tabla' && this.mx > 0.55) this.setView('tabla'); else if (this.sx.x < 0.82 && this.view3 === 'tabla' && this.mx < -0.62) this.setView('parrilla'); }
+    if (this.held) { this.sx.to(this.hx.x + this.grab.x, dt); this.sz.to(this.hz.x + this.grab.y, dt); const over = this.sx.x > 0.66 ? BOARD.y : FIREBOX.floorY + this.gh.x; this.pose.place = this.sx.x > 0.66 ? 'tabla' : 'parrilla'; this.lift.to(0.085, dt); void over;
+      // carrying it to the edge of the screen walks you over to the board, or back to the grill
+      const side = this.view3 !== 'tabla' ? (this.mx > 0.72 ? 1 : 0) : this.mx < -0.72 ? -1 : 0; this.edgeT = side ? this.edgeT + dt : 0; if (this.edgeT > 0.22) { this.edgeT = 0; this.setView(side > 0 ? 'tabla' : 'parrilla'); } }
     else { this.sx.to(this.pose.x, dt); this.sz.to(this.pose.z, dt); this.lift.to(0, dt); if (this.lift.x < 0) { this.lift.x = 0; this.lift.v = 0; } }
     this.yaw.to(this.pose.yaw, dt);
     // flip: 0.7 s, slaps down at half way (matches the sound)
@@ -153,6 +157,6 @@ export class Game {
     }
     this.v.post.sting.value += (sting - this.v.post.sting.value) * Math.min(1, dt * 8);
   }
-  private shA = 0; private rakeN = 0; private saltSnd = 0;
+  private edgeT = 0; private shA = 0; private rakeN = 0; private saltSnd = 0;
 }
 const _v2 = new THREE.Vector2(), _a = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3(); void BRASERO;

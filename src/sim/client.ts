@@ -3,7 +3,8 @@ import { SimWorld } from './world';
 
 /** Snapshots older than this many are given back to the worker; their arrays become empty (detached). */
 const KEEP = 4;
-const START_TIMEOUT_MS = 30000;
+/** Time a worker gets to load its module (cooking a preset afterwards may take as long as it needs). */
+const BOOT_TIMEOUT_MS = 10000;
 
 /**
  * Main-thread handle of the simulation. Runs it in a module worker, or on the main thread when workers cannot start.
@@ -62,8 +63,8 @@ function startWorker(seed: number, preset?: SimPreset): Promise<Worker | null> {
     let w: Worker;
     try { w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }); } catch { resolve(null); return; }
     const end = (ok: boolean) => { clearTimeout(timer); w.onmessage = w.onerror = w.onmessageerror = null; if (!ok) w.terminate(); resolve(ok ? w : null); };
-    const timer = setTimeout(() => end(false), START_TIMEOUT_MS);
-    w.onmessage = (e: MessageEvent<FromWorker>) => { if (e.data.t === 'ready') end(true); };
+    const timer = setTimeout(() => end(false), BOOT_TIMEOUT_MS);
+    w.onmessage = (e: MessageEvent<FromWorker | { t: 'boot' }>) => { if (e.data.t === 'boot') clearTimeout(timer); else if (e.data.t === 'ready') end(true); };
     w.onerror = e => { e.preventDefault?.(); end(false); };
     w.onmessageerror = () => end(false);
     try { w.postMessage({ t: 'init', seed, preset } satisfies ToWorker); } catch { end(false); }

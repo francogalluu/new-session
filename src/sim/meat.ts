@@ -89,8 +89,8 @@ export class Meat {
   private interior: Int32Array;
   private bytes = { A: new Uint8Array(CELLS * 8), B: new Uint8Array(CELLS * 8) };
 
-  constructor(readonly cut: CutThermal) {
-    const g = this.g = cutGrid(cut.spec); this.lut = makeLuts(cut);
+  constructor(readonly cut: CutThermal, geometry: CutGrid = cutGrid(cut.spec)) {
+    const g = this.g = geometry; this.lut = makeLuts(cut);
     const kM = cut.muscle.alpha * cut.muscle.rhoC, kF = cut.fat.alpha * cut.fat.rhoC;
     const dx = cut.spec.length / VOX_X, dy = cut.spec.width / VOX_Y;
     for (const c of g.cols) for (let z = 0; z < VOX_Z; z++) {

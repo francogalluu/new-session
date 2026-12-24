@@ -198,11 +198,11 @@ export class SimWorld {
   /** What a good asador does every few minutes: drags fresh embers from the brasero to under the meat. */
   private tend(): void {
     for (const z of [-0.13, 0.11, -0.01]) this.bed.rake(-0.93, z, 0.80, 0.02, 0.17);
-    for (let k = 0; k < 30; k++) this.bed.mech(1 / SIM_HZ);
+    for (let k = 0; k < 40 && this.bed.awakeCount > 0; k++) this.bed.mech(1 / SIM_HZ);
   }
 
   private runPreset(p: SimPreset): void {
-    this.quiet = true; this.fastDt = DT_FAST; this.slowDt = 0;
+    this.quiet = this.bed.instant = true; this.fastDt = DT_FAST; this.slowDt = 0;
     const S = this.meat.stats, first = () => this.cookUntil(2400, () => S.coreC > 42.5 && S.brown[0] > 0.55);
     this.saltFace(0); this.saltFace(1);
     this.place(false);
@@ -228,7 +228,7 @@ export class SimWorld {
         break;
       }
     }
-    this.quiet = false; this.events.length = 0;
+    this.quiet = this.bed.instant = false; this.events.length = 0;
   }
 
   // -------------------------------------------------------------------------------------------- output

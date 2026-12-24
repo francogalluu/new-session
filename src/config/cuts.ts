@@ -29,7 +29,7 @@ export const VACIO_THERMAL: CutThermal = {
   waterFilm: 0.08,
   waterSupply: 0.65e-3,
   frontShare: 0.33,
-  brown: { refC: 146, rate: 1 / 1000, Ea: 100e3, onsetC: 120 },
+  brown: { refC: 146, rate: 1 / 1300, Ea: 100e3, onsetC: 120 },
   char: { refC: 250, rate: 1 / 420, widthC: 13, onsetC: 225 },
   saltGPerM2: 260,
 };

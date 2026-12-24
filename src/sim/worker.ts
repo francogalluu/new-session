@@ -8,7 +8,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (m: FromWorker, transfer: Transferable[] = []) => scope.postMessage(m, transfer);
 let world: SimWorld | null = null;
 
-export const buffersOf = (s: Snapshot): ArrayBuffer[] => [s.embers.buffer, s.heat.buffer, s.skinA.buffer, s.skinB.buffer, s.gridFlux.buffer] as ArrayBuffer[];
+const buffersOf = (s: Snapshot): ArrayBuffer[] => [s.embers.buffer, s.heat.buffer, s.skinA.buffer, s.skinB.buffer, s.gridFlux.buffer] as ArrayBuffer[];
 
 scope.onmessage = (e: MessageEvent<ToWorker | RecycleMsg>) => {
   const m = e.data;
@@ -19,3 +19,5 @@ scope.onmessage = (e: MessageEvent<ToWorker | RecycleMsg>) => {
   if (m.t === 'step') { const s = world.snapshot(); post(s, buffersOf(s)); }
   else if (m.t === 'voxels') { const v = world.vox(); post(v, [v.maxTemp.buffer, v.temp.buffer, v.juice.buffer] as ArrayBuffer[]); }
 };
+// Private hello: the module has loaded and runs, so the client need not suspect a blocked worker while a preset cooks.
+scope.postMessage({ t: 'boot' });
