@@ -56,12 +56,16 @@ export function vChannel(w: number, len: number): THREE.BufferGeometry {
 export function charcoal(seed: number, detail: number): THREE.BufferGeometry {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4);
   const r = new Rng(seed * 977 + 13), P = g.attributes.position as THREE.BufferAttribute, v = v3(0, 0, 0);
-  const planes = Array.from({ length: 9 }, () => ({ n: v3(r.gauss(), r.gauss() * 0.8, r.gauss()).normalize(), d: r.range(0.62, 0.92) }));
-  const s = v3(r.range(0.95, 1.35), r.range(0.62, 0.85), r.range(0.7, 0.95));
+  // hardwood breaks along the grain (x): long splits, near-square snapped ends, a couple of oblique chips
+  const planes: { n: THREE.Vector3; d: number }[] = [], a0 = r.next() * 6.28, sides = 4 + (seed % 3);
+  for (let i = 0; i < sides; i++) { const a = a0 + ((i + r.range(-0.28, 0.28)) / sides) * 6.283; planes.push({ n: v3(r.range(-0.14, 0.14), Math.sin(a), Math.cos(a)).normalize(), d: r.range(0.50, 0.70) }); }
+  for (const e of [1, -1]) planes.push({ n: v3(e, r.range(-0.35, 0.35), r.range(-0.35, 0.35)).normalize(), d: r.range(0.60, 0.82) });
+  for (let i = 0; i < 3; i++) planes.push({ n: v3(r.gauss(), r.gauss(), r.gauss()).normalize(), d: r.range(0.66, 0.84) });
+  const s = v3(r.range(1.25, 1.75), r.range(0.88, 1.08), r.range(1.0, 1.3));
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i);
-    for (const pl of planes) { const k = v.dot(pl.n) - pl.d; if (k > 0) v.addScaledVector(pl.n, -k * 0.94); }
-    const nn = (fbm3(v.x * 2.2 + 7, v.y * 2.2 + seed, v.z * 2.2 + 3, 3, seed) - 0.5) * 0.30 + (vnoise3(v.x * 1.2, v.y * 9, v.z * 9, seed) - 0.5) * 0.06;
+    for (const pl of planes) { const k = v.dot(pl.n) - pl.d; if (k > 0) v.addScaledVector(pl.n, -k * 0.985); }
+    const nn = (fbm3(v.x * 2.2 + 7, v.y * 2.2 + seed, v.z * 2.2 + 3, 3, seed) - 0.5) * 0.13 + (vnoise3(v.x * 1.0, v.y * 11, v.z * 11, seed) - 0.5) * 0.085;
     v.multiplyScalar(1 + nn).multiply(s); P.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
