@@ -62,11 +62,12 @@ export class MeatView {
   }
 
   private material(side: 1 | -1): THREE.Material {
-    const face = attribute('face', 'float'), rim = attribute('rim', 'float'), q = uv(), t = this.mats.noise.tile, vol = this.mats.noise.vol;
-    const isF = face.greaterThan(0.5), D = this.detail, pick = (k: 'a' | 'n') => mix(texture(D[0][k], q), texture(D[1][k], q), isF.select(float(1), float(0)));
+    const face = attribute('face', 'float'), rim = attribute('rim', 'float'), q0 = uv(), t = this.mats.noise.tile, vol = this.mats.noise.vol;
+    // The sides are steep in the uv plane, so detail folds back inward by the height lost: no stretched streaks on the rim.
+    const isF = face.greaterThan(0.5), drop = isF.select(float(this.thickness).sub(positionGeometry.y), positionGeometry.y).max(0), q = q0.sub(normalGeometry.xz.mul(drop).mul(1.15).div(vec2(VACIO.length, VACIO.width))).toVar(), D = this.detail, pick = (k: 'a' | 'n') => mix(texture(D[0][k], q), texture(D[1][k], q), isF.select(float(1), float(0)));
     const da = pick('a'), dn = pick('n'), fat = da.r.mul(da.r).mul(isF.select(smoothstep(0.62, 0.40, rim.add(texture(t, q.mul(vec2(9, 5))).r.sub(0.5).mul(0.35))), float(1))).toVar(), fib = da.g.mul(da.g).toVar(), sil = da.b.mul(da.b), lobe = da.a, hgt = dn.b;
     // solver fields, with a hair of domain warp so the 2 mm cells never read as a grid
-    const wq = q.add(texture(t, q.mul(5)).ra.sub(0.5).mul(vec2(0.006, 0.010))), at = vec2(wq.x, wq.y.clamp(0.004, 0.996).add(face).mul(0.5)), mq = vec2(q.x.add(texture(t, q.mul(9)).r.sub(0.5).mul(0.0022)), q.y.clamp(0.004, 0.996).add(face).mul(0.5));
+    const wq = q0.add(texture(t, q.mul(5)).ra.sub(0.5).mul(vec2(0.006, 0.010))), at = vec2(wq.x, wq.y.clamp(0.004, 0.996).add(face).mul(0.5)), mq = vec2(q0.x.add(texture(t, q.mul(9)).r.sub(0.5).mul(0.0022)), q0.y.clamp(0.004, 0.996).add(face).mul(0.5));
     const sm = (tx: N, c: N) => { const o = vec2(0.6 / SKIN_W, 0.3 / SKIN_H); return texture(tx, c.add(o)).add(texture(tx, c.sub(o))).add(texture(tx, c.add(vec2(o.x, o.y.negate())))).add(texture(tx, c.add(vec2(o.x.negate(), o.y)))).mul(0.25); };
     const A = sm(this.skinA, at).toVar(), B = sm(this.skinB, at).toVar(), mark = texture(this.skinB, mq).b.toVar(), cA = texture(this.skinA, mq);
     const tMax = A.r.mul(510), n1 = texture(t, q.mul(vec2(3.1, 1.9))).r, n2 = texture(t, q.mul(vec2(13, 8))), n3 = texture(t, q.mul(vec2(41, 25)));
@@ -83,7 +84,7 @@ export class MeatView {
     const b1M = vec3(0.245, 0.092, 0.033), b2M = vec3(0.105, 0.031, 0.0105), b1F = vec3(0.56, 0.275, 0.075), b2F = vec3(0.235, 0.080, 0.020);
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.42, 0.98, bn));
     const brM = lad(cooked, mix(b1M, b1F, fat), mix(b2M, b2F, fat));
-    const mk = smoothstep(0.45, 1.0, mark.add(n3.r.sub(0.5).mul(0.5)).add(n2.r.sub(0.5).mul(0.75)).add(n1.sub(0.5).mul(0.9)).add(hgt.sub(0.5).mul(0.5))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).toVar();
+    const mk = smoothstep(0.45, 1.0, mark.add(n3.r.sub(0.5).mul(0.35)).add(n2.r.sub(0.5).mul(0.32)).add(n1.sub(0.5).mul(1.25)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).toVar();
     const seared = mix(brM, mix(vec3(0.020, 0.0075, 0.0045), vec3(0.042, 0.0135, 0.006), fat), mk.mul(0.80));
     const ch = smoothstep(0.18, 0.80, char.add(char.mul(char.oneMinus()).mul(n2.r.sub(0.5).mul(2.2)))).toVar();
     let col = mix(mix(raw, seared, den), mix(vec3(0.0065, 0.006, 0.0055), vec3(0.022, 0.019, 0.017), n3.r), ch.mul(0.96));
@@ -128,12 +129,12 @@ export class MeatView {
     const V = texture3D(this.vox, vec3(u, q.x, q.y).add(vec3(0, n.r.sub(0.5).mul(0.02), n2.r.sub(0.5).mul(0.03)))), T = V.r.mul(255).add(n.r.sub(0.5).mul(7)), juice = V.g, fat = V.b;
     // bundles cut across the grain: rounded polygonal cells
     const cell = texture(t, vec2(q.x.mul(0.9), q.y.mul(0.19).add(q.x.mul(0.1)))), seam = smoothstep(0.10, 0.02, cell.b), fine = texture(t, vec2(q.x.mul(2.3), q.y.mul(0.48))).b;
-    const raw = vec3(0.30, 0.020, 0.022), rare = vec3(0.47, 0.060, 0.045), med = vec3(0.55, 0.165, 0.115), pink = vec3(0.47, 0.235, 0.165), grey = vec3(0.32, 0.205, 0.140), crust = vec3(0.085, 0.028, 0.012);
+    const raw = vec3(0.30, 0.020, 0.022), rare = vec3(0.47, 0.060, 0.045), med = vec3(0.55, 0.165, 0.115), pink = vec3(0.52, 0.225, 0.150), grey = vec3(0.36, 0.205, 0.130), crust = vec3(0.085, 0.028, 0.012);
     let c = mix(raw, rare, smoothstep(38, 50, T)); c = mix(c, med, smoothstep(50, 58, T)); c = mix(c, pink, smoothstep(57, 65, T)); c = mix(c, grey, smoothstep(63, 76, T)); c = mix(c, vec3(0.19, 0.105, 0.062), smoothstep(84, 100, T)); c = mix(c, crust, smoothstep(112, 165, T));
-    c = c.mul(mix(float(0.72), 1.18, n2.r)).mul(mix(float(1), 0.70, seam)).mul(mix(float(0.88), 1.06, smoothstep(0.02, 0.2, fine)));
+    c = c.mul(mix(float(0.80), 1.15, n2.r)); c = mix(c, c.mul(0.90).add(vec3(0.045, 0.030, 0.022)), seam.mul(0.55)); c = c.mul(mix(float(0.88), 1.06, smoothstep(0.02, 0.2, fine)));
     const F = smoothstep(0.35, 0.65, fat.add(n2.r.sub(0.5).mul(0.35))); c = mix(c, mix(vec3(0.74, 0.60, 0.45), vec3(0.60, 0.36, 0.13), smoothstep(60, 130, T)), F);
     const f = this.mats.box(positionWorld, tsl.normalWorld), bump = vec2(n2.r.sub(0.5), n.r.sub(0.5)).mul(0.32), nW = this.mats.perturb(tsl.normalWorld, f.T, f.B, bump);
-    const m = this.mats.make({ color: c, rough: float(0.52).sub(juice.mul(0.18)), normalW: nW, coat: juice.mul(0.85).mul(smoothstep(0.35, 0.6, n.r.add(juice.mul(0.25)))), coatRough: float(0.16), coatNormalW: nW }) as N;
+    const m = this.mats.make({ color: c, rough: float(0.52).sub(juice.mul(0.18)), normalW: nW, coat: smoothstep(0.15, 0.7, juice).mul(mix(float(0.45), 1, smoothstep(0.30, 0.6, n.r))), coatRough: float(0.20), coatNormalW: nW }) as N;
     const p = positionGeometry; m.positionNode = vec3(p.x.mul(this.shrink), p.y.mul(this.plump), p.z.mul(this.shrink));
     return m as THREE.Material;
   }
@@ -157,7 +158,9 @@ export class MeatView {
   /** Opens the two halves like a book so the cross-section faces the player. */
   setOpen(k: number): void {
     this.cutAmount = k; const s = this.shrink.value as number, x = (this.cutAt ?? 0) * s;
-    this.mesh.position.set(-0.012 * k, 0, 0); this.half.position.set(0.075 * k, 0, 0.0); this.half.rotation.set(0, 0, 0); void x;
+// hinge on the far edge of the cut; the body may be upside down, which mirrors local z
+    const f = this.flipSign.value as number, hz = -0.105 * s * f, turn = (o: THREE.Object3D, a: number, dx: number) => { const c = Math.cos(a), n = Math.sin(a); o.rotation.set(0, a, 0); o.position.set(x - (x * c + hz * n) + dx * k, 0, hz - (-x * n + hz * c) + 0.035 * k * f); };
+    turn(this.mesh, -0.80 * k * f, -0.012); turn(this.half, 0.80 * k * f, 0.012);
   }
   /** pose -> transform. `lift` raises it (tongs), `roll` 0..1 is the animated flip around the long axis. */
   place(pose: MeatPose, grillY: number, lift: number, roll: number, yaw: number, x: number, z: number, tilt = 0): void {

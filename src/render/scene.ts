@@ -80,10 +80,10 @@ export class Backyard {
   private buildGrill(): void {
     const m = this.mats, len = GRILL.z1 - GRILL.z0, nb = Math.floor((GRILL.x1 - GRILL.x0) / GRILL.pitch), r = new Rng(9);
     // channels: outside scorched, inside baked grease that shines
-    const f = m.box(positionWorld, normalWorld), s = m.sample(m.tex.iron, positionWorld.xz.div(vec2(0.4, 0.4)).add(vec2(0, positionWorld.y.mul(3)))), nW = m.perturb(normalWorld, f.T, f.B, s.nxy, 0.9);
+    const f = m.box(positionWorld, normalWorld), s = m.sample(m.tex.iron, positionWorld.xz.div(vec2(0.4, 0.4)).add(vec2(positionGeometry.y.mul(2.5), 0))), nW = m.perturb(normalWorld, f.T, f.B, s.nxy, 0.38);
     const y = positionGeometry.y, inside = smoothstep(-0.0008, -0.004, y).mul(smoothstep(0.1, 0.5, normalWorld.y)), lip = smoothstep(-0.0022, -0.0004, y);
     const gl = texture(m.noise.tile, vec2(positionWorld.x.mul(9), positionWorld.z.mul(1.7))).r, grease = inside.mul(smoothstep(0.32, 0.6, gl)).toVar(), polish = lip.mul(smoothstep(0.30, 0.62, texture(m.noise.tile, vec2(positionWorld.x.mul(4), positionWorld.z.mul(5))).r));
-    const mat = m.make({ color: mix(mix(s.color.mul(0.62), vec3(0.016, 0.009, 0.005), grease), vec3(0.34, 0.31, 0.285), polish.mul(0.7)), rough: mix(mix(s.rough, 0.20, grease), 0.33, polish), metal: mix(s.metal.mul(grease.oneMinus()), 0.95, polish.mul(0.8)), normalW: nW });
+    const mat = m.make({ color: mix(mix(mix(vec3(0.060, 0.042, 0.032), s.color.mul(0.62), 0.45), vec3(0.016, 0.009, 0.005), grease), vec3(0.34, 0.31, 0.285), polish.mul(0.7)), rough: mix(mix(s.rough, 0.20, grease), 0.33, polish), metal: mix(s.metal.mul(grease.oneMinus()), 0.95, polish.mul(0.8)), normalW: nW });
     const vs: { p: THREE.Vector3; r: [number, number, number] }[] = []; for (let i = 0; i < nb; i++) vs.push({ p: v3(GRILL.x0 + (i + 0.5) * GRILL.pitch, r.gauss() * 0.00025, 0), r: [0, r.gauss() * 0.0012, r.gauss() * 0.012] });
     this.grill.add(inst(vChannel(GRILL.vWidth, len), mat, vs));
     const iron = m.iron(0.75), w = GRILL.x1 - GRILL.x0 + 0.05, cx = (GRILL.x0 + GRILL.x1) / 2;
@@ -172,10 +172,11 @@ export class Backyard {
 
   // ---------------------------------------------------------------- tools
   private tools(): void {
-    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.36, 0.355, 0.35).mul(mix(float(0.55), 1.15, steelN)).mul(mix(float(0.55), 1.1, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.24), 0.52, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
+    const m = this.mats, iron = m.iron(0.95), steelN = texture(m.noise.tile, vec2(positionGeometry.x.mul(1.5), positionGeometry.y.add(positionGeometry.z).mul(60))).r, steel = m.make({ color: vec3(0.60, 0.595, 0.585).mul(mix(float(0.86), 1.06, steelN)).mul(mix(float(0.72), 1.08, texture(m.noise.tile, positionGeometry.xz.mul(vec2(9, 3))).r)), rough: mix(float(0.20), 0.36, steelN), metal: float(1) }), wood = m.world(m.tex.wood, 0.3, (s) => ({ color: s.color.mul(0.8) }));
     // tongs: two sprung strips meeting at a bow, tips scalloped. Local: tip at origin, handle toward +z and up
+    const arc = (d: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const y = (i / 8) * 2 - 1, k = d * y; return [0.0034 * Math.sqrt(1 - 0.92 * k * k) - (d > 0 ? 0 : 0.0011), 0.0058 * k]; });
     for (const s of [1, -1]) { const a = new THREE.Group(), pts: THREE.Vector3[] = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push(v3(s * (0.004 + 0.021 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.55) - 0.020 * Math.pow(Math.max(0, t - 0.82) / 0.18, 2)), 0, t * 0.40)); }
-      a.add(mesh(sweep([[-0.0008, -0.0075], [0.0008, -0.0075], [0.0012, 0], [0.0008, 0.0075], [-0.0008, 0.0075], [-0.0004, 0]], pts, v3(0, 1, 0), (t) => [1, t < 0.10 ? 1.55 - 5.5 * t : 1]), steel)); this.tongs.add(a); this.tongArms.push(a); }
+      a.add(mesh(sweep([...arc(1), ...arc(-1)] as [number, number][], pts, v3(0, 1, 0), (t) => [1, t < 0.10 ? 1.55 - 5.5 * t : 1]), steel)); this.tongs.add(a); this.tongArms.push(a); }
     this.tongs.add(mesh(new THREE.TorusGeometry(0.006, 0.0012, 8, 20, Math.PI).rotateX(Math.PI / 2), steel, 0, 0, 0.40));
     this.root.add(this.tongs);
     // shovel: flat blade with raised sides, long rod, wooden grip. Blade edge at origin, blade width along z, pushes along x

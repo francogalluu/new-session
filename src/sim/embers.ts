@@ -101,9 +101,9 @@ export class EmberBed {
       }
       const i = this.n++;
       const age = rng.next();
-      this.put(i, this.bestX, this.bestY, this.bestZ, r, g ? rng.range(590, 670) : rng.range(700, 830), g ? 0.45 + 0.4 * age : 0.2 + 0.35 * age);
+      this.put(i, this.bestX, this.bestY, this.bestZ, r, g ? rng.range(610, 700) : rng.range(700, 830), g ? 0.45 + 0.4 * age : 0.2 + 0.35 * age);
       // embers under the grill have been burning for a while
-      const used = g ? 0.02 + 0.22 * rng.next() : 0.12 * rng.next();
+      const used = g ? 0.24 + 0.34 * rng.next() : 0.12 * rng.next();
       this.m[i]! *= 1 - used;
       this.insert(i);
     }

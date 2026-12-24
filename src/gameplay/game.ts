@@ -83,7 +83,7 @@ export class Game {
     this.cutX = clamp((h.u - 0.5) * VACIO.length, -0.12, 0.13); this.phase = 'cortando'; this.rested = this.sim.latest.simTime - this.restStart; this.act('cut'); this.audio?.play('cuchillo', p.x, p.y, p.z, 1); this.open = 0;
     void this.sim.vox().then((x: VoxAnswer) => { this.v.meat.setVox(x, (i) => fatAt(VACIO, ((i % VOX_X) + 0.5) / VOX_X, ((((i / VOX_X) | 0) % VOX_Y) + 0.5) / VOX_Y, (((i / (VOX_X * VOX_Y)) | 0) + 0.5) / VOX_Z)); this.v.meat.setCut(this.cutX); this.rig.shot = 'corte'; });
   }
-  serve(): void { if (this.phase === 'final') return; this.phase = 'final'; this.finalT = 0; this.hint(null); }
+  serve(): void { if (this.phase === 'final') return; this.phase = 'final'; this.finalT = 0; this.rig.shot = 'veredicto'; this.hint(null); }
 
   // ------------------------------------------------------------ frame
   private hint(t: string | null): void { const k = t ?? ''; if (k !== this.hintKey) { this.hintKey = k; this.hud.hint(t); } }

@@ -4,12 +4,13 @@ import { BOARD, FIREBOX, GRILL } from '../config/layout';
 
 interface Shot { p: [number, number, number]; t: [number, number, number]; fov: number; bokeh: number; }
 /** First-person stations. The head leans between them; nothing teleports. */
-export const SHOTS: Record<ViewName | 'titulo' | 'corte', Shot> = {
+export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'veredicto', Shot> = {
   parrilla: { p: [0.09, 1.40, 0.55], t: [0.075, 1.02, 0.025], fov: 43, bokeh: 2.2 },
   brasas: { p: [-0.10, 1.19, 0.86], t: [-0.16, 0.86, 0.02], fov: 46, bokeh: 2.0 },
   tabla: { p: [0.95, 1.46, 0.50], t: [1.00, 0.985, 0.02], fov: 40, bokeh: 2.6 },
   titulo: { p: [-0.10, 1.26, 0.74], t: [0.16, 1.02, -0.06], fov: 40, bokeh: 3.4 },
-  corte: { p: [1.13, 1.215, 0.30], t: [1.035, 0.997, 0.03], fov: 34, bokeh: 3.4 },
+  veredicto: { p: [1.14, 1.20, 0.43], t: [1.13, 0.985, 0.0], fov: 36, bokeh: 3.4 },
+  corte: { p: [1.03, 1.20, 0.40], t: [1.03, 0.99, 0.0], fov: 33, bokeh: 3.4 },
 };
 export class CameraRig {
   private p = new THREE.Vector3(); private t = new THREE.Vector3(); private vp = new THREE.Vector3(); private vt = new THREE.Vector3(); private fov = 42; private vf = 0;
