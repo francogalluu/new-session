@@ -19,7 +19,7 @@ interface Puff { age: number; life: number; x: number; y: number; z: number; vx:
 export class Vfx {
   readonly scene = new THREE.Scene();
   readonly wind = new THREE.Vector3(-0.10, 0, 0.05);
-  private flame: THREE.Mesh; private uFlame = uniform(0.7); private flares: { m: THREE.Mesh; u: N; s: number }[] = [];
+  private flame: THREE.Mesh; private uFlame = uniform(0); private began = false; private flares: { m: THREE.Mesh; u: N; s: number }[] = [];
   private plume!: THREE.Mesh; private uPlume = uniform(0); private uWide = uniform(1); private uSoot = uniform(0); private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
   private sp: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; heat: number }[] = []; private sa: THREE.InstancedBufferAttribute; private sb: THREE.InstancedBufferAttribute;
   private rng = new Rng(4242); private frame = uniform(0); smokeScale = 1;
@@ -142,7 +142,8 @@ export class Vfx {
   }
 
   update(dt: number, t: number, s: Snapshot): void {
-    this.frame.value = (this.frame.value + 1) % 64; this.uFlame.value += (s.bed.flame - this.uFlame.value) * Math.min(1, dt * 3); this.flame.visible = this.uFlame.value > 0.03;
+    if (!this.began) { this.began = true; this.uFlame.value = s.bed.flame; }
+    this.frame.value = (this.frame.value + 1) % 64; this.uFlame.value += (Math.max(s.bed.flame, s.fire.small * 0.55) - this.uFlame.value) * Math.min(1, dt * 3); this.flame.visible = this.uFlame.value > 0.03;
     const r = this.rng;
     for (let i = 0; i < FLARES; i++) { const f = this.flares[i]!, src = s.flares[i]; f.s += ((src ? src.s : 0) - f.s) * Math.min(1, dt * 7); f.u.value = f.s * 0.95; f.m.visible = f.s > 0.02; if (src) f.m.position.set(src.x, FIREBOX.floorY + 0.03, src.z); }
     for (const e of s.events) {
@@ -156,11 +157,11 @@ export class Vfx {
     const on = W > 0, burnt = ar ? ch / ar : 0, want = on ? Math.min(1.5, 0.09 + 0.44 * mk + 0.14 * flareS + 0.7 * burnt) * this.smokeScale : 0;
     this.uPlume.value += (want - this.uPlume.value) * Math.min(1, dt * (on ? 1.6 : 3)); this.uSoot.value = Math.min(1, 0.5 * flareS + 1.2 * burnt); this.plume.visible = this.uPlume.value > 0.02; if (on) { const k = Math.min(1, dt * 2), P = this.plume.position, first = this.uPlume.value < 0.03; cx /= W; cz /= W; P.set(first ? cx : P.x + (cx - P.x) * k, FIREBOX.floorY + s.grillH + 0.012, first ? cz : P.z + (cz - P.z) * k); this.uWide.value += (Math.min(1.7, 0.75 + 5 * Math.sqrt(Math.max(0, xx / W - cx * cx))) - this.uWide.value) * k; }
     this.emit += dt * (on ? 0 : 4); while (this.emit > 1) { this.emit--; this.puff(r.range(GRILL.x0, GRILL.x1), FIREBOX.floorY + 0.2, r.range(-0.2, 0.2), 0.035 * this.smokeScale, 0.15, 0.32, 0.3); }
-    this.emitB += dt * (2 + 5 * s.bed.flame); while (this.emitB > 1) { this.emitB--; this.puff(-0.78 + r.gauss() * 0.07, 1.22 + r.next() * 0.15, -0.02 + r.gauss() * 0.06, 0.16 * this.smokeScale, r.range(0.14, 0.22), 0.55, 0.2); }
+    this.emitB += dt * (s.fire.lit ? 2 + 5 * Math.max(s.bed.flame, s.fire.small) : 0); while (this.emitB > 1) { this.emitB--; this.puff(-0.78 + r.gauss() * 0.07, 1.22 + r.next() * 0.15, -0.02 + r.gauss() * 0.06, 0.16 * this.smokeScale, r.range(0.14, 0.22), 0.55, 0.2); }
     const gust = 1 + 0.6 * Math.sin(t * 0.5) + 0.3 * Math.sin(t * 1.27 + 1); const A = this.pm.array as Float32Array, B = this.pn.array as Float32Array;
     for (let i = 0; i < PUFFS; i++) { const p = this.puffs[i]!; p.age += dt; const a = Math.min(1, p.age / Math.max(0.01, p.life)), k = Math.max(0, p.y - 1.0); const sw = Math.sin(t * 1.7 + p.seed * 40 + p.y * 5) * 0.05; p.vx += (this.wind.x * gust * (0.2 + k) + sw - p.vx) * dt * 0.9; p.vz += (this.wind.z * gust * (0.2 + k) - p.vz) * dt * 0.9; p.vy += (0.24 - p.vy) * dt * 0.5; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = a >= 1 ? 0 : p.size; B[i * 4] = a; B[i * 4 + 1] = p.seed; B[i * 4 + 2] = p.dens; B[i * 4 + 3] = p.warm; }
     this.pm.needsUpdate = this.pn.needsUpdate = true;
-    if (r.next() < dt * (0.8 + 5 * s.bed.flame)) this.spark(-0.78 + r.gauss() * 0.08, 1.0, -0.02 + r.gauss() * 0.08, 1 + r.int(3), 0.8);
+    if (r.next() < dt * (s.fire.lit ? 0.4 + 5 * s.bed.flame + 2 * s.fire.small : 0)) this.spark(-0.78 + r.gauss() * 0.08, 1.0, -0.02 + r.gauss() * 0.08, 1 + r.int(3), 0.8);
     const C = this.sa.array as Float32Array, D = this.sb.array as Float32Array;
     for (let i = 0; i < SPARKS; i++) { const p = this.sp[i]!; p.age += dt; const a = p.age / Math.max(0.01, p.life), dr = Math.exp(-1.9 * dt); if (p.heat < 0) { p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; } else if (a < 1) { p.vx = p.vx * dr + (Math.sin(t * 9 + i) * 0.5 + this.wind.x) * dt; p.vy = p.vy * dr + (0.55 - a * 0.9) * dt; p.vz = p.vz * dr + Math.cos(t * 8 + i * 2) * 0.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.z < FIREBOX.z0 + 0.01) { p.z = FIREBOX.z0 + 0.01; p.vz *= -0.4; } if (p.y < FIREBOX.floorY + 0.005) { p.y = FIREBOX.floorY + 0.005; p.vy *= -0.35; } } C[i * 4] = p.x; C[i * 4 + 1] = a < 1 ? p.y : -9; C[i * 4 + 2] = p.z; C[i * 4 + 3] = p.heat < 0 ? -1 : Math.max(0, 1 - a); D[i * 4] = p.vx; D[i * 4 + 1] = p.vy; D[i * 4 + 2] = p.vz; }
     this.sa.needsUpdate = this.sb.needsUpdate = true;

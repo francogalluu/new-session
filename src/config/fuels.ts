@@ -44,7 +44,7 @@ export const WOODS: Record<FuelLoad['wood'], FuelSpec> = {
 export const KINDLING = {
   paperS: 80, sticksS: 250,             // burning time of one load
   sticksNeed: 34,                       // seconds of full paper flame that light the sticks
-  logNeed: 95,                          // seconds of full stick flame that light one dry log
+  logNeed: 72,                          // seconds of full stick flame that light one dry log
   coalNeed: 150, coalSpreadS: 260,      // the same for charcoal, and how fast the glow spreads through it
   ballsPerLoad: 2, handfulsPerLoad: 2,  // messages that fill the basket
 } as const;

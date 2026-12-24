@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import { BOARD, BRASERO, FIREBOX, GRILL, TRAY } from '../config/layout';
+import type { FireSnap } from '../shared/protocol';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft, woodLog } from './geo';
 import type { Materials } from './materials';
 import { Rng, fbm3, hash3 } from '../shared/rng';
@@ -24,7 +25,7 @@ export class Backyard {
   readonly shovel = new THREE.Group(); readonly shovelRod = new THREE.Group();
   readonly knife = new THREE.Group();
   readonly fan = new THREE.Group();
-  readonly logs = new THREE.Group();
+  readonly logs = new THREE.Group(); private paperBalls: THREE.Mesh[] = []; private sticks!: THREE.InstancedMesh; private uTinder: N = uniform(0); private uStick: N = uniform(0); private slots: (string | null)[] = Array(8).fill(null);
   readonly saltBowl = new THREE.Group();
   readonly wind: N = uniform(0.4);
   private chains: THREE.InstancedMesh; private links = 0;
@@ -123,13 +124,32 @@ export class Backyard {
     for (let i = 1; i < 5; i++) { const z = B.z0 + (i / 5) * (B.z1 - B.z0); rod(v3(B.x0, B.barsY, z), v3(B.x0, B.barsY + 0.19, z)); rod(v3(B.x1, B.barsY, z), v3(B.x1, B.barsY + 0.19, z)); }
     this.root.add(mesh(merge(parts), iron));
     // quebracho logs: charring, with glowing checks
-    const vol = m.noise.vol, pg = positionGeometry, c1 = tsl.texture3D(vol, pg.mul(vec3(1.2, 3.1, 3.1))), chk = tsl.texture3D(vol, pg.mul(vec3(3.2, 2.2, 2.2)).add(0.3)), checks = smoothstep(0.09, 0.0, chk.b), burn = attribute('burn', 'float'), b = burn.add(c1.r.sub(0.5).mul(0.7)).clamp(0, 1);
+    const vol = m.noise.vol, pg = positionGeometry, c1 = tsl.texture3D(vol, pg.mul(vec3(1.2, 3.1, 3.1))), chk = tsl.texture3D(vol, pg.mul(vec3(3.2, 2.2, 2.2)).add(0.3)), checks = smoothstep(0.09, 0.0, chk.b), burn = attribute('burn', 'float').mul(uniform(1).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.burnt as number | undefined) ?? 1) as N), b = burn.add(c1.r.sub(0.5).mul(0.7)).clamp(0, 1);
     const flick = tsl.texture3D(vol, vec3(positionWorld.x.mul(2), this.time.mul(0.3), positionWorld.z.mul(2))).r, bark = mix(vec3(0.16, 0.085, 0.045), vec3(0.34, 0.20, 0.11), c1.a), ch = smoothstep(0.15, 0.45, b), ash = smoothstep(0.68, 0.95, b.add(c1.a.sub(0.5).mul(0.5))).mul(smoothstep(-0.2, 0.7, normalWorld.y));
     const glow = vec3(3.2, 0.62, 0.05).mul(pow(checks.mul(0.8).add(smoothstep(0.75, 1.1, b.add(flick.sub(0.5).mul(0.5))).mul(0.5)), 2)).mul(ch).mul(flick.mul(1.6)).mul(smoothstep(0.35, 0.8, burn));
     const lm = m.make({ color: mix(mix(bark, vec3(0.013, 0.0115, 0.011), ch), vec3(0.45, 0.43, 0.41), ash.mul(0.8)), rough: mix(float(0.85), 0.6, ch), emissive: glow, spec: false });
     const log = (len: number, r: number, seed: number) => { const g = new THREE.CylinderGeometry(r, r * 0.92, len, 26, 30).rotateZ(Math.PI / 2), P = g.attributes.position as THREE.BufferAttribute, bu = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, y), k = 1 + (fbm3(x * 9, Math.cos(a) * 1.6, Math.sin(a) * 1.6 + seed, 4, seed) - 0.5) * 0.42 - (seed % 2 && Math.cos(a) < -0.35 ? 0.24 * (-0.35 - Math.cos(a)) : 0); P.setXYZ(i, x + (Math.hypot(y, z) < r * 1.2 && Math.abs(x) > len * 0.49 ? (hash3(i, 3, 1) - 0.5) * 0.006 : 0), y * k, z * k); bu[i] = Math.max(0, Math.min(1, 1.0 - Math.abs(x + (seed % 3 - 1) * 0.03) / (len * 0.62))) * 0.95; } g.computeVertexNormals(); g.setAttribute('burn', new THREE.BufferAttribute(bu, 1)); return mesh(g, lm); };
-    const y0 = B.barsY; ([[0.44, 0.036, 1, -0.78, y0 + 0.045, 0.05, 0.10, 0.06], [0.42, 0.031, 2, -0.79, y0 + 0.042, -0.09, -0.14, -0.03], [0.46, 0.033, 3, -0.77, y0 + 0.108, -0.015, 0.55, 0.13], [0.38, 0.027, 4, -0.80, y0 + 0.155, 0.02, -0.65, -0.22]] as const).forEach(([l, r, s, x, y, z, ry, rz]) => { const o = log(l, r, s); o.position.set(x, y, z); o.rotation.set(0, ry, rz); this.logs.add(o); });
+    this.tinder(); const y0 = B.barsY; ([[0.44, 0.036, 1, -0.78, y0 + 0.045, 0.05, 0.10, 0.06], [0.42, 0.031, 2, -0.79, y0 + 0.042, -0.09, -0.14, -0.03], [0.46, 0.033, 3, -0.77, y0 + 0.108, -0.015, 0.55, 0.13], [0.38, 0.027, 4, -0.80, y0 + 0.155, 0.02, -0.65, -0.22], [0.42, 0.034, 5, -0.785, y0 + 0.048, 0.135, 0.02, 0.0], [0.40, 0.030, 6, -0.77, y0 + 0.112, -0.115, -0.42, -0.05], [0.42, 0.033, 7, -0.78, y0 + 0.172, 0.09, 0.18, 0.05], [0.39, 0.030, 8, -0.79, y0 + 0.215, -0.03, 0.75, -0.04]] as const).forEach(([l, r, s, x, y, z, ry, rz]) => { const o = log(l, r, s); o.position.set(x, y, z); o.rotation.set(0, ry, rz); o.userData.burnt = 1; this.logs.add(o); });
     this.root.add(this.logs);
+  }
+  /** Newspaper balls and thin sticks waiting in the basket. */
+  private tinder(): void {
+    const m = this.mats, B = BRASERO, cx = (B.x0 + B.x1) / 2, pg = positionGeometry, n = tsl.texture3D(m.noise.vol, pg.mul(6)), hot = smoothstep(0.35, 0.75, n.r.add(this.uTinder.sub(0.5)));
+    const ink = smoothstep(0.46, 0.54, sin(pg.y.mul(900)).mul(0.5).add(0.5)).mul(smoothstep(0.42, 0.6, n.a)).mul(0.5), paper = m.make({ color: mix(vec3(0.62, 0.58, 0.49).mul(ink.oneMinus()), vec3(0.02), hot), rough: float(0.95), emissive: vec3(5, 1.3, 0.12).mul(hot.mul(hot.oneMinus()).mul(4)).mul(this.uTinder), spec: false });
+    for (let k = 0; k < 4; k++) {
+      const g = new THREE.IcosahedronGeometry(0.052, 9), P = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), f = 1 - 0.55 * Math.pow(Math.abs(fbm3(x * 26 + k * 9, y * 26, z * 26, 3, k + 3) - 0.5) * 2.6, 0.6); P.setXYZ(i, x * f, y * f * 0.86, z * f); }
+      g.computeVertexNormals(); const o = mesh(g, paper); o.position.set(cx + [-0.07, 0.07, 0.0, 0.03][k]!, B.barsY + 0.044, [-0.06, 0.0, 0.08, -0.13][k]!); o.rotation.set(k, k * 2, 0); this.paperBalls.push(o); this.root.add(o);
+    }
+    const wood = m.make({ color: mix(mix(vec3(0.50, 0.33, 0.17), vec3(0.30, 0.17, 0.08), n.a), vec3(0.014), smoothstep(0.2, 0.7, this.uStick.add(n.r.sub(0.5)))), rough: float(0.85), emissive: vec3(4, 0.9, 0.08).mul(smoothstep(0.55, 0.8, n.r.add(this.uStick.mul(0.35)))).mul(this.uStick), spec: false }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+    this.sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.24, 6, 1), wood, 44); this.sticks.castShadow = this.sticks.receiveShadow = true; this.sticks.frustumCulled = false;
+    for (let i = 0; i < 44; i++) { const a = hash3(i, 1, 5) * 6.283, t = 1.05 + hash3(i, 2, 5) * 0.42, r = 0.03 + hash3(i, 3, 5) * 0.10; Q.setFromEuler(new THREE.Euler(0, a, t, 'YXZ')); S.setScalar(0.75 + hash3(i, 4, 5) * 0.5); M.compose(v3(cx + Math.cos(a * 3) * r, B.barsY + 0.035 + hash3(i, 5, 5) * 0.075, -0.02 + Math.sin(a * 3) * r), Q, S); this.sticks.setMatrixAt(i, M); }
+    this.root.add(this.sticks);
+  }
+  /** The basket as the sim has it: each log keeps its place until it has burnt away. */
+  setFire(f: FireSnap): void {
+    const keys = f.logs.map((l) => l.x.toFixed(4) + l.z.toFixed(4)); this.slots.forEach((k, i) => { if (k && !keys.includes(k)) this.slots[i] = null; }); keys.forEach((k) => { if (!this.slots.includes(k)) { const i = this.slots.indexOf(null); if (i >= 0) this.slots[i] = k; } });
+    this.logs.children.forEach((o, i) => { const k = this.slots[i], l = k ? f.logs[keys.indexOf(k)] : undefined; o.visible = !!l; if (l) { const b = Math.min(1, l.burnt * 1.6 + l.flame * 0.35); o.userData.burnt = b; o.scale.setScalar(1 - 0.38 * Math.max(0, l.burnt - 0.35) / 0.65); } });
+    const lit = Math.min(1, f.small * 1.5); this.uTinder.value = f.paper > 0 ? lit : 0; this.uStick.value = lit; this.paperBalls.forEach((o, i) => { o.visible = f.paper > (i < 2 ? i * 0.5 : 9); o.scale.setScalar(0.55 + 0.45 * Math.min(1, Math.max(0, f.paper * 2 - i))); }); this.sticks.count = Math.round(44 * Math.min(1, f.kindling)); this.sticks.visible = this.sticks.count > 0;
   }
 
   // ---------------------------------------------------------------- counter, board, still life

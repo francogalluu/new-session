@@ -59,20 +59,20 @@ const V = VACIO_THERMAL;
 const CASED = { waterFilm: 0.028, waterSupply: 0.16e-3, skinHeatCap: 2200, frontShare: 0.24, grainRatio: 1, curlK: 0, bulge: 1.25, saltGPerM2: 160 } as const;
 const BY_KIND: Record<CutKind, Omit<CutThermal, 'spec'>> = {
   vacio: V,
-  tira: { ...V, bone: { alpha: 2.3e-7, rhoC: 2.9e6 }, waterKgM3: 730, shrinkK: 0.12, curlK: 0.005 },
+  tira: { ...V, brown: { ...V.brown, rate: V.brown.rate * 1.45 }, bone: { alpha: 2.3e-7, rhoC: 2.9e6 }, waterKgM3: 730, shrinkK: 0.12, curlK: 0.005 },
   matambre: { ...V, waterFilm: 0.07, shrinkK: 0.20, curlK: 0.013 },
   chorizo: {
-    ...V, ...CASED, muscle: { alpha: 1.3e-7, rhoC: 3.4e6 }, waterKgM3: 600, shrinkK: 0.07,
+    ...V, ...CASED, brown: { ...V.brown, rate: V.brown.rate * 3.6, onsetC: 104 }, muscle: { alpha: 1.3e-7, rhoC: 3.4e6 }, waterKgM3: 600, shrinkK: 0.07,
     casing: { leak: 0.14, ventS: 70, holdKgM2: 0.10, charWeak: 0.75 },
   },
   morcilla: {
-    ...V, ...CASED, muscle: { alpha: 1.35e-7, rhoC: 3.5e6 }, waterKgM3: 640, shrinkK: 0.03, precookedC: 74, juiceLoss: 0.8,
+    ...V, ...CASED, brown: { ...V.brown, rate: V.brown.rate * 3.6, onsetC: 104 }, muscle: { alpha: 1.35e-7, rhoC: 3.5e6 }, waterKgM3: 640, shrinkK: 0.03, precookedC: 74, juiceLoss: 0.8,
     casing: { leak: 0.08, ventS: 70, holdKgM2: 0.07, charWeak: 0.8 },
   },
   molleja: { ...V, muscle: { alpha: 1.3e-7, rhoC: 3.6e6 }, grainRatio: 1, waterKgM3: 780, waterFilm: 0.10, shrinkK: 0.14, curlK: 0.002, juiceLoss: 0.85, tender: { onsetC: 58, fullC: 82, tauS: 1500 }, saltGPerM2: 200 },
   provoleta: {
     ...V, startC: 14, muscle: { alpha: 1.15e-7, rhoC: 3.0e6 }, fat: { alpha: 1.0e-7, rhoC: 2.3e6 }, grainRatio: 1, waterKgM3: 430, waterFilm: 0.02, waterSupply: 0.25e-3, juiceLoss: 0.5, shrinkK: 0, curlK: 0,
-    brown: { refC: 138, rate: 1 / 420, Ea: 95e3, onsetC: 118 }, dish: { heatCap: 15500, hFood: 260, absorb: 0.88, hBar: 35 }, melt: { fromC: 58, toC: 80, tauS: 420 },
+    brown: { refC: 138, rate: 1 / 130, Ea: 95e3, onsetC: 118 }, dish: { heatCap: 15500, hFood: 260, absorb: 0.88, hBar: 35 }, melt: { fromC: 58, toC: 80, tauS: 420 },
   },
 };
 

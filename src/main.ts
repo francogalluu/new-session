@@ -7,7 +7,7 @@ import { Game } from './gameplay/game';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
 import { onlyOne, usualOrder } from './gameplay/cuts';
-import { CUT_KINDS, type CutKind, type Piece } from './shared/cuts';
+import { CUT_KINDS, type CutKind, type FuelLoad, type Piece } from './shared/cuts';
 import type { SimPreset, Snapshot } from './shared/protocol';
 
 /* URL (debug): ?estado=crudo|mitad|listo|quemado|llamarada  &corte=vacio|chorizo|... (one piece only)  &camara=parrilla|brasas|tabla|titulo|corte  &calidad=  &semilla=
@@ -17,6 +17,9 @@ const capture = P.has('captura'), fixed = P.get('semilla'); let seed = +(fixed ?
 
 const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && CUT_KINDS.includes(solo) ? onlyOne(solo, seed) : usualOrder(seed));
 
+// ?prendido=1 starts with the fire already going
+const hearth: { lit?: boolean; fuel?: FuelLoad } = P.has('prendido') ? {} : { lit: false, fuel: { logs: 10, wood: 'quebracho', paper: 4, kindling: 4, charcoalKg: 0 } };
+
 async function boot(): Promise<void> {
   let pieces = order();
   let game: Game | null = null, audio: AudioEngine | null = null, view: View, sim: SimClient, snap: Snapshot;
@@ -25,19 +28,19 @@ async function boot(): Promise<void> {
     onTool: (t) => game?.setTool(t), onView: (v) => game?.setView(v),
     onPause: (p) => { if (game) { game.paused = p; hud.pause(p); audio?.setMuted(p); } }, onSpeed: (x) => game?.setSpeed(x), onRestart: () => { void restart(); },
     onSetting: (k, v) => { if (k === 'volumen') audio?.setVolume(+v > 1 ? +v / 100 : +v); if (k === 'sensibilidad' && game) game.rig.sens = +v > 3 ? +v / 50 : +v; if (k === 'calidad') { scaleMax = SCALE[v as Quality]; scale = Math.min(scale, scaleMax); resize(); } },
-    onReply: (id) => game?.reply(id), onLog: () => game?.log(), onServe: () => game?.serve(),
+    onReply: (id) => game?.reply(id), onFuel: (f) => game?.fuel(f), onServe: () => game?.serve(),
   });
   let dead = false; const die = (why: string): void => { if (dead) return; dead = true; audio?.setMuted(true); hud.error(why); };
   /** A new run in place: fresh fire and meat, same compiled picture. */
   const restart = async (): Promise<void> => {
     if (!game) return; if (!fixed && !capture) seed = 1 + Math.floor(Math.random() * 9999);
-    game.dispose(); game.paused = true; pieces = order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces });
+    game.dispose(); game.paused = true; pieces = order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...hearth });
     const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces); game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
   };
   hud.loading(0);
   const SCALE: Record<Quality, number> = { alta: 1.25, media: 1, baja: 0.75 }, quality = (P.get('calidad') ?? hud.settings.calidad) as Quality;
   let scaleMax = capture ? 1 : SCALE[quality], scale = Math.min(scaleMax, Math.max(0.5, capture ? 1 : devicePixelRatio));
-  const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, { pieces });
+  const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, preset === 'inicio' ? { pieces, ...hearth } : { pieces });
   view = await View.create(canvas, { quality, pieces, forceWebGL: P.has('webgl'), onProgress: (p) => hud.loading(p), onLost: () => die('La placa de video se quedó sin fuego. Recargá y arrancamos de nuevo.') });
   sim = await simP; hud.loading(0.85); sim.onFail = () => die('Se cortó la cocción: algo falló en la simulación.');
   snap = await sim.step(1);

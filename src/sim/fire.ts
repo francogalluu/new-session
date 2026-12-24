@@ -133,7 +133,7 @@ export class Brasero {
       const g = this.logs[i]!; g.age += dt;
       if (g.stage === 'cold') {
         // what reaches it is shared with the other cold logs; too little and it only smokes and cools down again
-        const got = sticks / (0.4 + 0.6 * cold) * (1 + 0.5 * this.draft) + 0.5 * glow + 0.45 * (sum - g.flame);
+        const got = sticks / (0.7 + 0.3 * cold) * (1 + 0.5 * this.draft) + 0.5 * glow + 0.45 * (sum - g.flame);
         g.heat += dt * (got / (KINDLING.logNeed * (1 + 1.7 * wetness)) - Math.max(0, 0.30 - got) * g.heat / 110); if (g.heat < 0) g.heat = 0;
         const smoulder = clamp(g.heat * 2.2) * (0.35 + 0.65 * clamp(got * 2));
         g.flame = 0.10 * clamp(g.heat) * clamp(got * 2); fumes += 0.30 * smoulder;

@@ -11,13 +11,15 @@ export type View = 'parrilla' | 'brasas' | 'tabla';
 export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad';
 export interface HudCallbacks {
   onPlay(): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
-  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onLog(): void; onServe(): void;
+  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
   items: { label: string; score: number; note: string }[];     // 0..10 each
   phrase: string; who: string; applause: boolean; title?: string;
 }
+export type Fuel = 'diario' | 'astillas' | 'lenio' | 'fosforo';
+const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'F']];
 export interface PieceInfo { name: string; rows: [label: string, text: string, tone: string][]; x: number; y: number }   // x,y: 0..1 of the screen
 export interface StatusRow { name: string; text: string; tone: string; k: number }                                     // k: 0..1 how far along
 export interface HudLine { who: string; text: string; ms?: number; replies?: { id: string; label: string }[]; interrupt?: boolean }
@@ -67,7 +69,7 @@ export class Hud {
   private speed: 1 | 2 = 1;
   private _settings: Settings;
   // in-game parts
-  private game!: El; private clock!: El; private thermo!: El; private thermoN!: El; private hintEl!: El; private speedB!: El; private logB!: El;
+  private game!: El; private clock!: El; private thermo!: El; private thermoN!: El; private hintEl!: El; private speedB!: El; private fuelBox!: El; private fuelB = new Map<Fuel, { b: El; n: El }>(); private fuelK = '';
   private tools = new Map<Tool, El>(); private views = new Map<View, El>();
   private subs!: El; private hand!: El; private stage!: El; private live!: El; private pieceEl!: El; private statusEl!: El; private serveB!: El; private pieceK = ''; private statusK = '';
   private minute = -1; private thermoV = NaN; private hintT: string | null = null; private handLeft = 0;
@@ -213,7 +215,8 @@ export class Hud {
       b.setAttribute('aria-pressed', 'false'); this.views.set(v.id, b); vs.append(b);
     }
     vs.prepend(h('kbd', '', 'Q')); vs.append(h('kbd', '', 'E'));
-    this.logB = this.btn('eh-log', 'Echar un leño al fuego', () => this.cb.onLog(), icon('lenio'), h('span', '', 'Echar un leño'), h('kbd', '', 'L'));
+    this.fuelBox = h('div', 'eh-fuel'); this.fuelBox.setAttribute('role', 'group'); this.fuelBox.setAttribute('aria-label', 'Fuego');
+    for (const [id, name, say, key] of FUELS) { const n = h('i', ''), b = this.btn('eh-log', say, () => this.cb.onFuel(id), icon(id), h('span', '', name), n, h('kbd', '', key)); this.fuelB.set(id, { b, n }); this.fuelBox.append(b); }
     const crank = h('div', 'eh-crank', icon('manija'), h('span', '', 'Rueda: subís o bajás la parrilla'));
     this.clock = h('div', 'eh-clock'); this.clock.setAttribute('role', 'timer'); this.clock.setAttribute('aria-label', 'Hora');
     this.thermoN = h('span'); this.thermo = h('div', 'eh-thermo', icon('termo'), this.thermoN); this.thermo.hidden = true;
@@ -223,7 +226,7 @@ export class Hud {
     this.pieceEl = h('div', 'eh-piece'); this.statusEl = h('ul', 'eh-status'); this.statusEl.setAttribute('aria-label', 'Lo que hay en la parrilla');
     this.serveB = this.btn('eh-serve', 'Servir en la mesa', () => this.cb.onServe(), swoosh(6), lettering('Servir en la mesa', 16, 6), h('kbd', '', 'Enter')); this.serveB.hidden = true;
     this.subs = h('div', 'eh-subs'); this.hand = h('div', 'eh-hand'); this.hand.setAttribute('role', 'status');
-    this.game = h('div', 'eh-game', rail, h('div', 'eh-tr', this.clock, h('div', 'eh-ctl', this.speedB, pauseB), this.thermo, this.statusEl), h('div', 'eh-br', this.logB, crank, vs), this.hintEl, this.hand, this.pieceEl, this.serveB);
+    this.game = h('div', 'eh-game', rail, h('div', 'eh-tr', this.clock, h('div', 'eh-ctl', this.speedB, pauseB), this.thermo, this.statusEl), h('div', 'eh-br', this.fuelBox, crank, vs), this.hintEl, this.hand, this.pieceEl, this.serveB);
     this.setTool('pinza'); this.setView('parrilla'); this.setClock(0); this.setSpeed(1);
   }
   play(): void {
@@ -232,7 +235,12 @@ export class Hud {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
   setTool(t: Tool): void { for (const [k, b] of this.tools) b.setAttribute('aria-pressed', String(k === t)); }
-  setView(v: View): void { for (const [k, b] of this.views) b.setAttribute('aria-pressed', String(k === v)); this.logB.hidden = v !== 'brasas'; }
+  setView(v: View): void { for (const [k, b] of this.views) b.setAttribute('aria-pressed', String(k === v)); this.fuelBox.hidden = v !== 'brasas'; }
+  /** What is left in the pile; null hides a button. `next` marks the step that is due. */
+  fuel(left: Record<Fuel, number | null>, next: Fuel | null): void {
+    const k = JSON.stringify(left) + next; if (k === this.fuelK) return; this.fuelK = k;
+    for (const [id, { b, n }] of this.fuelB) { const q = left[id]; b.hidden = q === null; n.textContent = q && q < 90 && id !== 'fosforo' ? `×${q}` : q === 0 ? 'no hay más' : ''; b.classList.toggle('next', id === next); b.classList.toggle('out', q === 0); }
+  }
   setClock(simSeconds: number): void {
     const m = Math.floor(17 * 60 + 40 + simSeconds / 60) % 1440;
     if (m === this.minute) return;

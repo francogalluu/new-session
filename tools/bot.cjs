@@ -10,7 +10,7 @@ const { open } = require('./captura.cjs');
   const at = (x, y, z) => p.evaluate(([x, y, z]) => { const c = window.asador.view.camera, v = c.position.clone().set(x, y, z).project(c); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, y, z]);
   const clip = (q) => [Math.max(2, Math.min(W - 2, q[0])), Math.max(2, Math.min(H - 2, q[1]))];
   const where = (id) => p.evaluate((id) => { const g = window.asador.game, c = g.cuts.find((q) => q.id === id); return [c.sx.x, g.floorOf(c) + c.rest.x + c.spec.thickness * 0.6, c.sz.x]; }, id);
-  const point = async (id) => { await p.mouse.move(...clip(await at(...await where(id)))); await run(0.3); await p.mouse.move(...clip(await at(...await where(id)))); await run(0.1); };
+  const point = async (id) => { await p.mouse.move(...clip(await at(...await where(id)))); for (let i = 0; i < 5; i++) { await run(0.2); await p.mouse.move(...clip(await at(...await where(id)))); } await run(0.1); };
   const look = async (v) => { for (let i = 0; i < 3; i++) { const s = (await st()).view; if (s === v) return; await p.keyboard.press(['brasas', 'parrilla', 'tabla'].indexOf(v) > ['brasas', 'parrilla', 'tabla'].indexOf(s) ? 'e' : 'q'); await run(0.9); } };
   const carry = async (id, tx, tz, want) => {
     await look(want === 'parrilla' ? 'tabla' : 'parrilla'); await p.keyboard.press('1'); await run(0.2); await point(id); await p.mouse.down(); await run(0.2); const ok = await p.evaluate((id) => window.asador.game.held?.id === id, id);
@@ -18,19 +18,23 @@ const { open } = require('./captura.cjs');
     const c = (await st()).cuts.find((q) => q.id === id); if (!ok || c.place !== want) log('LLEVAR', c.kind + id, want, 'FALLO', ok ? '' : '(no la agarró)'); return c.place === want;
   };
   log('abierto'); await shot('titulo'); await p.getByRole('button').first().click(); await run(1.5); let s = await shot('previa');
+  // the fire, from nothing
+  for (const k of ['d', 'd', 'a', 'a', 'l', 'l', 'l', 'l', 'l', 'f']) { await p.keyboard.press(k); await run(0.4); } await run(4); await shot('fuego'); await look('tabla');
   await p.keyboard.press('3'); for (const c of s.cuts.filter((c) => ['vacio', 'tira', 'molleja', 'matambre'].includes(c.kind))) { await point(c.id); await p.mouse.down(); await run(c.kind === 'vacio' ? 2.6 : 1); await p.mouse.up(); } await shot('salado');
+  for (let i = 0; i < 60 && (await p.evaluate(() => window.asador.snapshot().bed.massTotal)) < 4; i++) await run(2); await look('brasas'); await shot('brasas');
+  const rake = async () => { await p.keyboard.press('2'); await run(0.8); for (const z of [-0.12, 0.0, 0.12]) { await p.mouse.move(...clip(await at(-0.85, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.6, -0.4, -0.2, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); await run(0.1); } }; for (let i = 0; i < 5 && (await st()).bed < 2.6; i++) await rake(); await shot('arrastradas'); log('fuego listo a los', real.toFixed(0), 's');
   // big things first, small ones when the first side is done
   const SPOT = { vacio: [0.02, -0.12], tira: [0.02, 0.10], matambre: [0.1, 0.1], chorizo: [0.40, 0.05], morcilla: [0.36, 0.2], molleja: [-0.3, 0.2], provoleta: [0.45, -0.2] }, LATE = { chorizo: 60, morcilla: 110, molleja: 60, provoleta: 100 }, READY = { vacio: 56, tira: 60, matambre: 64, chorizo: 72, morcilla: 58, molleja: 72 };
-  const start = real; let n = 0;
+  const start = real; let n = 0, miss = 0;
   for (let i = 0; i < 400 && real - start < 520; i++) {
     s = await st(); if (s.cuts.every((c) => c.place === 'tabla' && c.cooked)) break; let did = false;
     for (const c of s.cuts) {
       if (c.place === 'tabla' && !c.cooked && real - start >= (LATE[c.kind] ?? 0)) { await carry(c.id, ...SPOT[c.kind], 'parrilla'); did = true; if (++n === s.cuts.length) await shot('llena'); break; }
       if (c.place !== 'parrilla') continue; const up = 1 - c.dn, done = c.kind === 'provoleta' ? c.melt > 0.6 : c.core > READY[c.kind] && c.flips > 0;
       if (done || Math.min(...c.char) > 0.3) { await carry(c.id, ['vacio', 'matambre'].includes(c.kind) ? 1.02 : 1.44, 0.05, 'tabla'); did = true; break; }
-      if (c.kind !== 'provoleta' && (c.brown[c.dn] > 0.45 && c.brown[up] < 0.35 || c.char[c.dn] > 0.1)) { await look('parrilla'); await p.keyboard.press('1'); await point(c.id); const e = await p.evaluate(() => window.asador.game.hover?.id ?? -1); if (e !== c.id) log('APUNTAR', c.kind + c.id, 'da', e, await p.evaluate((q) => { const g = window.asador.game, el = document.elementFromPoint(q[0], q[1]); return `${el?.tagName}.${el?.className} mx ${g.mx.toFixed(2)} my ${g.my.toFixed(2)} held ${g.held?.id}`; }, clip(await at(...await where(c.id))))); await p.keyboard.press('f'); await run(0.8); did = true; break; }
+      if (c.kind !== 'provoleta' && (c.brown[c.dn] > 0.45 && c.brown[up] < 0.35 || c.flips === 0 && c.core > READY[c.kind] - 14 && c.brown[c.dn] > 0.2 || c.flips === 0 && c.core > READY[c.kind] || c.char[c.dn] > 0.1)) { await look('parrilla'); await p.keyboard.press('1'); await point(c.id); const e = await p.evaluate(() => window.asador.game.hover?.id ?? -1); if (e !== c.id && miss++ < 6) log('APUNTAR', c.kind + c.id, 'da', e, await p.evaluate((q) => { const g = window.asador.game, el = document.elementFromPoint(q[0], q[1]); return `${el?.tagName}.${el?.className} mx ${g.mx.toFixed(2)} my ${g.my.toFixed(2)} held ${g.held?.id}`; }, clip(await at(...await where(c.id))))); await p.keyboard.press('f'); await run(0.8); did = true; break; }
     }
-    if (!did) { await look('parrilla'); if (s.bed < 1.2 && s.cuts.some((c) => c.place === 'parrilla')) { await p.keyboard.press('2'); await run(0.8); for (const z of [-0.1, 0.08]) { await p.mouse.move(...clip(await at(-0.72, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.5, -0.25, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); } await p.keyboard.press('l'); await p.keyboard.press('1'); await look('parrilla'); } await run(2); }
+    if (!did) { await look('parrilla'); if (s.bed < 1.9 && s.cuts.some((c) => c.place === 'parrilla')) { await rake(); await p.keyboard.press('l'); await p.keyboard.press('1'); await look('parrilla'); } await run(2); }
     if (i === 45) await shot('mitad');
   }
   await shot('lista'); await run(20); await look('tabla'); await p.keyboard.press('6'); await run(0.4); const big = s.cuts.find((c) => c.kind === 'vacio') ?? s.cuts[0]; await point(big.id); await p.mouse.down(); await run(0.2); await p.mouse.up(); await new Promise((r) => setTimeout(r, 300)); await run(2.5); await shot('corte', 5);

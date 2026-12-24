@@ -23,6 +23,7 @@ export type ToWorker =
   | { t: 'log' }                                                    // throw one more quebracho log in the brasero
   | { t: 'paper' }                                                  // a ball of newspaper under the basket
   | { t: 'kindling' }                                               // a handful of thin sticks
+  | { t: 'fuel'; paper: number; kindling: number; logs: number }  // adds to the pile (the neighbour lends some)
   | { t: 'match' }                                                  // strike a match on whatever is under/in the basket
   | { t: 'voxels'; id?: number }                                    // request a 'vox' answer
   | { t: 'preset'; preset: SimPreset };

@@ -220,3 +220,8 @@
 .eh-serve[hidden] { display: none; }
 .eh-serve .eh-line { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--oxido); z-index: -1; }
 .eh-serve:hover { color: var(--ocre); }
+.eh-fuel { display: grid; gap: .1em; justify-items: end; } .eh-fuel[hidden], .eh-fuel [hidden] { display: none; }
+.eh-fuel i { font-size: .86em; opacity: .8; } .eh-fuel .out { opacity: .5; }
+.eh-fuel .next { color: var(--ocre); } .eh-fuel .next .eh-i { animation: eh-due 1.1s ease-in-out infinite; }
+@keyframes eh-due { 50% { transform: scale(1.22) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .eh-fuel .next .eh-i { animation: none; } }

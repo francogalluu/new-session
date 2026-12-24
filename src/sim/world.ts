@@ -144,6 +144,7 @@ export class SimWorld {
       case 'paper': this.fire.addPaper(); break;
       case 'kindling': this.fire.addKindling(); break;
       case 'match': this.fire.match(); break;
+      case 'fuel': this.fire.pile.paper += m.paper; this.fire.pile.kindling += m.kindling; this.fire.pile.logs += m.logs; break;
       case 'voxels': break;                    // answered by the owner through vox()
     }
   }

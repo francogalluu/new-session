@@ -16,12 +16,15 @@ const I: Record<string, { s?: string; f?: string }> = {
   // cook's knife
   cuchillo: { s: '6.4:45,4 34,15', f: 'M28 15 L34 21 Q29 37 3 46 Q12 32 28 15 Z' },
   manija: { s: '3.8:3,38 21,38;4.6:19,41 28,11;7:27,12 44,12;2.8:36,24 38,31 36,38 31,42;2.8:32,28 36,23 41,27' },
+  diario: { s: '3.2:14,14 24,8 34,13 39,24 34,35 23,39 12,34 8,23 14,14;2.4:14,14 21,20 34,13;2.4:21,20 19,30 12,34;2.4:19,30 29,29 34,35;2.4:29,29 32,22 39,24' },
+  astillas: { s: '3:8,36 34,10;3:14,40 38,18;3:7,26 40,30;3:16,9 28,40;2.4:30,8 20,38' },
+  fosforo: { s: '3.4:10,40 28,20;4:28,20 26,13 32,6 36,14 34,21 28,20;2.2:31,17 32,12' },
   lenio: { s: '3.4:9,20 32,11 38,12;3.4:14,38 38,28;3.4:9,20 5,26 7,34 14,38 17,31 15,23 9,20;3:10,26 12,31;3.4:38,12 43,19 38,28;2.4:21,22 32,18;2.4:22,28 28,26' },
   pausa: { s: '5.4:16,8 16,40;5.4:32,8 32,40' },
   sigue: { f: 'M14 7 Q13 24 14 41 Q28 34 40 24 Q28 13 14 7 Z' },
   termo: { s: '3:19,30 19,8 24,4 29,8 29,30;3:19,30 14,37 18,44 24,45 30,44 34,37 29,30;5:24,38 24,20;8:23,37 25,38' },
 };
-export type IconName = 'pinza' | 'pala' | 'sal' | 'abanico' | 'mano' | 'cuchillo' | 'manija' | 'lenio' | 'pausa' | 'sigue' | 'termo';
+export type IconName = 'pinza' | 'pala' | 'sal' | 'abanico' | 'mano' | 'cuchillo' | 'manija' | 'lenio' | 'diario' | 'astillas' | 'fosforo' | 'pausa' | 'sigue' | 'termo';
 export function icon(name: IconName): SVGSVGElement {
   const s = svgEl('svg', { viewBox: '0 0 48 48', class: 'eh-i', 'aria-hidden': 'true', focusable: 'false' });
   const d = I[name]!;
