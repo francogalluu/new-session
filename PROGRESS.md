@@ -23,23 +23,21 @@ M1 was approved on 24 Dec; M2 (all cuts, fire management, butcher shop) is in pr
 - Seconds per frame in captures; the first drawn frame takes 50-90 s (shader compilation on CPU).
 - Low, medium and high presets exist, but only medium and low have been looked at in the real game.
 
-## Milestone 2: where it stopped (24 Dec 2026, usage limit close)
+## Milestone 2: state (24 Dec 2026)
 | Part | State |
 |---|---|
-| Contracts (`src/shared/cuts.ts`, `protocol.ts`) | Done: 7 cuts as height fields, `Piece`, `FuelLoad`, `Snapshot.meats[]`, `Snapshot.fire`, per-piece `id` in messages |
-| Simulation (`src/sim`, `src/config/{cuts,fuels}.ts`) | Many pieces and the lighting of the fire are written; per-cut calibration and new tests are missing |
-| Drawing (`src/render/meat.ts`, `looks.ts`, `view.ts`) | `View.meats` map and `setPieces()`; shader with bone, casing, burst, melting, knots, provoleta dish. The new cuts have NOT been looked at yet |
-| Realism (`materials`, `post`, `scene`, `geo`, `lighting`) | Neutral light and grade, sharpening, chipped bricks, real grass blades, split logs, sharper fat and crust. No independent score yet |
-| Shop (`src/shop`) | Logic only: stock, prices, family list, basket, Cacho's lines, own tests. No 3D scene, no UI, not connected |
-| Gameplay (`src/gameplay/game.ts`) | Still one piece |
+| Simulation | Many pieces and lighting the fire from nothing work. Cooking times and browning measured per cut over 2.9 kg of embers; cased cuts brown faster, kindling is forgiving. No unit tests for the new cuts or the kindling yet |
+| Gameplay (`game.ts`, `piece.ts`, `cuts.ts`) | Ten pieces, each with its own state; tray, stacking, no overlap on the grill, flip one (F) or all (G), per-piece salt, cut and rest, serve (Enter), verdict per cut. Paper, sticks, logs and match in the embers view; the neighbour lends more when the pile is empty |
+| HUD | Label with the state of the piece under the cursor, list of what is on the grill, fire state, fuel buttons with the next step highlighted |
+| Drawing | Raw cuts looked at on the tray; the basket shows real paper, sticks and logs |
+| Shop (`src/shop`) | Logic only, own tests. No 3D scene, no UI, not connected |
+| Bot | Full run from a cold hearth to the verdict with ten pieces: 7.8/10, 555 s of play, fire ready after 102 s |
 
 ## Next steps
-1. Look at the seven cuts with a small lab page that feeds painted `MeatSnap`s to `View` (no solver needed), fix what looks wrong.
-2. `game.ts`: per-piece state (pose, springs, flips, rest, cut), pick the piece under the cursor, no overlapping on the grill, a tray for raw pieces next to the board; paper, sticks, match and log verbs to light the fire.
-3. Per piece: smoke plume (`vfx.ts`, centre and spread weighted by `rates.smoke`), sound position (`audio/engine.ts`), family lines (`director.ts`), verdict per cut.
-4. Clarity and fun: state of each piece in words under the cursor, short guidance, forgiving controls, quick order "Dame lo de siempre" at the shop.
-5. Shop scene and UI: `Shop`, `ShopUi`, `Purchase` into `init { pieces, fuel, lit: false }`.
-6. Calibrate each cut, bot run shop -> fire -> cooking -> verdict, independent art critique (photo or painting?) and QA, then show the owner.
+1. Shop scene and UI: `Shop`, `Purchase` into `init { pieces, fuel, lit: false }`, with a quick order "Dame lo de siempre".
+2. Unit tests for kindling (no paper or no sticks = no fire; damp wood) and for each cut's browning and core times.
+3. Sausages can still end pale if the fire is weak: check with a human-like bot. Family lines know only the main piece.
+4. Independent art critique (photo or painting?) and QA, then rebuild the playable page (it still shows milestone 1).
 Still open from M1: real GPU frame time, listening to the sound, far-left meat under the tool rail in narrow windows.
 
 ## Commands

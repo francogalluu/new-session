@@ -1,6 +1,9 @@
 # Changelog
 ## Milestone 2, work in progress (24 Dec 2026)
-- Contracts, solver and shaders for seven cuts and many pieces at once; lighting the fire with paper, sticks and a match in the solver. The playable game still uses one vacío.
+- The whole asado is playable: vacío, tira, four chorizos, two morcillas, molleja and provoleta, each with its own state, flip, rest, cut and mark.
+- The run starts with a cold hearth: newspaper, sticks, logs and a match, then raking the embers. Hints lead through it.
+- HUD: label under the cursor, list of what is cooking, fire state, serve button.
+- Contracts, solver and shaders for seven cuts and many pieces at once; lighting the fire with paper, sticks and a match in the solver.
 - Shop logic (stock, prices, list, basket, Cacho's lines) with its own tests; no scene yet.
 - Realism pass: neutral light and grade, sharpening, chipped bricks, grass blades, split logs, finer fat, crust and steel.
 
