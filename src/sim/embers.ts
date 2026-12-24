@@ -93,7 +93,7 @@ export class EmberBed {
           if (rng.next() < 1.05 - Math.pow(dx * dx + dz * dz, 1.5) * 0.7) break;
         }
       }
-      const r = this.radius();
+      const r = g ? Math.max(this.fuel.ember.rMin, this.radius() * 0.89) : this.radius();        // spent embers are smaller
       this.pocket(x, z, r);
       for (let t = 0; t < 45 && this.bestY > FLOOR + (g ? 0.050 : 0.072); t++) {  // no towers: roll off to somewhere lower
         const a = rng.next() * 6.283, d = 0.02 + 0.006 * t;
@@ -101,10 +101,11 @@ export class EmberBed {
       }
       const i = this.n++;
       const age = rng.next();
-      this.put(i, this.bestX, this.bestY, this.bestZ, r, g ? rng.range(610, 700) : rng.range(700, 830), g ? 0.45 + 0.4 * age : 0.2 + 0.35 * age);
-      // embers under the grill have been burning for a while
-      const used = g ? 0.24 + 0.34 * rng.next() : 0.12 * rng.next();
-      this.m[i]! *= 1 - used;
+      this.put(i, this.bestX, this.bestY, this.bestZ, r, g ? rng.range(588, 672) : rng.range(700, 830), g ? 0.45 + 0.4 * age : 0.2 + 0.35 * age);
+      // embers under the grill have been burning for a while: glowing, but with a good part of their charcoal gone, so a
+      // neglected fire fades before the second side is done; the ones in the brasero are fresh
+      const used = g ? 0.34 + 0.34 * rng.next() : 0.12 * rng.next(), full = r / shell(1 - used);
+      this.r0[i] = full; this.m0[i] = this.m0[i]! * (full / r) ** 3; this.m[i] = this.m0[i]! * (1 - used);
       this.insert(i);
     }
     this.hash();
@@ -189,13 +190,13 @@ export class EmberBed {
       this.vx[i] = clamp(dx / dt * f, -1, 1); this.vz[i] = clamp(dz / dt * f, -1, 1);
       this.vy[i] = touch[i] ? clamp(dy / dt * 0.6, -0.75, 0.1) : dy / dt;
       const mv = dx * dx + dy * dy + dz * dz;
-      if (touch[i] && mv < 1.6e-7) { this.awake[i]!--; if (!this.awake[i]) this.sleep(i); }
+      if (touch[i] && mv < 1.6e-7) { this.awake[i]!--; if (!this.awake[i]) this.sleep(i, k); }
       else if (mv > 1e-6) {
         this.awake[i] = SLEEP_TICKS;
         for (let q = this.nbStart[k]!; q < this.nbStart[k + 1]!; q++) { const j = this.nb[q]!; if (!this.awake[j] && y[j]! > y[i]!) this.awake[j] = SLEEP_TICKS; }   // whatever it carried
       }
-      if (this.awake[i]) still++;
     }
+    for (let i = 0; i < this.n; i++) if (this.awake[i]) still++;
     this.awakeCount = still;
     if (this.blade.on) this.blade.on--;
   }
@@ -254,10 +255,14 @@ export class EmberBed {
   }
 
   /** Puts an ember to rest, unless it only leans on its neighbours: then it keeps sinking until something carries it. */
-  private sleep(i: number): void {
+  private sleep(i: number, k: number): void {
     this.vx[i] = this.vy[i] = this.vz[i] = 0;
     const g = this.supportGap(i);
-    if (g > 0.1 * this.r[i]!) { this.y[i]! -= Math.min(g, 0.003); this.awake[i] = 2; }
+    if (g > 0.1 * this.r[i]!) { this.y[i]! -= Math.min(g, 0.003); this.awake[i] = 2; return; }
+    for (let q = this.nbStart[k]!; q < this.nbStart[k + 1]!; q++) {          // it may have crept away from under others
+      const j = this.nb[q]!;
+      if (!this.awake[j] && this.y[j]! > this.y[i]! && this.supportGap(j) > 0.1 * this.r[j]!) this.awake[j] = SLEEP_TICKS;
+    }
   }
 
   /** Drops ember i into the lowest spot near its x,z. */
@@ -389,7 +394,7 @@ export class EmberBed {
       const ashMax = 0.60 + 0.38 * this.id[i]!;                          // some coats keep flaking off, some build up thick
       this.ash[i] = ash + burnt * E.ashGrowth * Math.max(-0.5, ashMax - ash) * (1.15 - 0.6 * this.air[i]!);
       const mf = Math.max(0, this.m[i]! / this.m0[i]!);
-      r[i] = this.r0[i]! * (0.32 + 0.68 * Math.cbrt(mf));
+      r[i] = this.r0[i]! * shell(mf);
       if (mf < 0.03 || (temp[i]! < 330 && T <= 330)) { this.dead[i] = 1; this.ash[i] = 1; this.m[i] = Math.min(this.m[i]!, 0.03 * this.m0[i]!); }
       // shrinking neighbours leave gaps: check the support of a slice of the bed each time
       if ((i & 31) === this.phase && !this.awake[i] && this.awakeCount < 200) {
@@ -411,6 +416,9 @@ export class EmberBed {
     }
   }
 }
+
+/** Radius of an ember with a fraction m of its charcoal left; the ash skeleton keeps some volume. */
+const shell = (m: number) => 0.32 + 0.68 * Math.cbrt(m);
 
 /** Relative density of the starting bed: deep in the middle-left, thinning into a cooler zone on the right. */
 function bedDensity(x: number, z: number, off: number): number {

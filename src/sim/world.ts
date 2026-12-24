@@ -196,15 +196,18 @@ export class SimWorld {
   }
 
   /** What a good asador does every few minutes: drags fresh embers from the brasero to under the meat. */
-  private tend(): void {
-    for (const z of [-0.13, 0.11, -0.01]) this.bed.rake(-0.93, z, 0.80, 0.02, 0.17);
+  private tend(strokes = 3): void {
+    for (let k = 0; k < strokes; k++) this.bed.rake(-0.93, [0.11, -0.13, -0.01][k]!, 0.80, 0.02, 0.17);
     for (let k = 0; k < 40 && this.bed.awakeCount > 0; k++) this.bed.mech(1 / SIM_HZ);
   }
 
   private runPreset(p: SimPreset): void {
     this.quiet = this.bed.instant = true; this.fastDt = DT_FAST; this.slowDt = 0;
-    const S = this.meat.stats, first = () => this.cookUntil(2400, () => S.coreC > 42.5 && S.brown[0] > 0.55);
-    this.saltFace(0); this.saltFace(1);
+    const S = this.meat.stats, first = () => {                                     // a careful cook: a stroke of fresh embers half way through the side
+      this.cookUntil(840, () => false); this.tend(1);
+      this.cookUntil(2400, () => S.coreC > 42.5 && S.brown[0] > 0.55);
+    };
+    if (p !== 'inicio') { this.saltFace(0); this.saltFace(1); }
     this.place(false);
     switch (p) {
       case 'inicio': break;
@@ -220,11 +223,13 @@ export class SimWorld {
         let fanned = 0; this.fastDt = 6.5;
         this.grillH = GRILL.minH; this.fire.addLog(); this.fire.addLog();
         this.tend();
-        // someone keeps fanning the coals and forgets about the meat
+        // someone keeps feeding and fanning the coals, turns the meat now and then and forgets to take it off
         const fan = () => { if (this.simTime - fanned > 80) { fanned = this.simTime; for (const x of [-0.12, 0.08, 0.28]) this.bed.blow(x, 0, 0.7); } };
-        this.cookUntil(2700, () => { fan(); return S.char[0] > 0.72; });
-        this.place(true); this.tend();
-        this.cookUntil(3600, () => { fan(); return S.char[1] > 0.7 && S.coreC > 81; });
+        this.cookUntil(1200, () => { fan(); return S.char[0] > 0.72; });
+        for (let k = 0; k < 6 && !(S.coreC > 81 && Math.min(S.char[0], S.char[1]) > 0.7); k++) {
+          this.place(k % 2 === 0); this.tend(2);
+          this.cookUntil(660, () => { fan(); return S.coreC > 81.5 && Math.min(S.char[0], S.char[1]) > 0.7; });
+        }
         break;
       }
     }
