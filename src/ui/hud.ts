@@ -213,7 +213,7 @@ export class Hud {
     this.side('eh-help', h('h2', 'eh-h', lettering('Cómo se juega', 17, 3)),
       h('p', 'eh-lead', 'Un asado completo y una sola parrilla. Lo grande va primero, lo chico tarda menos, y todo tiene que llegar junto a la mesa. Apuntale a cada cosa y te dice cómo está.'),
       h('ul', 'eh-tools', ...TOOLS.map((t, i) => li(String(i + 1), t.id, t.name, t.how)),
-        li('Rueda', 'manija', 'Manija', 'Sube y baja la parrilla. Más abajo, más fuerte.'), li('Esc', 'pausa', 'Pausa', 'La única manera de que esperen.')),
+        li('Rueda', 'manija', 'Manija', 'Sube y baja la parrilla. Más abajo, más fuerte.'), li('C', 'cuchillo', 'Choripán', 'Un chorizo listo en la tabla sale para la mesa en pan. La espera se hace más corta.'), li('Esc', 'pausa', 'Pausa', 'La única manera de que esperen.')),
       h('nav', 'eh-menu', this.menuItem('Entendido', back)));
     this.focusFirst();
   }

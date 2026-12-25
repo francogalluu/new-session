@@ -31,6 +31,8 @@ no answer yet. The repo is public: no keys, no personal data. Push to `main`, no
 - Casing browning: a casing is a thin collagen film frying in fat, so cased cuts brown from about 96 °C (reference 112 °C) instead of 104/146.
 - Shop hint sits left of centre and wraps, so it never covers the blackboard.
 - Narrow windows keep the 16:9 width of view instead of cropping the sides (vertical FOV grows, capped at 72°).
+- Hunger: starts after 150 s of play, full after another 600 s (times the level's hurry); a choripán leaves a quarter of it. Mood on the faces = 0.62 - 0.5 x hunger.
+- Choripán on C, only a done chorizo already on the board, two per run; each takes 130 s off the wait the verdict counts.
 - The family hears every line: whoever speaks gets about 1.2 s plus 55 ms a character of talking animation.
 
 ## Known limits

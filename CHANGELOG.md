@@ -5,6 +5,7 @@
 - The family sits at the table and is alive: gaze, blinks, breathing, gestures, the dog Pancho.
 - Graphics: tira with sawn bones, real flanks, split firewood, glowing gaps in the ember bed, flame tongues, branches on the trees, laid terracotta.
 - The vacío's side browns all the way up; chorizos and morcillas brown even on a gentle fire.
+- Choripán: a done chorizo on the board goes to the table in bread with C, and the family waits better. Hunger shows on their faces, never as a bar.
 - The match is on P; F only flips. The shop hint no longer covers the blackboard.
 
 ## Realism, animation and the meal, work in progress (24 Dec 2026)
