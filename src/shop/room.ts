@@ -20,7 +20,11 @@ export function link(len: number, r: number, bend: number, seg = 14, ring = 12):
 }
 export interface RoomParts { root: THREE.Group; needle: THREE.Group; pan: THREE.Group; fan: THREE.Group; fanHead: THREE.Group; ribbons: THREE.Mesh; strips: THREE.Mesh; cat: THREE.Group; shadow: THREE.Object3D[]; }
 
-export function buildRoom(S: ShopMats, L: Atlas, props: THREE.Material, propsCase: THREE.Material): RoomParts {
+/** The two hanging rib racks: x, yaw, scale. Shared with the baked model in view.ts. */
+export const RACKS: [number, number, number][] = [[-2.02, 0.16, 1.0], [-1.50, -0.10, 0.92]];
+export const RACK_RAIL = { y: 2.06, z: -2.36 } as const;
+/** `racks`: false when the rib racks come from the baked Blender model instead (only their hooks are built here). */
+export function buildRoom(S: ShopMats, L: Atlas, props: THREE.Material, propsCase: THREE.Material, racks = true): RoomParts {
   const root = new THREE.Group(), r = new Rng(21), P = new Props(), C = new Props(), H = (ROOM.x1 - ROOM.x0), cx = 0, D = ROOM.z1 - ROOM.z0, cz = (ROOM.z0 + ROOM.z1) / 2;
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = true): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
   /* ------------------------------------------------ shell */
@@ -99,7 +103,7 @@ export function buildRoom(S: ShopMats, L: Atlas, props: THREE.Material, propsCas
       for (let i = 0; i < 9; i++) { const v = 0.36 - i * 0.092, pts: THREE.Vector3[] = []; for (let k = 0; k <= 16; k++) { const u = -0.47 + (k / 16) * (0.86 - 0.02 * i), [X, Y, Z] = curve(u, v - 0.16 * (u + 0.2) * (u + 0.2)); pts.push(v3(X, Y, Z + 0.021)); } P.add(sweep(circle(0.0085, 9), pts, v3(0, 1, 0), (t) => [1 + 0.25 * Math.sin(t * 3), t < 0.04 || t > 0.97 ? 0.6 : 0.85]), { c: [0.66, 0.52, 0.42], k: K.piel, r: 0.34, tint: (X, _y, _z, o) => { if (Math.abs(X) > w * 0.44) { o[0] = 0.62; o[1] = 0.30; o[2] = 0.25; } } }); }
     }); hook(x - 0.06, 0.17); hook(x + 0.08, 0.17);
   };
-  rack(-2.02, 0.16, 1.0, 3); rack(-1.50, -0.10, 0.92, 8);
+  if (racks) { rack(-2.02, 0.16, 1.0, 3); rack(-1.50, -0.10, 0.92, 8); } else for (const [x] of RACKS) { hook(x - 0.06, 0.17); hook(x + 0.08, 0.17); }
   // a whole flank and a shank, modelled as solids
   const flank = sdf((x, y, z) => { const n = (fbm3(x * 7 + 3, y * 5, z * 7, 3, 4) - 0.5) * 0.05; return smin(egg(x, y, z, 0, -0.22, 0, 0.155, 0.33, 0.045), egg(x, y, z, 0.02, 0.06, 0, 0.07, 0.16, 0.035), 0.09) + n * 0.6 + Math.sin(x * 90 + y * 12) * 0.0008; }, [-0.22, -0.62, -0.10], [0.22, 0.26, 0.10], 0.0085); P.add(flank, { k: K.res, a: 0.43, r: 0.34, at: [-1.02, RY - 0.36, RZ + 0.05], rot: [0.03, 0.25, 0] }); hook(-1.02, 0.15);
   // strings of chorizo, doubled over the hook

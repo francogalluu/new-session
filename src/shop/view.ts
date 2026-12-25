@@ -8,7 +8,8 @@ import { Rng } from '../shared/rng';
 import { bakeGrid, proxyQuads } from './gi';
 import { ShopMats, K } from './mats';
 import { dialAngle, makeAtlas, type Atlas } from './labels';
-import { buildRoom, type RoomParts } from './room';
+import { buildRoom, RACKS, RACK_RAIL, type RoomParts } from './room';
+import { loadBaked, rawMeatInputs } from '../render/baked';
 import { buildGoods, type Spot } from './goods';
 import { Props } from './props';
 import { rbox } from '../render/geo';
@@ -48,7 +49,11 @@ export class ShopView implements Stage {
     const gen = new THREE.PMREMGenerator(renderer), env = gen.fromScene(ps, 0, 0.05, 20, { size: 256, position: new THREE.Vector3(0, 1.5, 0.1) } as N).texture; pg.dispose(); pm.dispose(); await p(0.22);
     v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); const S = v.S = new ShopMats(renderer, mats, grid, env, v.L.tex);
     v.lights(); await p(0.34); v.world.position.x = AT; v.scene.add(v.world); v.scene.background = new THREE.Color(0, 0, 0);
-    v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); v.room = buildRoom(S, v.L, v.props, inCase); v.world.add(v.room.root); await p(0.5);
+    v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const ribs = new URLSearchParams(location.search).has('sinmodelos') ? null : await loadBaked('costillar').catch((e) => { console.warn('costillar', e); return null; });
+    v.room = buildRoom(S, v.L, v.props, inCase, !ribs); v.world.add(v.room.root);
+    // the rib racks, modelled and baked in Blender: hung from the rail like the procedural ones they replace
+    if (ribs) { const m = S.make(rawMeatInputs(ribs)); for (const [x, yaw, s] of RACKS) { const o = new THREE.Mesh(ribs.geo, m); o.scale.setScalar(s); o.position.set(x, RACK_RAIL.y - 0.17 - 0.74 * s * 0.47, RACK_RAIL.z + 0.055); o.rotation.set(0.05, yaw, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); } }
+    await p(0.5);
     const g = buildGoods(v.L, v.props); v.spots = g.spots; v.world.add(g.mesh); await p(0.58);
     v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); v.bag(); await p(0.66);
     v.stockUp(makeStock(opts.seed)); await p(0.82);

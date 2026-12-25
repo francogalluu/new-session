@@ -8,9 +8,15 @@ no external assets). Everything the player sees or hears is Rioplatense Spanish.
 2. Animation with weight: hands, tools, meat, camera.
 3. The player must always understand what to do; playable and fun.
 4. Keep going without asking or stopping: graphics, the remaining milestones, playability, details, web research.
+5. How to work (owner, 25 Dec, on top of the above): study references of the real thing first and compare captures with them side by side;
+   spend most of the time looking at what you made (zoom in, fix whatever looks worst, look again; small background details count);
+   check consecutive frames for flicker and strange motion and play it like the owner would; if a piece still looks off after a few tweaks,
+   throw it out and rebuild it; treat "done" as a first draft: a fresh subagent critiques the frames like a picky expert, then another full pass;
+   quick previews while working, sharp final captures at the end, looked over too; commit to main as pieces are ready;
+   report plainly what is still weak and what could not be checked (real GPU speed, sound).
 Owner, 25 Dec: "tenés mi ok para todo": keep working on the game without asking; note each choice here.
-Rules still in force: no external assets (textures, models, HDRIs, audio) unless the owner lifts that rule; CC0 photo textures were offered,
-no answer yet. The repo is public: no keys, no personal data. Push to `main`, no pull request. Talk to the owner in Rioplatense Spanish.
+Rules still in force: no downloaded models, HDRIs or audio. Owner, 25 Dec: CC0 scanned photo textures from Poly Haven are allowed ("Te doy permiso"); their hosts are blocked from this environment until the network setting is changed, so none are used yet.
+Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/models/`) count as our own work, not external assets. The repo is public: no keys, no personal data. Push to `main`, no pull request. Talk to the owner in Rioplatense Spanish.
 
 ## START HERE: handoff to a new session
 `docs/HANDOFF.md` says what is new, what was really seen or tested, what is broken and what comes next, in order.
