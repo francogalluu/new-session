@@ -3,6 +3,8 @@ import { fbm3 } from '../shared/rng';
 import type { View as ViewName } from '../ui/hud';
 import { BOARD, FIREBOX, GRILL } from '../config/layout';
 
+/** Shots are framed for 16:9. In a narrower window keep the same width of view (taller picture) so nothing at the sides ends up under the HUD; capped so a portrait window does not turn into a fisheye. */
+export const fitFov = (fov: number, aspect: number): number => aspect >= 16 / 9 ? fov : Math.min(72, 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (16 / 9) / aspect) * (180 / Math.PI));
 interface Shot { p: [number, number, number]; t: [number, number, number]; fov: number; bokeh: number; }
 /** First-person stations. The head leans between them; nothing teleports. */
 export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredicto' | 'camino' | 'mesa', Shot> = {
@@ -39,7 +41,7 @@ export class CameraRig {
     this.cam.position.set(this.p.x + sw + this.lx * 0.35 + nz(1) * tr * 0.006, this.p.y + br - this.ly * 0.2 + nz(2) * tr * 0.006, this.p.z);
     // weight changes: dip after a thump, steps while walking along the counter, lean into the move
     if (!this.still) { const h = Math.min(dt, 0.033) / 2; for (let i = 0; i < 2; i++) { this.kv += (-260 * this.ky - 11 * this.kv) * h; this.ky += this.kv * h; } const w = Math.hypot(this.vp.x, this.vp.z), g = Math.min(1, w / 0.7); this.step += w * dt * 7.5; this.cam.position.y += this.ky - Math.abs(Math.sin(this.step)) * 0.011 * g; this.cam.position.x += Math.cos(this.step) * 0.004 * g; this.roll += (-this.vp.x * 0.016 - this.roll) * (1 - Math.exp(-dt * 7)); } else { this.ky = this.kv = this.roll = 0; }
-    _t.set(this.t.x + this.lx + sw * 0.6, this.t.y + br * 0.4 - this.ly, this.t.z); this.cam.lookAt(_t); this.cam.rotateZ(this.roll + nz(3) * tr * 0.03); this.cam.rotateX(nz(4) * tr * 0.015); if (Math.abs(this.cam.fov - this.fov) > 1e-3) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); }
+    _t.set(this.t.x + this.lx + sw * 0.6, this.t.y + br * 0.4 - this.ly, this.t.z); this.cam.lookAt(_t); this.cam.rotateZ(this.roll + nz(3) * tr * 0.03); this.cam.rotateX(nz(4) * tr * 0.015); const fov = fitFov(this.fov, this.cam.aspect); if (Math.abs(this.cam.fov - fov) > 1e-3) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     const d = this.cam.position.distanceTo(focusOn ?? this.t); this.focus += (d - this.focus) * (1 - Math.exp(-dt * 5));
   }
 }

@@ -7,7 +7,9 @@ import type { Fuel, Hud, StatusRow, Tool, Verdict, View as ViewName } from '../u
 import { CameraRig } from './rig';
 import { Service, withService } from './service';
 import { EventDirector, type Stage } from './events';
-import { NAMES } from './dialogue/types';
+import { NAMES, type CharacterId } from './dialogue/types';
+/** Display name back to the character, to tell the family at the table who is talking. */
+const WHO = Object.fromEntries(Object.entries(NAMES).map(([id, name]) => [name, id])) as Record<string, CharacterId>;
 import { DialogueDirector } from './dialogue/director';
 import { makeFeast } from './dialogue/verdict';
 import { Cut, ON_BOARD, ON_GRILL, ON_TRAY, Spring, freeSpot, layOut, stackHeight } from './piece';
@@ -171,7 +173,7 @@ export class Game {
   /** A piece leaves the run for good: eaten by somebody who was not invited to it yet. */
   private lose(c: Cut, who: 'pancho' | 'tincho'): void {
     const i = this.cuts.indexOf(c); if (i < 0 || this.cuts.length < 2) return; this.cuts.splice(i, 1); this.order = this.order.filter((o) => o !== c); this.gone.push(c); c.gone = true; c.view.group.visible = false; if (this.last === c) this.last = this.main; if (this.hover === c) this.hover = null;
-    this.sendPose(c, 'aire'); this.restack(); const l = EventDirector.lostLine(c, who); this.hud.say({ who: NAMES[l.who], text: l.text, interrupt: true }); this.note(who === 'pancho' ? `Perdiste ${the(c.kind)}. Pancho, no.` : `Alguien se comió ${the(c.kind)} de la tabla.`);
+    this.sendPose(c, 'aire'); this.restack(); const l = EventDirector.lostLine(c, who); this.voice({ who: NAMES[l.who], text: l.text, interrupt: true }); this.note(who === 'pancho' ? `Perdiste ${the(c.kind)}. Pancho, no.` : `Alguien se comió ${the(c.kind)} de la tabla.`);
   }
   serveTo(id: string): void { this.service?.give(id); }
 
@@ -253,9 +255,11 @@ export class Game {
     if (fresh) {
       const m = this.main; this.setPhase(); this.hud.setClock(s.simTime); if (this.playing) { this.hint(this.advice(s)); this.panels(s); } this.hud.setThermometer(this.hud.settings.dificultad === 'facil' ? (this.hover ?? this.last).stats.coreC : null);
       // the family comments on the main piece only
-      const line = this.dir.update({ snap: { ...s, meat: m.stats, pose: { ...m.pose, place: m === held ? 'aire' : m.pose.place } }, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: m.flips, tool: this.tool, upFace: m.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: m.grilled > 0 ? m.grilled : null, actions: this.acts }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.hud.say(line);
+      const line = this.dir.update({ snap: { ...s, meat: m.stats, pose: { ...m.pose, place: m === held ? 'aire' : m.pose.place } }, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: m.flips, tool: this.tool, upFace: m.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: m.grilled > 0 ? m.grilled : null, actions: this.acts }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.voice(line);
     }
     this.dtTalk += dt;
+    // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
+    const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position);
     if (this.service) { const S = this.service; S.walk = this.down || this.keys.has('w') || this.keys.has('arrowup'); if (!this.paused) S.update(dt, this.mx, this.my); if (S.state === 'listo' && this.finalT < 0 && !S.done) { S.done = true; this.finalT = 0; } }
     if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const v = withService(makeFeast(this.cuts, { target: this.table.target, hurry: this.table.hurry, realSeconds: this.realT, flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), this.service, this.gone.length); this.hud.verdict(this.onVerdict(v)); if (v.applause) this.audio?.play('aplauso'); } }
   }
@@ -286,7 +290,10 @@ export class Game {
   }
   private floors = new Map<Cut, number>();
   private dtTalk = 0; private noteT = -1; private jaw = 0; private bend = 0; private tip = new THREE.Vector3(1, 1, 0); private from: MeatPose = { x: 0, z: 0, yaw: 0, flipped: false, place: 'tabla' }; private gustT = 12; private gustX = 0; private gustN = 0;
-  reply(id: string): void { const l = this.dir.reply(id); if (l) this.hud.say(l); }
+  reply(id: string): void { const l = this.dir.reply(id); if (l) this.voice(l); }
+  /** Say a line and let the one who says it move their mouth and hands at the table for about as long as it takes to read. */
+  private talker: CharacterId | null = null; private talkUntil = 0;
+  private voice(l: Parameters<Hud['say']>[0]): void { this.hud.say(l); const id = WHO[l.who]; if (id) { this.talker = id; this.talkUntil = this.time + 1.2 + l.text.length * 0.055; } }
 
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {
     const gripped = this.held ?? this.cuts.find((c) => c.flipT >= 0) ?? null, planeFloor = this.view3 === 'tabla' ? counterY(this.hx.x) : FIREBOX.floorY + this.gh.x;

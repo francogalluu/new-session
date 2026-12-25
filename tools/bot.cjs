@@ -17,7 +17,7 @@ const { open } = require('./captura.cjs');
     await p.mouse.move(want === 'parrilla' ? W * 0.10 : W * 0.97, H * 0.55, { steps: 3 }); await run(1.2); for (let i = 0; i < 3; i++) { await p.mouse.move(...clip(await at(tx, want === 'parrilla' ? 1.07 : 1.0, tz))); await run(0.4); } await p.mouse.up(); await run(0.5);
     const c = (await st()).cuts.find((q) => q.id === id); if (!ok || c.place !== want) log('LLEVAR', c.kind + id, want, 'FALLO', ok ? '' : '(no la agarró)'); return c.place === want;
   };
-  log('abierto'); await shot('titulo'); await p.getByRole('button').first().click(); await run(1.5); let s = await shot('previa');
+  log('abierto'); await shot('titulo'); await p.evaluate(() => [...document.querySelectorAll('#ui button')].find((b) => b.getAttribute('aria-label') === 'Directo al fuego').click()); await run(1.5); let s = await shot('previa');
   // the fire, from nothing
   for (const k of ['d', 'd', 'a', 'a', 'l', 'l', 'l', 'l', 'l', 'p']) { await p.keyboard.press(k); await run(0.4); } await run(4); await shot('fuego'); await look('tabla');
   await p.keyboard.press('3'); for (const c of s.cuts.filter((c) => ['vacio', 'tira', 'molleja', 'matambre'].includes(c.kind))) { await point(c.id); await p.mouse.down(); await run(c.kind === 'vacio' ? 2.6 : 1); await p.mouse.up(); } await shot('salado');

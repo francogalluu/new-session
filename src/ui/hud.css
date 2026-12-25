@@ -247,3 +247,11 @@
 .eh-levels .eh-level .eh-best { position: absolute; right: .4em; top: .1em; color: var(--ocre); }
 .eh-news { margin: .35em 0 .1em; font-size: 1.12em; line-height: 1.3; color: #7a1d12; }
 .eh-paper header { margin-bottom: .45em; }
+/* narrow windows: the order at the table stays a compact strip at the bottom instead of a block over the guests */
+@media (max-aspect-ratio: 3/2) {
+  .eh-order { bottom: .7em; width: min(46em, 96%); padding: .65em 1em .45em; }
+  .eh-order > p { font-size: 1.18em; }
+  .eh-order .eh-opts { gap: .35em .5em; margin-top: .5em; }
+  .eh-order .eh-opt { padding: .3em .6em .3em .5em; font-size: .94em; }
+  .eh-order .eh-opt i { display: inline; margin-left: .35em; }
+}

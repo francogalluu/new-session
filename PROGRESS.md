@@ -30,6 +30,8 @@ no answer yet. The repo is public: no keys, no personal data. Push to `main`, no
 - Match key is P (prender); F was both match and flip.
 - Casing browning: a casing is a thin collagen film frying in fat, so cased cuts brown from about 96 °C (reference 112 °C) instead of 104/146.
 - Shop hint sits left of centre and wraps, so it never covers the blackboard.
+- Narrow windows keep the 16:9 width of view instead of cropping the sides (vertical FOV grows, capped at 72°).
+- The family hears every line: whoever speaks gets about 1.2 s plus 55 ms a character of talking animation.
 
 ## Known limits
 - Only a software renderer here: frame time on a real GPU has never been measured. WebGPU was only seen on a small test frame.

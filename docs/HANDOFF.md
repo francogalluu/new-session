@@ -15,18 +15,20 @@ Its work was rebuilt from its transcript, edit by edit, merged the way it was pl
 | Graphics: tira with bone ovals, flanks per cut, split firewood, ember bed glowing in its gaps, flame tongues, trees with branches, terracotta, ash, spalled bricks | `render/geo.ts`, `wood.ts`, `embers.ts`, `vfx/tongues.ts`, `scene.ts` | Embers and grill seen in low and good. High never seen with these |
 | Vacío flank browns over its whole height, not only next to the grill | `render/meat.ts` | Seen cooked in low: no longer reads as bread |
 | Chorizo and morcilla casing browns at lower temperatures | `config/cuts.ts` (`CASED_BROWN`) | Solver trace: weak fire (grill at 0.42 m) now 0.59 browning at core 65 °C, was 0.12; strong fire unchanged |
-| Match moved to P; F only flips | `gameplay/game.ts`, `ui/hud.ts`, `tools/bot.cjs` | `tsc` only |
-| Tongs: darker, glossier steel | `render/scene.ts` | Two tries seen; they still read pale, like wood. Third value not seen yet |
+| Match moved to P; F only flips | `gameplay/game.ts`, `ui/hud.ts`, `tools/bot.cjs` | Bot played a whole run with it |
+| The family reacts: the one who talks (during cooking and at the table) moves mouth and hands, plates empty, everyone keeps an eye on the cook | `gameplay/game.ts` (`voice`, family block in `update`) | Seen still at the table; motion not watched as video |
+| Narrow windows: shots keep their width of view (taller picture, capped at 72°); the order at the table is a compact strip | `gameplay/rig.ts` (`fitFov`), `ui/hud.css` | `tsc` only, not seen yet |
+| Tongs: darker, glossier steel | `render/scene.ts` | Seen in low: now grey steel with highlights |
 
 ## Test results
 - `npx tsc` clean. `npm test`: 77 of 77 in 14 files (about 60 s).
-- Bot full run not repeated since the 24 Dec one (6/10, sausages "hervidos"). Rerun it to check the new casing browning in a real game.
+- Bot full run (25 Dec, `SIN_FOTOS=1`, "Directo al fuego"): 6.7/10 in 624 s of play. Chorizos 9 ("con la piel dorada", were "hervidos"), morcilla 10, molleja 9, vacío 8, tira 6 (pale: the bot flips it late), provoleta 6. It still ignores events (lost a morcilla and a chorizo).
 - NOT tested: real GPU speed, WebGPU, sound by ear, medium and high quality with the new graphics and the family.
 
 ## Next, in this order
-1. Tongs must read as steel (see table). Hands on shovel and fan never seen. Clip of a flip, a lift and a landing to judge the motion (`tools/clip.cjs`).
+1. Shovel: its hand is out of the picture. Fan never seen with its hand. Clip of a flip, a lift and a landing to judge the motion (`tools/clip.cjs`).
 2. Family polish: faces (eyes, the boy), cost per head, reactions to `Service.speaking` and `plates` during the meal.
-3. Bot run to confirm sausages brown in play; adjust `CASED_BROWN.refC` if they now brown too fast on a strong fire (full browning in about 2 min at 0.24 m).
+3. Watch for sausages browning too fast on a strong fire (full browning in about 2 min at 0.24 m); raise `CASED_BROWN.refC` if players burn them. Narrow window captures to check `fitFov` and the order strip.
 4. Rest of milestone 3: hunger and fernet shown without bars, picada and choripán, reputation, a different mumble per character, final applause as a set piece, tongs slipping, sausage bursting, drizzle, salt lid.
 5. Graphics still open: flames rooted on wood in high, waxier fat, far lawn pale, Cacho a bit doll-like.
 6. Clarity still open: the order line sits over the picture in narrow windows; left-most pieces under the tool rail.
