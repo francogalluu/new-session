@@ -53,7 +53,7 @@ def shape(u, v, side, detail):
         # colour: silver membrane over bone, red meat between the ribs, pale sawn ends at the left edge
         meat = (0.50, 0.075, 0.062)
         bone_m = (0.80, 0.66, 0.58)
-        kb = 0.92 * rib ** 0.7                                   # the bone shows pale through the membrane
+        kb = (0.50 + 0.38 * noise.noise(Vector((x * 7, z * 3, 12.0)))) * rib ** 1.3   # the membrane and meat cover the bone in places                                   # the bone shows pale through the membrane
         c = [meat[j] * (1 - kb) + bone_m[j] * kb for j in range(3)]
         # seams of fat toward the thin flank side and in patches between the ribs
         fat = max(0.0, min(1.0, (noise.noise(Vector((x * 14, z * 9, 6.2))) + 0.35 * (u + 0.1) - 0.15) * 3.0)) * (1 - kb)

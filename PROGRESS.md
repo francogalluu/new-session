@@ -40,6 +40,8 @@ Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/m
 - Hunger: starts after 150 s of play, full after another 600 s (times the level's hurry); a choripán leaves a quarter of it. Mood on the faces = 0.62 - 0.5 x hunger.
 - Choripán on C, only a done chorizo already on the board, two per run; each takes 130 s off the wait the verdict counts.
 - The family hears every line: whoever speaks gets about 1.2 s plus 55 ms a character of talking animation.
+- Shop hanging meat is modelled in Blender (`tools/blender/costillar.py`, `tools/blender/vacio.py`): a 350k-triangle sculpt baked to a 5k-triangle mesh with 1024 colour, object-space normal and AO maps (about 1.2 MB each model). `?sinmodelos` falls back to the old procedural pieces. No downloaded assets are used yet.
+- Grill marks on cooked meat sear unevenly: high spots mark fully, hollows keep about 40%.
 
 ## Known limits
 - Only a software renderer here: frame time on a real GPU has never been measured. WebGPU was only seen on a small test frame.
