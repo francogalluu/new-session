@@ -5,6 +5,7 @@ import { Basket } from './basket';
 import { GESTURES, GOSSIP, SAY, type Tag } from './lines';
 import { calculate, makeList, missing, usualOrder, type CalcIn, type Usual, type Wish } from './list';
 import { canTrim, CUTS, cutOrder, isOld, makePrices, makeStock, trimFat, type Offer, type Prices, type Thick } from './stock';
+import { fem } from './words';
 import { kilos, NO_MEMORY, pesos, type GoodId, type Purchase, type ShopMemory } from './types';
 
 export interface Said { who: string; text: string; }
@@ -63,9 +64,9 @@ export class ShopCore {
       case 'corte': return [...(['tira', 'vacio', 'matambre', 'chorizo', 'morcilla', 'molleja'] as CutKind[]).map((k) => C('k:' + k, CUTS[k].name, `${pesos(this.prices.cut[k])} el kilo`)), C('volver', 'Mejor no')];
       case 'kilos': { const o = this.kind === 'vacio' ? [1, 1.5, 2, 2.5] : [0.75, 1, 1.5, 2]; return [...o.map((x) => C('kg:' + x, x === 0.75 ? 'Tres cuartos' : x === 1 ? 'Un kilo' : x === 1.5 ? 'Kilo y medio' : x === 2 ? 'Dos kilos' : 'Dos kilos y medio', 'unos ' + pesos(this.prices.cut[this.kind] * x))), C('volver', 'Otro corte')]; }
       case 'grosor': return [C('g:fino', this.kind === 'tira' ? 'Finita, banderita' : 'Más bien finito', 'Se hace volando'), C('g:medio', 'Dos dedos', 'Lo clásico'), C('g:grueso', 'Tres dedos', 'Lento y jugoso')];
-      case 'unidades': { const free = this.free(this.kind).length; return [...[2, 4, 6, 8].filter((n) => n <= free).map((n) => C('n:' + n, ['Dos', 'Cuatro', 'Seis', 'Ocho'][n / 2 - 1]!)), C('volver', 'Otro corte')]; }
-      case 'pieza': { const t = this.pending.reduce((s, o) => s + b.priceOf(o.spec), 0), big = !CUTS[this.pending[0]!.spec.kind].unit; return [C('si', this.pending.length > 1 ? 'Los llevo' : 'Lo llevo', pesos(t)), ...(big && this.pending.some((o) => canTrim(o.spec)) ? [C('grasa', 'Sacale un poco de grasa')] : []), ...(big ? [C('otro', 'Mostrame otro')] : []), C('no', 'No, dejá')]; }
-      case 'recomienda': return [C('ese', 'Dale, ese'), C('ayer', '¿No será de ayer?'), C('volver', 'Dejá, veo yo')];
+      case 'unidades': { const free = this.free(this.kind).length; return [...[1, 2, 4, 6, 8].filter((n) => n <= free).map((n) => C('n:' + n, n === 1 ? (fem({ kind: this.kind }) ? 'Una' : 'Uno') : ['Dos', 'Cuatro', 'Seis', 'Ocho'][n / 2 - 1]!)), C('volver', 'Otro corte')]; }
+      case 'pieza': { const t = this.pending.reduce((s, o) => s + b.priceOf(o.spec), 0), big = !CUTS[this.pending[0]!.spec.kind].unit, f = fem(this.pending[0]!.spec); return [C('si', (f ? 'La' : 'Lo') + (this.pending.length > 1 ? 's' : '') + ' llevo', pesos(t)), ...(big && this.pending.some((o) => canTrim(o.spec)) ? [C('grasa', 'Sacale un poco de grasa')] : []), ...(big ? [C('otro', f ? 'Mostrame otra' : 'Mostrame otro')] : []), C('no', 'No, dejá')]; }
+      case 'recomienda': return [C('ese', this.pending[0] && fem(this.pending[0].spec) ? 'Dale, esa' : 'Dale, ese'), C('ayer', '¿No será de ayer?'), C('volver', 'Dejá, veo yo')];
       case 'salida': return [C('irse', 'Me voy igual'), C('quedarse', 'Uy, cierto. Me quedo')];
       default: return [];
     }
@@ -81,7 +82,7 @@ export class ShopCore {
       case 'corte': this.node = 'corte'; S('corte'); break;
       case 'volver': this.node = this.node === 'kilos' || this.node === 'unidades' ? 'corte' : 'raiz'; break;
       case 'cerrar': fx.push(...this.close()); break;
-      case 'k': this.kind = arg as CutKind; if (CUTS[this.kind].unit) { if (this.free(this.kind).length < 2) S('no_hay_otro'); else { this.node = 'unidades'; S('unidades'); } } else { this.node = 'kilos'; S('kilos'); } break;
+      case 'k': this.kind = arg as CutKind; if (CUTS[this.kind].unit) { if (this.free(this.kind).length < 1) S('no_hay_otro'); else { this.node = 'unidades'; S('unidades'); } } else { this.node = 'kilos'; S('kilos'); } break;
       case 'kg': this.kg = Number(arg); if (this.kind === 'matambre') cut('medio'); else { this.node = 'grosor'; S('grosor'); } break;
       case 'g': cut(arg as Thick); break;
       case 'n': { const l = this.free(this.kind).slice(0, Number(arg)); show(l); S('pesa'); for (const o of l) fx.push({ t: 'mostrar', offer: o }); break; }

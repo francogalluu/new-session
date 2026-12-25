@@ -10,8 +10,9 @@ export type Tool = 'pinza' | 'pala' | 'sal' | 'abanico' | 'mano' | 'cuchillo';
 export type View = 'parrilla' | 'brasas' | 'tabla';
 export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad';
 export interface HudCallbacks {
-  onPlay(): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
-  onRestart(): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
+  /** `direct` skips the butcher and cooks the usual order. */
+  onPlay(direct: boolean): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
+  onRestart(shop: boolean): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
@@ -139,7 +140,8 @@ export class Hud {
   private titleMenu(): void {
     this.menuBack = null;
     const nav = h('nav', 'eh-menu',
-      this.menuItem('Jugar', () => this.cb.onPlay()),
+      this.menuItem('Jugar', () => this.cb.onPlay(false)),
+      this.menuItem('Directo al fuego', () => this.cb.onPlay(true)),
       this.menuItem('Ajustes', () => this.settingsMenu(() => this.titleMenu())),
       this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())));
     this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), nav);
@@ -149,7 +151,7 @@ export class Hud {
     this.menuBack = () => this.togglePause(false);
     let sure = false;
     const again = this.menuItem('Empezar de nuevo', () => {
-      if (sure) { this.pause(false); this.cb.onRestart(); return; }
+      if (sure) { this.pause(false); this.cb.onRestart(false); return; }
       sure = true; again.replaceChildren(swoosh(5), lettering('¿Seguro? Se tira todo', 15, 4)); again.setAttribute('aria-label', '¿Seguro? Se tira todo');
     });
     this.side('eh-paused', h('h2', 'eh-h', lettering('Pausa', 17, 3)), h('p', 'eh-motto', 'El fuego te espera. La familia, no tanto.'),
@@ -339,7 +341,7 @@ export class Hud {
       return li;
     });
     const total = h('div', 'eh-total', ring(), lettering(nice(v.total), 17, 9)); total.setAttribute('aria-label', `Nota final: ${nice(v.total)} de 10`);
-    const again = this.btn('eh-item eh-again', 'Otra vez', () => this.cb.onRestart(), swoosh(8), lettering('Otra vez', 16, 8));
+    const again = this.btn('eh-item eh-again', 'Otro domingo', () => this.cb.onRestart(true), swoosh(8), lettering('Otro domingo', 16, 8));
     const h2 = h('h2', 'eh-vh', lettering(v.title ?? 'El vacío del domingo', 15, 5));
     const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), again);
     paper.setAttribute('aria-label', 'Veredicto de la familia');

@@ -62,8 +62,8 @@ export class ShopMats {
       steel: bake(renderer, 2048, 1024, [0.6, 0.3], 0.00035, (p) => {
         const b1 = s(p, [1, 67]).r, b2 = s(p, [2, 131], [0.3, 0.1]).r, b3 = s(p, [3, 251], [0.7, 0.5]).r, br = b1.mul(0.35).add(b2.mul(0.35)).add(b3.mul(0.30)), sm = s(p, [2, 3], [0.2, 0.6]).r, wipe = s(p, [3, 1], [0.8, 0.3]).r;
         const cut = (k: number, o: number, wd: number, m: number) => smoothstep(wd, wd * 0.2, abs(p.y.sub(p.x.mul(k)).sub(o))).mul(smoothstep(0.50, 0.60, s(p, 1, [m, o]).r)), scr = [[0.7, -0.1, 0.0011], [-0.4, 0.6, 0.0009], [1.3, -0.3, 0.0008], [0.15, 0.4, 0.0010], [-0.9, 1.1, 0.0008], [0.3, 0.2, 0.0007], [-0.2, 0.9, 0.0012], [2.1, -0.8, 0.0009]].reduce((q: N, [k, o, w], i) => max(q, cut(k!, o!, w!, i * 0.13)), float(0));
-        const drop = smoothstep(0.20, 0.17, s(p, [2, 1], [0.4, 0.2]).g).mul(smoothstep(0.12, 0.16, s(p, [2, 1], [0.4, 0.2]).g)).mul(smoothstep(0.5, 0.65, sm));
-        return { albedo: vec3(0.57, 0.575, 0.57).mul(mix(float(0.86), 1.08, br)).mul(mix(float(0.93), 1.03, wipe)).mul(drop.mul(0.22).oneMinus()), rough: float(0.27).add(br.sub(0.5).mul(0.16)).add(smoothstep(0.48, 0.70, sm).mul(0.16)).add(drop.mul(0.2)).add(scr.mul(0.15)), metal: float(1), height: br.mul(0.35).sub(scr.mul(0.55)).add(0.5) };
+        const drop = smoothstep(0.20, 0.17, s(p, [18, 9], [0.4, 0.2]).g).mul(smoothstep(0.12, 0.16, s(p, [18, 9], [0.4, 0.2]).g)).mul(smoothstep(0.5, 0.65, sm));
+        return { albedo: vec3(0.57, 0.575, 0.57).mul(mix(float(0.86), 1.08, br)).mul(mix(float(0.985), 1.01, wipe)).mul(drop.mul(0.10).oneMinus()), rough: float(0.27).add(br.sub(0.5).mul(0.16)).add(smoothstep(0.30, 0.80, sm).mul(0.03)).add(drop.mul(0.08)).add(scr.mul(0.15)), metal: float(1), height: br.mul(0.35).sub(scr.mul(0.55)).add(0.5) };
       }),
     };
   }
@@ -108,7 +108,7 @@ export class ShopMats {
   }
   plaster(): THREE.Material { const t = this.m.noise.tile, f = this.m.box(positionWorld, normalWorld), a = texture(t, f.q.mul(0.6)).r, b = texture(t, f.q.mul(9)), c = texture(t, f.q.mul(41)).r, crack = smoothstep(0.016, 0.0, texture(t, f.q.mul(0.42).add(b.ra.sub(0.5).mul(0.02))).b).mul(smoothstep(0.52, 0.66, a)); return this.make({ color: vec3(0.70, 0.675, 0.60).mul(mix(float(0.90), 1.05, a)).mul(mix(float(0.95), 1.04, c)).mul(crack.mul(0.45).oneMinus()), rough: float(0.86), normalW: this.m.perturb(normalWorld, f.T, f.B, vec2(b.r.sub(texture(t, f.q.mul(9).add(vec2(0.01, 0))).r), b.r.sub(texture(t, f.q.mul(9).add(vec2(0, 0.01))).r)).mul(0.8)) }); }
   steel(inCase = false, dirt = 0): THREE.Material {
-    const f = this.m.box(positionWorld, normalWorld), s = this.m.sample(this.tex.steel, f.q.div(vec2(0.6, 0.3))), t = this.m.noise.tile, fine = texture(t, vec2(f.q.x.mul(0.9), f.q.y.mul(61))).r, wipe = smoothstep(0.56, 0.72, texture(t, vec2(f.q.x.mul(1.7).add(f.q.y.mul(0.8)), f.q.y.mul(7.1))).r), spots = smoothstep(0.13, 0.10, texture(t, f.q.mul(4.3)).g).mul(smoothstep(0.55, 0.7, texture(t, f.q.mul(1.1)).r)), n = wipe.mul(0.6).add(spots.mul(0.8)).toVar();
+    const f = this.m.box(positionWorld, normalWorld), s = this.m.sample(this.tex.steel, f.q.div(vec2(0.6, 0.3))), t = this.m.noise.tile, fine = texture(t, vec2(f.q.x.mul(0.9), f.q.y.mul(61))).r, wipe = smoothstep(0.45, 0.80, texture(t, vec2(f.q.x.mul(0.35), f.q.y.mul(9.1))).r), spots = smoothstep(0.13, 0.10, texture(t, f.q.mul(17)).g).mul(smoothstep(0.55, 0.7, texture(t, f.q.mul(2.3)).r)), n = wipe.mul(0.35).add(spots.mul(0.5)).toVar(); // brushed sheet: everything runs along the grain, or it reads as marble
     return this.make({ color: s.color.mul(mix(float(0.88), 1.08, fine)).mul(n.mul(0.10 + dirt * 0.18).oneMinus()), rough: s.rough.add(n.mul(0.10 + dirt * 0.16)).sub(0.03), metal: float(1), normalW: this.m.perturb(normalWorld, f.T, f.B, s.nxy, 0.8) }, inCase);
   }
   /** Sprayed enamel on sheet metal. `chips` 0..1 sets how much of the paint is gone, `where` weighs it (edges, kicked bottoms). `juice`: thin pink wetness left under meat. */

@@ -18,7 +18,7 @@ export interface PostOpts { quality: Quality; }
 export class Post {
   readonly pipeline: THREE.RenderPipeline;
   readonly focus: N = uniform(1.15); readonly focusRange: N = uniform(1.1); readonly bokeh: N = uniform(2.4);
-  readonly exposure: N = uniform(1.38); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); readonly sharp: N = uniform(1.1);
+  readonly exposure: N = uniform(1.52); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); readonly sharp: N = uniform(1.1);
   readonly sceneViewZ: N; readonly prePass: N;
   private scenePass: N; private vfxPass: N; private aoNode: N; /** Bounce light strength, high preset only. */ readonly gi: N = uniform(1);
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
@@ -66,7 +66,8 @@ export class Post {
     // AgX bleaches saturated fire to salmon. Whatever is strongly orange in linear light keeps its hue instead, one channel at a time, like film overexposing a flame
     const fire = smoothstep(0.55, 2.6, out.r.sub(out.b.mul(1.6))), film = tsl.sRGBTransferOETF(vec3(1).sub(tsl.exp(out.max(0).mul(-0.95)))) as N;
     let ldr: N = mix(renderOutput(vec4(out, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, film, fire);
-    const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.04); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.17); ldr = ldr.mul(mix(vec3(0.985, 0.995, 1.015), vec3(1.006, 1.0, 0.988), smoothstep(0.05, 0.7, l)));
+    // AgX alone is a flat log look: the grade restores the black of iron and the red of meat (gamma, saturation, S-curve in display space)
+    ldr = ldr.clamp(0, 1).pow(vec3(1.12)); const l = luminance(ldr); ldr = mix(vec3(l), ldr, 1.17).clamp(0, 1); ldr = mix(ldr, ldr.mul(ldr).mul(float(3).sub(ldr.mul(2))), 0.46); ldr = ldr.mul(mix(vec3(0.985, 0.995, 1.015), vec3(1.006, 1.0, 0.988), smoothstep(0.05, 0.7, l)));
     const g = rand(U.add(fract(time.mul(0.731)))).add(rand(U.mul(1.37).add(fract(time.mul(0.377))))).sub(1); ldr = ldr.add(g.mul(mix(float(0.017), 0.007, l))).mul(this.fade);
     this.pipeline.outputNode = vec4(ldr.clamp(0, 1), 1); this.pipeline.outputColorTransform = false; void dot; void denoise;
   }

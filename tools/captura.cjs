@@ -8,11 +8,13 @@ exports.open = async (query, w, h) => {
   await p.goto(`http://localhost:${PORT}/?captura=1&${query}`); await p.waitForFunction('window.listo===true', null, { timeout: 240000 }); return { b, p };
 };
 exports.frames = (p, n, dt = 1 / 30) => p.evaluate(async ([n, dt]) => { const T = []; for (let i = 0; i < n; i++) { const t = performance.now(); await window.asador.frame(dt); T.push(Math.round(performance.now() - t)); } return T.join(' '); }, [n, dt]);
+// `correr(n)` inside the extra js lets hands and springs settle without drawing: ...;correr(30)
+const CORRER = 'window.correr=async(n=30,dt=1/30)=>{for(let i=0;i<n;i++)await asador.frame(dt,false)}';
 // `corte` as extra js: lays the meat on the board, rests it and cuts it open
-const CORTE = `(async()=>{const a=window.asador,g=a.game;g.aim(0.9,0.9);g.pose.place='tabla';g.pose.x=1.03;g.pose.z=0.05;g.sx.set(1.03);g.sz.set(0.05);g.wasCooked=true;g.placedReal=100;g.sendPose('tabla');for(let i=0;i<40;i++)await a.frame(0.1,false);g.view3='tabla';g.setTool('cuchillo');g.cut(g.hit.clone().set(1.05,1,0.05));await new Promise(r=>setTimeout(r,500));for(let i=0;i<20;i++)await a.frame(0.1,false)})()`;
+const CORTE = `(async()=>{const a=window.asador,g=a.game,c=g.cuts.find(q=>q.pose.place==='parrilla')??g.cuts[0];g.start();for(const q of g.cuts)if(q!==c&&q.pose.x>0.8&&q.pose.x<1.3){q.pose.x=1.5;q.snap()}g.setView('tabla');g.aim(0,0);c.pose.x=1.03;c.pose.z=0.05;c.cooked=true;c.grilled=150;g.sendPose(c,'tabla');c.pose.place='tabla';c.snap();for(let i=0;i<40;i++)await a.frame(0.1,false);g.setTool('cuchillo');for(let i=0;i<10;i++)await a.frame(0.1,false);g.cut();await new Promise(r=>setTimeout(r,300));for(let i=0;i<20;i++)await a.frame(0.1,false)})()`;
 if (require.main === module) (async () => {
   // spec: name=estado/camara[/frames[/extra js]], several shots share one page load (shader compilation dominates)
-  const [query, w, h, ...specs] = process.argv.slice(2), t0 = Date.now(), el = () => ((Date.now() - t0) / 1000).toFixed(0) + 's', { b, p } = await exports.open(query, +w, +h); console.log('abierto', el());
+  const [query, w, h, ...specs] = process.argv.slice(2), t0 = Date.now(), el = () => ((Date.now() - t0) / 1000).toFixed(0) + 's', { b, p } = await exports.open(query, +w, +h); await p.evaluate(CORRER); console.log('abierto', el());
   let last = ''; for (const sp of specs) {
     const eq = sp.indexOf('='), name = sp.slice(0, eq), [estado, camara, n = 6, js] = sp.slice(eq + 1).split('/');
     await p.evaluate(async ([e, c, js]) => { if (e) await window.asador.preset(e); window.asador.camera(c); if (js) await (0, eval)(js); }, [estado === last ? '' : estado, camara, js === 'corte' ? CORTE : js]); last = estado;

@@ -2,7 +2,7 @@
 import type { CutSpec } from '../shared/cuts';
 import { canTrim, isOld } from './stock';
 
-const fem = (s: CutSpec): boolean => s.kind === 'tira' || s.kind === 'morcilla' || s.kind === 'molleja' || s.kind === 'provoleta';
+export const fem = (s: Pick<CutSpec, 'kind'>): boolean => s.kind === 'tira' || s.kind === 'morcilla' || s.kind === 'molleja' || s.kind === 'provoleta';
 const a = (s: CutSpec, m: string, f: string): string => (fem(s) ? f : m);
 export function thicknessWords(s: CutSpec): string {
   const c = s.thickness * 100;

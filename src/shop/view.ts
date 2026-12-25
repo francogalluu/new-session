@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from '../render/tsl';
 import type { Materials } from '../render/materials';
-import { MeatView } from '../render/meat';
+import { MeatView, type MeatKit } from '../render/meat';
 import { Post, type Quality } from '../render/post';
 import { Rng } from '../shared/rng';
 import { bakeGrid, proxyQuads } from './gi';
@@ -52,7 +52,7 @@ export class ShopView implements Stage {
     const g = buildGoods(v.L, v.props); v.spots = g.spots; v.world.add(g.mesh); await p(0.58);
     v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); v.bag(); await p(0.66);
     v.stockUp(makeStock(opts.seed)); await p(0.82);
-    v.post = new Post(renderer, v.scene, v.camera, quality); v.post.build(new THREE.Scene(), v.camera, mats.noise, v.time); v.post.haze.value = 0; v.post.exposure.value = 1.42; v.post.focus.value = 1.95; v.post.focusRange.value = 2.6; v.post.bokeh.value = 1.5; if (v.post.gi) v.post.gi.value = 0.6;
+    v.post = new Post(renderer, v.scene, v.camera, quality); v.post.build(new THREE.Scene(), v.camera, mats.noise, v.time); v.post.haze.value = 0; v.post.exposure.value = 1.36; v.post.focus.value = 1.95; v.post.focusRange.value = 2.6; v.post.bokeh.value = 1.5; if (v.post.gi) v.post.gi.value = 0.6;
     v.pose(0); await v.post.compile(); await p(1); return v;
   }
   private lights(): void {
@@ -76,10 +76,17 @@ export class ShopView implements Stage {
     const by = new Map<string, Offer[]>(); for (const o of stock) by.set(o.spec.kind, [...(by.get(o.spec.kind) ?? []), o]);
     for (const [kind, l] of by) slots(kind as Offer['spec']['kind'], l.length).forEach((s, i) => { this.addItem(l[i]!, new THREE.Vector3(s.x, deckY(s.z), s.z), s.yaw); });
   }
+  /** Another Sunday: fresh trays, new prices on the board and the tags. */
+  restock(seed: number): void {
+    for (const id of [...this.items.keys()]) this.removeOffer(id); this.acts = []; this.held = []; this.heldCb = null; this.load = 0; this.parcel.visible = false; this.setBag(0); this.station = 'mostrador'; this.zooming = false; this.hot = null; this.glow = 0;
+    const a = makeAtlas(makePrices(seed), seed); this.L.tex.image = a.tex.image; this.L.tex.needsUpdate = true; a.tex.dispose(); this.stockUp(makeStock(seed)); this.pose(0);
+  }
+  private meatKit?: MeatKit;
   private addItem(o: Offer, home: THREE.Vector3, yaw: number): Item {
-    const m = new MeatView(this.renderer, this.mats, this.time, o.spec), pivot = new THREE.Group(), sl = this.S.sceneLights; for (const x of m.group.children.slice(1)) if ((x as THREE.Mesh).isMesh) x.visible = false;
-    m.group.traverse((x) => { const q = x as THREE.Mesh; if (!q.isMesh) return; for (const k of Array.isArray(q.material) ? q.material : [q.material]) this.S.indoor(k, true, sl); q.geometry.computeBoundingSphere(); q.geometry.boundingSphere!.radius += 0.02; q.frustumCulled = true; });
-    m.place(0, 0, 0, 0, 0, 0); pivot.add(m.group); pivot.position.copy(home); pivot.rotation.set(Math.atan2(CASE.deckB - CASE.deckF, CASE.zf - 0.06 - CASE.zb), yaw, 0); this.world.add(pivot);
+    const m = new MeatView(this.renderer, this.mats, this.time, o.spec, this.meatKit), pivot = new THREE.Group(); if (!this.meatKit) { this.meatKit = m.kit; for (const k of m.kit.all) this.S.indoor(k, true, this.S.sceneLights); } for (const x of m.group.children.slice(1)) if ((x as THREE.Mesh).isMesh) x.visible = false;
+    m.group.traverse((x) => { const q = x as THREE.Mesh; if (!q.isMesh) return; q.geometry.computeBoundingSphere(); q.geometry.boundingSphere!.radius += 0.02; q.frustumCulled = true; });
+    const red = (o.spec.kind === 'vacio' || o.spec.kind === 'matambre') && o.id % 3 !== 0; m.place(0, 0, red ? 1 : 0, 0, 0, 0); // a butcher shows the red side
+    pivot.add(m.group); pivot.position.copy(home); pivot.rotation.set(Math.atan2(CASE.deckB - CASE.deckF, CASE.zf - 0.06 - CASE.zb), yaw, 0); this.world.add(pivot);
     const it: Item = { offer: o, m, pivot, home, from: home.clone(), yaw, lift: 0, state: 'bandeja' }; this.items.set(o.id, it); return it;
   }
   /** A piece cut on request: appears on the scale's side of the block, made for the occasion. */

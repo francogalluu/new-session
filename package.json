@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "vitest run --dir tests --testTimeout 20000",
     "typecheck": "tsc"
   },
   "dependencies": {

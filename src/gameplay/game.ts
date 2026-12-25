@@ -82,8 +82,8 @@ export class Game {
   private act(a: string): void { this.acts.push(a); this.lastAct = this.realT; }
 
   // ------------------------------------------------------------ verbs
-  start(): void { if (this.phase === 'titulo') { this.phase = 'previa'; this.setView(this.cold ? 'brasas' : 'tabla'); } else this.setView('parrilla'); this.setTool('pinza'); this.hud.play(); this.hud.setSpeed(this.speed); }
-  setTool(t: Tool): void { if (this.held) this.drop(); this.handT = -1; this.tool = t; this.hud.setTool(t); this.audio?.play('click'); const w = TOOL_VIEW[t]; if (w && w !== this.view3) this.setView(w); else if (this.rig.shot === 'corte') this.setView(this.view3); this.lastRake = null; }
+  start(): void { this.setTool('pinza'); if (this.phase === 'titulo') { this.phase = 'previa'; this.setView(this.cold ? 'brasas' : 'tabla'); } else this.setView('parrilla'); this.hud.play(); this.hud.setSpeed(this.speed); }
+  setTool(t: Tool): void { if (this.held) this.drop(); this.handT = -1; this.tool = t; this.hud.setTool(t); this.audio?.play('click'); const w = TOOL_VIEW[t] ?? (this.view3 === 'brasas' ? 'parrilla' : undefined); if (w && w !== this.view3) this.setView(w); else if (this.rig.shot === 'corte') this.setView(this.view3); this.lastRake = null; }
   setView(w: ViewName): void { this.view3 = w; this.rig.shot = w; this.hud.setView(w); }
   crank(dh: number): void { const h = clamp(this.grillH + dh, GRILL.minH, GRILL.maxH); if (h === this.grillH) return; this.acts.push(h > this.grillH ? 'crank_up' : 'crank_down'); this.lastAct = this.realT; this.grillH = h; this.sim.send({ t: 'grill', h }); this.audio?.play('manivela', 0.69, 1.4, 0.3, 0.7); }
   /** Nothing burns and there is no glow left. */
@@ -177,7 +177,7 @@ export class Game {
 
   // ------------------------------------------------------------ frame
   /** A short answer to something the player just tried; the tutorial waits for it. */
-  private note(t: string): void { this.hint(null); this.hint(t); this.noteT = this.realT + 3.2; }
+  note(t: string): void { this.hint(null); this.hint(t); this.noteT = this.realT + 3.2; }
   private hint(t: string | null): void { if (this.realT < this.noteT) return; const k = t ?? ''; if (k !== this.hintKey) { this.hintKey = k; this.hud.hint(t); } }
   /** One line: the most urgent thing first. */
   private advice(s: Snapshot): string | null {

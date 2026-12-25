@@ -8,10 +8,12 @@ import type { SimEvent, Snapshot } from '../shared/protocol';
 import { clamp, lerp, Rng, smooth, vnoise3 } from '../shared/rng';
 import * as A from './ambience';
 import * as B from './banks';
+import * as C from './shop';
 import { db } from './dsp';
 
 /** 'girar' lasts 0.7 s and the meat lands 0.36 s in. 'manivela' covers 0.5 s of cranking and 'pala' one push: calling them every frame while the tool moves is fine. */
-export type OneShot = 'manivela' | 'pala' | 'tenazas' | 'apoyar' | 'girar' | 'sal' | 'cuchillo' | 'soplar' | 'crujido' | 'llamarada' | 'gota' | 'aplauso' | 'click' | 'leno';
+export type OneShot = 'manivela' | 'pala' | 'tenazas' | 'apoyar' | 'girar' | 'sal' | 'cuchillo' | 'soplar' | 'crujido' | 'llamarada' | 'gota' | 'aplauso' | 'click' | 'leno'
+  | 'timbre' | 'cortina' | 'papel' | 'bolsa' | 'sierra' | 'balanza' | 'plata' | 'gato' | 'paso';
 type Bank = OneShot | 'chispa' | 'chirrido' | 'derrumbe';
 
 interface ShotSpec { gain: number; prio: number; gap: number; send: number; jitter: number; n: number; half?: true; make: (r: Rng, sr: number) => Float32Array; }
@@ -34,6 +36,15 @@ const SHOTS: Record<Bank, ShotSpec> = {
   chispa: { gain: -15, prio: 0, gap: 0.02, send: 0.25, jitter: 0.15, n: 6, make: B.chispa },
   chirrido: { gain: -7, prio: 4, gap: 0.3, send: 0.12, jitter: 0.05, n: 2, make: B.chirrido },
   derrumbe: { gain: -7, prio: 2, gap: 0.2, send: 0.35, jitter: 0.1, n: 2, make: B.derrumbe },
+  timbre: { gain: -9, prio: 3, gap: 1, send: 0.5, jitter: 0.01, n: 1, make: C.timbre },
+  cortina: { gain: -7, prio: 3, gap: 0.8, send: 0.3, jitter: 0.05, n: 1, half: true, make: C.cortina },
+  papel: { gain: -9, prio: 3, gap: 0.4, send: 0.2, jitter: 0.06, n: 3, make: C.papel },
+  bolsa: { gain: -7, prio: 3, gap: 0.15, send: 0.2, jitter: 0.08, n: 3, half: true, make: C.bolsa },
+  sierra: { gain: -6, prio: 4, gap: 0.8, send: 0.35, jitter: 0.03, n: 1, make: C.sierra },
+  balanza: { gain: -7, prio: 3, gap: 0.3, send: 0.35, jitter: 0.03, n: 2, make: C.balanza },
+  plata: { gain: -7, prio: 4, gap: 0.8, send: 0.35, jitter: 0.02, n: 1, make: C.plata },
+  gato: { gain: -10, prio: 3, gap: 1.2, send: 0.1, jitter: 0.05, n: 2, half: true, make: C.gato },
+  paso: { gain: -9, prio: 2, gap: 0.5, send: 0.3, jitter: 0.06, n: 2, half: true, make: C.paso },
 };
 const MAX_VOICES = 26;
 /** Backyard level over the kitchen. */

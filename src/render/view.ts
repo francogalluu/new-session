@@ -8,7 +8,7 @@ import { TABLE } from '../config/layout';
 import { sunPenumbra } from './sunshadow';
 import { Hands } from './hands';
 import { EmberBed } from './embers';
-import { MeatView } from './meat';
+import { MeatView, type MeatKit } from './meat';
 import { Post, type Quality } from './post';
 import { Vfx } from '../vfx/vfx';
 import type { Snapshot } from '../shared/protocol';
@@ -44,11 +44,12 @@ export class View {
     return v;
   }
   /** First piece of the run; most debug tools only care about one. */
+  private meatKit?: MeatKit;
   get meat(): MeatView { return this.meats.values().next().value!; }
   /** Replaces the meat of the run. All cuts share their shaders, so this costs baking, not compiling. */
   setPieces(pieces: Piece[]): void {
     for (const m of this.meats.values()) m.dispose(); this.meats.clear();
-    for (const p of pieces) { const m = new MeatView(this.renderer, this.mats, this.time, p.spec); this.meats.set(p.id, m); this.scene.add(m.group); }
+    for (const p of pieces) { const m = new MeatView(this.renderer, this.mats, this.time, p.spec, this.meatKit); this.meatKit = m.kit; this.meats.set(p.id, m); this.scene.add(m.group); }
   }
   /** What the counter really has around it: the finished yard photographed in all directions, so reflections and fill light show this wall, this lawn and this sky. */
   private surroundings(): void {

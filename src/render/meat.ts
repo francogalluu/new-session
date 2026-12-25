@@ -7,27 +7,42 @@ import { VACIO } from '../shared/vacio';
 import { boneAt, fatAt, outline, type CutSpec } from '../shared/cuts';
 import { LOOKS } from './looks';
 import type { MeatSnap, VoxAnswer } from '../shared/protocol';
-const { attribute, texture, texture3D, uv, vec2, vec3, vec4, float, mix, smoothstep, positionGeometry, positionLocal, normalLocal, normalGeometry, uniform, modelWorldMatrix, Fn, max, abs, step, length, positionWorld, sin, fract, floor, cross } = tsl;
+const { attribute, texture: rawTexture, texture3D: rawTexture3D, uv, vec2, vec3, vec4, float, mix, smoothstep, positionGeometry, positionLocal, normalLocal, normalGeometry, uniform, modelWorldMatrix, Fn, max, abs, step, length, positionWorld, sin, fract, floor, cross } = tsl;
+
+/** A texture that changes from piece to piece: one binding, looked up in the piece that is being drawn. */
+interface Slot { base: N; get: (v: MeatView) => THREE.Texture; }
+const isSlot = (t: unknown): t is Slot => !!t && !(t as THREE.Texture).isTexture && 'base' in (t as object);
+const owner = (o: THREE.Object3D | null): MeatView | undefined => o?.userData.meat as MeatView | undefined;
+const sampler = (raw: (t: N, uv?: N) => N) => (t: THREE.Texture | Slot, q?: N): N => (isSlot(t) ? t.base.sample(q).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => { const v = owner(object); return v && t.get(v); }) : raw(t, q));
+const texture = sampler(rawTexture), texture3D = sampler(rawTexture3D);
+/** Per-piece number or vector. */
+interface Val<T = number> { value: T; }
+const val = <T>(value: T): N => ({ value } satisfies Val<T>);
+
+/**
+ * The materials of every piece in a scene. Built once: each graph takes seconds to turn into a shader, and a table full of meat used to do it for every piece and every pass.
+ * What differs between pieces is read, when each one is drawn, from the MeatView in `object.userData.meat`.
+ */
+export interface MeatKit { skin: THREE.Material; section: THREE.Material; puddle: THREE.Material; knot: THREE.Material; string: THREE.Material; dish: THREE.Material; all: THREE.Material[]; }
 
 /** Everything visible here is a function of solver output (skinA/skinB/voxels) and of the cut's own fat fields. */
 export class MeatView {
   readonly group = new THREE.Group();           // world pose
   readonly body = new THREE.Group();            // flip + thickness offset
   private skinA: THREE.DataTexture; private skinB: THREE.DataTexture; private vox: THREE.Data3DTexture;
-  /** Everything that differs between pieces is a uniform or a texture, so all cuts share one compiled shader. */
   private U: Record<string, N>;
-  private shrink = uniform(1); private plump = uniform(1); private curl = uniform(0); private flipSign = uniform(1); private rug = uniform(0.4); private glow = uniform(0); private spillK = uniform(0); private spillX = uniform(0);
+  private shrink = val(1); private plump = val(1); private curl = val(0); private flipSign = val(1); private rug = val(0.4); private glow = val(0); private spillK = val(0); private spillX = val(0);
   /** Soft body, first mode only: droop away from the grip, along world down seen from the turning body, and the squash of a landing. */
-  private hang = uniform(0); private gripX = uniform(0); private down = uniform(new THREE.Vector2(1, 0)); private squash = uniform(0);
-  private cutX = uniform(10); private melt = uniform(0); private burst = uniform(0); private toast = uniform(0); private time: N;
+  private hang = val(0); private gripX = val(0); private down = val(new THREE.Vector2(1, 0)); private squash = val(0);
+  private cutX = val(10); private melt = val(0); private burst = val(0); private toast = val(0); private time!: N;
   readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = [];
   private detail: [Baked, Baked]; readonly thickness: number;
-  cutAmount = 0; private cutAt: number | null = null; private mat: THREE.Material; private sectionMat: THREE.Material;
+  cutAmount = 0; private cutAt: number | null = null; readonly kit: MeatKit; private cutSide!: N;
 
-  constructor(renderer: THREE.WebGPURenderer, private mats: Materials, time: N, readonly spec: CutSpec = VACIO) {
+  constructor(renderer: THREE.WebGPURenderer, private mats: Materials, time: N, readonly spec: CutSpec = VACIO, kit?: MeatKit) {
     this.time = time; const { sw, sh, vx, vy, vz } = spec.res, look = LOOKS[spec.kind], yellow = spec.kind === 'vacio' || spec.kind === 'tira' || spec.kind === 'matambre' ? spec.fatHue : 0.35;
-    const v2 = (x: number, y: number) => uniform(new THREE.Vector2(x, y)), v3 = (c: readonly number[]) => uniform(new THREE.Vector3(c[0], c[1], c[2])), hue = (c: readonly number[]) => v3([c[0]!, c[1]! * (1.05 - 0.14 * yellow), c[2]! * (1.22 - 0.63 * yellow)]);
-    this.U = { size: v2(spec.length, spec.width), scale: v2(spec.length / 0.44, spec.width / 0.25), off: v2((spec.seed * 0.137) % 1 * (spec === VACIO ? 0 : 1), (spec.seed * 0.0731) % 1 * (spec === VACIO ? 0 : 1)), cell: v2(1 / sw, 1 / sh), casing: uniform(look.casing), bone: uniform(spec.bones ? look.bone : 0), relief: uniform(look.relief), cheese: uniform(spec.kind === 'provoleta' ? 1 : 0),
+    const v2 = (x: number, y: number) => val(new THREE.Vector2(x, y)), v3 = (c: readonly number[]) => val(new THREE.Vector3(c[0], c[1], c[2])), hue = (c: readonly number[]) => v3([c[0]!, c[1]! * (1.05 - 0.14 * yellow), c[2]! * (1.22 - 0.63 * yellow)]);
+    this.U = { size: v2(spec.length, spec.width), scale: v2(spec.length / 0.44, spec.width / 0.25), off: v2((spec.seed * 0.137) % 1 * (spec === VACIO ? 0 : 1), (spec.seed * 0.0731) % 1 * (spec === VACIO ? 0 : 1)), cell: v2(1 / sw, 1 / sh), casing: val(look.casing), bone: val(spec.bones ? look.bone : 0), relief: val(look.relief), cheese: val(spec.kind === 'provoleta' ? 1 : 0),
       rawM0: v3(look.rawM0), rawM1: v3(look.rawM1), rawF0: hue(look.rawF0), rawF1: hue(look.rawF1), sil: v3(look.sil), greyM0: v3(look.greyM0), greyM1: v3(look.greyM1), greyF0: v3(look.greyF0), greyF1: v3(look.greyF1), b1M: v3(look.b1M), b2M: v3(look.b2M), b1F: v3(look.b1F), b2F: v3(look.b2F),
       in0: v3(look.inside[0]), in1: v3(look.inside[1]), in2: v3(look.inside[2]), in3: v3(look.inside[3]), in4: v3(look.inside[4]), inF: v3(look.insideFat) };
     const mk = () => { const t = new THREE.DataTexture(new Uint8Array(sw * sh * 2 * 4), sw, sh * 2); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
@@ -35,11 +50,23 @@ export class MeatView {
     this.vox = new THREE.Data3DTexture(new Uint8Array(vx * vy * vz * 4), vx, vy, vz);
     this.vox.format = THREE.RGBAFormat; this.vox.minFilter = this.vox.magFilter = THREE.LinearFilter; this.vox.unpackAlignment = 1; this.vox.needsUpdate = true;
     const field = meatFieldTexture(spec); this.detail = [this.bakeFace(renderer, field, 0), this.bakeFace(renderer, field, 1)]; for (const d of this.detail) for (const x of [d.a, d.n]) x.wrapS = x.wrapT = THREE.MirroredRepeatWrapping;
-    const small = spec.length < 0.25, { geo, maxT } = meatGeometry(spec, small ? 28 : 64, small ? 112 : 240); this.thickness = maxT; this.U.th = uniform(maxT);
-    this.mat = this.material(1); this.sectionMat = this.section();
-    this.mesh = new THREE.Mesh(geo, this.mat); this.half = new THREE.Mesh(geo, this.material(-1));
+    const small = spec.length < 0.25, { geo, maxT } = meatGeometry(spec, small ? 28 : 64, small ? 112 : 240); this.thickness = maxT; this.U.th = val(maxT);
+    this.kit = kit ?? this.makeKit();
+    this.mesh = this.part(geo, this.kit.skin); this.half = this.part(geo, this.kit.skin); this.half.userData.half = -1;
     for (const m of [this.mesh, this.half]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.body.add(m); }
     this.half.visible = false; this.group.add(this.body, this.puddle()); if (this.U.casing.value && spec.kind !== 'provoleta') this.knots(); if (spec.kind === 'provoleta') this.makeDish();
+  }
+
+  private part(g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh { const o = new THREE.Mesh(g, m); o.userData.meat = this; return o; }
+  /** The shared graphs, written against a stand-in whose fields are nodes that look the real piece up at draw time. */
+  private makeKit(): MeatKit {
+    const live = (first: unknown, get: (v: MeatView) => unknown): N => (uniform(first as number) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => { const v = owner(object); return v && get(v); });
+    const T = Object.create(MeatView.prototype) as MeatView, W = T as unknown as Record<string, unknown>, self = this as unknown as Record<string, Val>;
+    for (const k of ['shrink', 'plump', 'curl', 'flipSign', 'rug', 'glow', 'spillK', 'spillX', 'hang', 'gripX', 'down', 'squash', 'cutX', 'melt', 'burst', 'toast']) W[k] = live(self[k]!.value, (v) => (v as unknown as Record<string, Val>)[k]!.value);
+    const U: Record<string, N> = {}; for (const k of Object.keys(this.U)) U[k] = live(this.U[k].value, (v) => v.U[k].value);
+    const slot = (raw: (t: N) => N, get: Slot['get']): Slot => { const base = raw(get(this)); base.mergeable = false; return { base, get }; }, face = (i: 0 | 1) => ({ a: slot(rawTexture, (v) => v.detail[i].a), n: slot(rawTexture, (v) => v.detail[i].n) });
+    Object.assign(W, { U, mats: this.mats, time: this.time, spec: this.spec, detail: [face(0), face(1)], skinA: slot(rawTexture, (v) => v.skinA), skinB: slot(rawTexture, (v) => v.skinB), vox: slot(rawTexture3D, (v) => v.vox), cutSide: (uniform(1) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.half as number | undefined) ?? 1) });
+    const [knot, string] = T.knotMats(), k = { skin: T.material(), section: T.section(), puddle: T.puddleMat(), knot, string, dish: T.dishMat() }; return { ...k, all: Object.values(k) };
   }
 
   /** Per-face detail: muscle fibre bundles, silver skin, fat lobules. r=fat, g=fibre tone, b=membrane; normal from height. */
@@ -86,33 +113,39 @@ export class MeatView {
 
   /** Twisted ends tied with cotton string. */
   private ends: THREE.Group[] = []; private dish: THREE.Group | null = null;
+  private knotMats(): [THREE.Material, THREE.Material] { const m = this.mats; return [m.make({ color: mix(this.U.rawM1, this.U.b2M, this.toast), rough: float(0.45), coat: float(0.5), coatRough: float(0.22) }), m.make({ color: mix(vec3(0.62, 0.57, 0.47), vec3(0.10, 0.060, 0.032), this.toast.mul(texture(m.noise.tile, positionGeometry.xy.mul(40)).r.add(0.4)).clamp(0, 1)), rough: float(0.95) })]; }
   private knots(): void {
-    const m = this.mats, dark = this.spec.kind === 'morcilla', skin = m.make({ color: mix(this.U.rawM1, this.U.b2M, this.toast), rough: float(0.45), coat: float(0.5), coatRough: float(0.22) }), str = m.make({ color: mix(vec3(0.62, 0.57, 0.47), vec3(0.10, 0.060, 0.032), this.toast.mul(texture(m.noise.tile, positionGeometry.xy.mul(40)).r.add(0.4)).clamp(0, 1)), rough: float(0.95) });
+    const { knot: skin, string: str } = this.kit;
     const R = this.spec.thickness * 0.5, pinch = new THREE.LatheGeometry([[0.55, -0.010], [0.36, -0.004], [0.17, 0.0005], [0.10, 0.003], [0.13, 0.006], [0.19, 0.0105], [0.15, 0.0135], [0.0, 0.0125]].map(([r, y]) => new THREE.Vector2(r! * R, y!)), 14); { const P = pinch.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), y = P.getY(i), k = 1 + (y > 0 ? 0.35 : 0.14) * Math.sin(a * 5 + y * 260); P.setXYZ(i, P.getX(i) * k, y, P.getZ(i) * k * (y > 0.004 ? 0.55 : 1)); } pinch.computeVertexNormals(); }
     for (const s of [-1, 1]) {
-      const g = new THREE.Group(), a = new THREE.Mesh(pinch, skin); g.add(a); for (const y of [0.0022, 0.0040]) { const r = new THREE.Mesh(new THREE.TorusGeometry(R * 0.15, 0.00085, 6, 18).rotateX(Math.PI / 2), str); r.position.y = y; r.rotation.z = (y - 0.003) * 90; g.add(r); }
-      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(R * 0.15, 0.003, 0), new THREE.Vector3(R * 0.32, 0.008, 0.003), new THREE.Vector3(R * 0.5, 0.014, -0.002 * s), new THREE.Vector3(R * 0.42, 0.022, 0.002)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 14, 0.0007, 5), str));
-      g.rotation.z = -s * Math.PI / 2; g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); void dark; this.ends.push(g); this.body.add(g);
+      const g = new THREE.Group(), a = this.part(pinch, skin); g.add(a); for (const y of [0.0022, 0.0040]) { const r = this.part(new THREE.TorusGeometry(R * 0.15, 0.00085, 6, 18).rotateX(Math.PI / 2), str); r.position.y = y; r.rotation.z = (y - 0.003) * 90; g.add(r); }
+      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(R * 0.15, 0.003, 0), new THREE.Vector3(R * 0.32, 0.008, 0.003), new THREE.Vector3(R * 0.5, 0.014, -0.002 * s), new THREE.Vector3(R * 0.42, 0.022, 0.002)]); g.add(this.part(new THREE.TubeGeometry(c, 14, 0.0007, 5), str));
+      g.rotation.z = -s * Math.PI / 2; g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); this.ends.push(g); this.body.add(g);
     }
   }
   /** Cast-iron provoletera with two lugs. The cheese turns over inside it; the dish stays put. */
+  private dishMat(): THREE.Material {
+    const m = this.mats, R = this.U.size.x.mul(0.5).add(0.006);
+    const p = positionGeometry, t = m.noise.tile, gr = texture(t, p.xz.mul(26)).r, big = texture(t, p.xz.mul(4).add(p.y.mul(3))).r, inside = smoothstep(R.add(0.0045), R.add(0.002), length(p.xz)).mul(smoothstep(0.003, 0.0045, p.y)), oil = inside.mul(smoothstep(0.35, 0.6, big)), f = m.box(positionWorld, tsl.normalWorld);
+    return m.make({ color: mix(vec3(0.030, 0.027, 0.025), vec3(0.075, 0.062, 0.052), gr.mul(big).mul(1.8).clamp(0, 1)).mul(oil.mul(0.45).oneMinus()), rough: mix(float(0.62), 0.24, oil).add(gr.sub(0.5).mul(0.25)), metal: float(0.35), normalW: m.perturb(tsl.normalWorld, f.T, f.B, vec2(gr.sub(texture(t, p.xz.mul(26).add(vec2(0.006, 0))).r), gr.sub(texture(t, p.xz.mul(26).add(vec2(0, 0.006))).r)).mul(2.2)) });
+  }
   private makeDish(): void {
-    const m = this.mats, R = this.spec.length * 0.5 + 0.006, g = new THREE.Group(), pts = [[0, 0.0045], [R - 0.004, 0.0045], [R + 0.001, 0.007], [R + 0.004, 0.022], [R + 0.0055, 0.0235], [R + 0.008, 0.022], [R + 0.005, 0.004], [R - 0.001, 0], [0, 0]].map(([r, y]) => new THREE.Vector2(r!, y!));
-    const p = positionGeometry, t = m.noise.tile, gr = texture(t, p.xz.mul(26)).r, big = texture(t, p.xz.mul(4).add(p.y.mul(3))).r, inside = smoothstep(R + 0.0045, R + 0.002, length(p.xz)).mul(smoothstep(0.003, 0.0045, p.y)), oil = inside.mul(smoothstep(0.35, 0.6, big)), f = m.box(positionWorld, tsl.normalWorld);
-    const iron = m.make({ color: mix(vec3(0.030, 0.027, 0.025), vec3(0.075, 0.062, 0.052), gr.mul(big).mul(1.8).clamp(0, 1)).mul(oil.mul(0.45).oneMinus()), rough: mix(float(0.62), 0.24, oil).add(gr.sub(0.5).mul(0.25)), metal: float(0.35), normalW: m.perturb(tsl.normalWorld, f.T, f.B, vec2(gr.sub(texture(t, p.xz.mul(26).add(vec2(0.006, 0))).r), gr.sub(texture(t, p.xz.mul(26).add(vec2(0, 0.006))).r)).mul(2.2)) });
-    const add = (o: THREE.BufferGeometry, x = 0, y = 0) => { const q = new THREE.Mesh(o, iron); q.position.set(x, y, 0); q.castShadow = q.receiveShadow = true; g.add(q); };
+    const iron = this.kit.dish, R = this.spec.length * 0.5 + 0.006, g = new THREE.Group(), pts = [[0, 0.0045], [R - 0.004, 0.0045], [R + 0.001, 0.007], [R + 0.004, 0.022], [R + 0.0055, 0.0235], [R + 0.008, 0.022], [R + 0.005, 0.004], [R - 0.001, 0], [0, 0]].map(([r, y]) => new THREE.Vector2(r!, y!));
+    const add = (o: THREE.BufferGeometry, x = 0, y = 0) => { const q = this.part(o, iron); q.position.set(x, y, 0); q.castShadow = q.receiveShadow = true; g.add(q); };
     add(new THREE.LatheGeometry(pts, 72)); for (const s of [-1, 1]) add(new THREE.TorusGeometry(0.013, 0.0038, 10, 24, Math.PI).rotateX(Math.PI / 2).rotateY(s > 0 ? -Math.PI / 2 : Math.PI / 2).scale(1.1, 0.8, 1.35), s * (R + 0.005), 0.019);
     this.dish = g; this.group.add(g);
   }
-  dispose(): void { this.group.removeFromParent(); this.setCut(null); this.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.geometry.dispose(); (q.material as THREE.Material).dispose(); } }); for (const d of this.detail) d.dispose(); this.skinA.dispose(); this.skinB.dispose(); this.vox.dispose(); }
+  dispose(): void { this.group.removeFromParent(); this.setCut(null); this.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) q.geometry.dispose(); }); for (const d of this.detail) d.dispose(); this.skinA.dispose(); this.skinB.dispose(); this.vox.dispose(); }
 
   /** Juice left on the board: seeps while resting, runs when cut. Spreads by raising the level of a noise field. */
-  private puddle(): THREE.Mesh {
+  private puddleMat(): THREE.Material {
     const t = this.mats.noise.tile, p = positionGeometry, d = vec2(p.x.sub(this.spillX).div(0.150), p.z.sub(0.012).div(0.125)).length();
     const f = this.spillK.mul(1.15).sub(d).add(texture(t, vec2(p.x.mul(1.7), p.z.mul(1.7))).level(3).r.sub(0.5).mul(0.95)).add(texture(t, vec2(p.x.mul(5), p.z.mul(9))).level(3).r.sub(0.5).mul(0.35)).toVar();
     const film = smoothstep(0.0, 0.06, f), rimJ = smoothstep(0.09, 0.02, f), deep = smoothstep(0.05, 0.45, f).max(rimJ.mul(0.45)).toVar(), m = this.mats.make({ color: mix(vec3(0.150, 0.034, 0.015), vec3(0.060, 0.007, 0.004), deep), rough: float(0.20), opacity: film.mul(mix(float(0.50), 0.88, deep)).mul(step(0.01, this.spillK)), coat: film, coatRough: float(0.04), normalW: tsl.normalWorld.add(vec3(texture(t, p.xz.mul(6)).level(2).r.sub(0.5).mul(0.25), 0, texture(t, p.zx.mul(6)).level(2).r.sub(0.5).mul(0.25)).mul(rimJ.mul(3).add(0.4))).normalize() }) as THREE.Material;
-    m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
-    const g = new THREE.PlaneGeometry(0.44, 0.30).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.position.y = 0.0004; o.receiveShadow = true; o.renderOrder = 1; return o;
+    m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m;
+  }
+  private puddle(): THREE.Mesh {
+    const g = new THREE.PlaneGeometry(0.44, 0.30).rotateX(-Math.PI / 2), o = this.part(g, this.kit.puddle); o.position.y = 0.0004; o.receiveShadow = true; o.renderOrder = 1; return o;
   }
   /** 0 = clean board, 1 = the juice that should have stayed inside. */
   spill(k: number): void { this.spillK.value = k; this.spillX.value = (this.cutAt ?? 0.03) * (this.shrink.value as number); }
@@ -148,7 +181,7 @@ export class MeatView {
     return smoothstep(half.add(0.0003), half.mul(0.45), d.add(rag.mul(half))).mul(step(0.0005, half)).mul(this.U.casing);
   }
 
-  private material(side: 1 | -1): THREE.Material {
+  private material(): THREE.Material {
     const U = this.U, face = attribute('face', 'float'), rim = attribute('rim', 'float'), q0 = uv(), t = this.mats.noise.tile, vol = this.mats.noise.vol;
     // The sides are steep in the uv plane, so detail unrolls outward by the height lost (mirrored past the bake's edge): no stretched streaks on the rim.
     const isF = face.greaterThan(0.5), drop = isF.select(U.th.sub(positionGeometry.y), positionGeometry.y).max(0), q = q0.add(normalGeometry.xz.mul(drop).mul(0.9).div(U.size)).toVar(), Q = q.mul(U.scale).add(U.off).toVar(), D = this.detail, pick = (k: 'a' | 'n') => mix(texture(D[0][k], q), texture(D[1][k], q), isF.select(float(1), float(0)));
@@ -207,7 +240,7 @@ export class MeatView {
     const m = this.mats.make({ color: col, rough, normalW: nd, coat: film, specTint: mix(vec3(1, 1, 1), vec3(0.42, 0.28, 0.17), den.mul(dry.max(0.55))).mul(ch.mul(0.80).oneMinus()), emissive: vec3(3.2, 0.36, 0.02).mul(smoothstep(0.35, 0.95, chCrack).mul(smoothstep(0.6, 0.95, ch))).mul(this.glow).mul(smoothstep(0.58, 0.72, n1.mul(0.75).add(n2.r.mul(0.25)))).mul(smoothstep(0.10, 0.70, rim)), coatRough: mix(mix(float(0.17), 0.21, U.casing), 0.13, oil.max(dryB.mul(0.6))).add(n2.r.sub(0.5).mul(0.14)).add(n3.r.sub(0.5).mul(0.10)), coatNormalW: nc,
       ao: mix(float(0.62), 1, smoothstep(0.15, 0.65, hgt.add(fat.mul(0.2)))) }) as N;
     m.positionNode = this.deform();
-    m.maskNode = positionGeometry.x.sub(this.cutX).mul(uniform(side)).lessThan(0);
+    m.maskNode = positionGeometry.x.sub(this.cutX).mul(this.cutSide).lessThan(0);
     return m as THREE.Material;
   }
   /** One jittered cell layer: xy = slope inside the dome, z = dome mask, w = random. Radius breathes with time for bubbles. */
@@ -261,7 +294,7 @@ export class MeatView {
     if (x === this.cutAt) return; this.cutAt = x;
     for (const c of this.caps) { c.removeFromParent(); c.geometry.dispose(); } this.caps = [];
     this.half.visible = x !== null; this.cutX.value = x ?? 10;
-    if (x !== null) { for (const d of [1, -1] as const) { const m = new THREE.Mesh(sectionGeometry(this.spec, x, d), this.sectionMat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; (d > 0 ? this.mesh : this.half).add(m); this.caps.push(m); } }
+    if (x !== null) { for (const d of [1, -1] as const) { const m = this.part(sectionGeometry(this.spec, x, d), this.kit.section); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; (d > 0 ? this.mesh : this.half).add(m); this.caps.push(m); } }
     this.setOpen(0);
   }
   /** Opens the two halves like a book so the cross-section faces the player. */
