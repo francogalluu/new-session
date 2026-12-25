@@ -5,6 +5,7 @@ import { SUN_DIR, leafGobo } from '../render/lighting';
 import { BRASERO, FIREBOX, GRILL } from '../config/layout';
 import type { Snapshot } from '../shared/protocol';
 import { Rng } from '../shared/rng';
+import { Tongues, type Hearth } from './tongues';
 const { attribute, texture3D, vec2, vec3, vec4, float, mix, smoothstep, positionGeometry, positionWorld, cameraPosition, uniform, Fn, Loop, Break, screenUV, cameraViewMatrix, cameraProjectionMatrix, cameraWorldMatrix, interleavedGradientNoise, screenCoordinate, varying, modelWorldMatrix, modelWorldMatrixInverse, dot, exp, max, min, length, uv, positionView, If, pow } = tsl;
 
 const premul = (m: THREE.NodeMaterial, node: N) => {
@@ -12,6 +13,8 @@ const premul = (m: THREE.NodeMaterial, node: N) => {
   m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; m.fog = false;
 };
 const PUFFS = 110, SPARKS = 160, FLARES = 3;
+/** Where the logs lie in the basket when nobody says better. */
+const BASKET = { x: (BRASERO.x0 + BRASERO.x1) / 2, z: (BRASERO.z0 + BRASERO.z1) / 2 };
 
 interface Puff { age: number; life: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; seed: number; dens: number; rot: number; warm: number; }
 
@@ -19,15 +22,18 @@ interface Puff { age: number; life: number; x: number; y: number; z: number; vx:
 export class Vfx {
   readonly scene = new THREE.Scene();
   readonly wind = new THREE.Vector3(-0.10, 0, 0.05);
-  private flame: THREE.Mesh; private uFlame = uniform(0); private began = false; private flares: { m: THREE.Mesh; u: N; s: number }[] = [];
+  private flares = Array.from({ length: FLARES }, () => ({ s: 0, x: 0, z: 0 })); private small = 0; private hearths: Hearth[] = [];
+  /** The fire itself. It belongs to the main scene, where it is drawn sharp; the rest of this class lives in the reduced one. */
+  readonly fire: Tongues;
+  /** Burning logs as they lie in the picture; the yard keeps it up to date. */
+  wood: readonly Hearth[] = [];
   private plume!: THREE.Mesh; private uPlume = uniform(0); private uWide = uniform(1); private uSoot = uniform(0); private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
   private sp: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; heat: number }[] = []; private sa: THREE.InstancedBufferAttribute; private sb: THREE.InstancedBufferAttribute;
   private rng = new Rng(4242); private frame = uniform(0); smokeScale = 1;
 
   /** viewZ: linear view-space depth (negative) of the opaque scene at screenUV. */
   constructor(private mats: Materials, private time: N, private sceneViewZ: N, steps: number) {
-    this.flame = this.makeFlame(this.uFlame, 0.62, 0.60, 0.52, steps, 1); this.flame.position.set((BRASERO.x0 + BRASERO.x1) / 2, BRASERO.barsY + 0.02, (BRASERO.z0 + BRASERO.z1) / 2); this.scene.add(this.flame);
-    for (let i = 0; i < FLARES; i++) { const u = uniform(0), m = this.makeFlame(u, 0.28, 0.46, 0.28, Math.round(steps * 0.8), 7 + i * 3); m.visible = false; this.flares.push({ m, u, s: 0 }); this.scene.add(m); }
+    this.fire = new Tongues(mats, time, sceneViewZ, steps > 30 ? 120 : 84);
     this.plume = this.makePlume(steps); this.scene.add(this.plume);
     // smoke
     const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position!); g.setAttribute('uv', q.attributes.uv!); g.instanceCount = PUFFS;
@@ -38,34 +44,6 @@ export class Vfx {
     const h = new THREE.InstancedBufferGeometry(); h.index = q.index; h.setAttribute('position', q.attributes.position!); h.setAttribute('uv', q.attributes.uv!); h.instanceCount = SPARKS;
     this.sa = new THREE.InstancedBufferAttribute(new Float32Array(SPARKS * 4), 4); this.sb = new THREE.InstancedBufferAttribute(new Float32Array(SPARKS * 4), 4); h.setAttribute('iPos', this.sa); h.setAttribute('iVel', this.sb);
     const s = new THREE.Mesh(h, this.sparkMat()); s.frustumCulled = false; s.renderOrder = 3; this.scene.add(s); for (let i = 0; i < SPARKS; i++) this.sp.push({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 0, heat: 0 });
-  }
-
-  /** Raymarched flame in a box: domain-warped rising noise carved by a tapering envelope; emission sits on the reaction sheet. */
-  private makeFlame(level: N, w: number, h: number, d: number, steps: number, seed: number): THREE.Mesh {
-    const g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0); const m = new THREE.NodeMaterial(); m.side = THREE.BackSide; const vol = this.mats.noise.vol, T = this.time;
-    premul(m, Fn(() => {
-      const ro = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz, rd = modelWorldMatrixInverse.mul(vec4(positionWorld.sub(cameraPosition), 0)).xyz.normalize().toVar();
-      const inv = vec3(1).div(rd.add(1e-5)), a = vec3(-w / 2, 0, -d / 2).sub(ro).mul(inv), b = vec3(w / 2, h, d / 2).sub(ro).mul(inv), lo = min(a, b), hi = max(a, b);
-      const t0 = max(max(lo.x, lo.y), max(lo.z, 0)).toVar(), t1 = min(min(hi.x, hi.y), hi.z).toVar();
-      const fwd = cameraWorldMatrix.mul(vec4(0, 0, -1, 0)).xyz, scene = this.sceneViewZ.negate().div(dot(rd, fwd).max(0.05)); t1.assign(min(t1, scene));
-      const dt = t1.sub(t0).max(0).div(steps).toVar(), t = t0.add(dt.mul(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588))).mul(0.8))).toVar(), acc = vec3(0).toVar(), al = float(0).toVar();
-      Loop(steps, () => {
-        If(t.greaterThan(t1), () => { Break(); });
-        const p = ro.add(rd.mul(t)), y = p.y.div(h).toVar(), q = vec3(p.x.div(w * 0.5), y, p.z.div(d * 0.5)).toVar(), sp = T.mul(1.25);
-        const wv = texture3D(vol, vec3(p.x.mul(2.3).add(seed * 0.137), p.y.mul(1.5).sub(sp.mul(0.62)), p.z.mul(2.3)).add(0)), k = y.mul(0.95).add(0.10);
-        const qx = q.x.add(wv.r.sub(0.5).mul(2.0).mul(k)), qz = q.z.add(wv.a.sub(0.5).mul(2.0).mul(k)), r = length(vec2(qx, qz));
-        const n = texture3D(vol, vec3(p.x.mul(6.2).add(wv.a.mul(0.45)), p.y.mul(1.55).sub(sp.mul(1.05)).add(seed * 0.31), p.z.mul(6.2))), n2 = texture3D(vol, vec3(p.x.mul(10), p.y.mul(4.6).sub(sp.mul(1.9)), p.z.mul(10))).r;
-        const hgt = level.mul(1.15).add(0.02), body = float(0.86).sub(r.mul(mix(float(1.75), 1.05, smoothstep(0.02, 0.30, y)))).sub(pow(y.div(hgt), 1.35).mul(0.80)).add(n.r.sub(0.5).mul(2.75)).add(n2.sub(0.5).mul(0.50)).sub(0.10).toVar();
-        const dens = smoothstep(0.0, 0.085, body).mul(smoothstep(0.0, 0.05, y)).mul(smoothstep(1.0, 0.86, max(q.x.abs(), q.z.abs()))).mul(smoothstep(1, 0.88, y)).mul(level.mul(3).clamp(0, 1));
-        // reaction sheet hot at the rim, sooty yellow inside, reddening as it climbs and thins
-        const sheet = smoothstep(0.0, 0.16, body).mul(smoothstep(0.60, 0.16, body).mul(0.70).add(0.30)), heat = body.mul(1.05).add(0.52).sub(y.div(hgt.max(0.15)).mul(0.62)).clamp(0, 1);
-        const col = mix(vec3(1.3, 0.115, 0.002), mix(vec3(3.6, 0.70, 0.014), vec3(8.0, 3.1, 0.34), smoothstep(0.62, 1.0, heat)), smoothstep(0.14, 0.60, heat));
-        acc.addAssign(col.mul(sheet).mul(dens).mul(dt).mul(6).mul(al.oneMinus())); al.addAssign(al.oneMinus().mul(float(1).sub(exp(dens.mul(dt).mul(-8.5)))));
-        t.addAssign(dt);
-      });
-      return vec4(acc.mul(1.25), al.mul(0.20));
-    })());
-    const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
   }
 
   /** One continuous column over the meat: threads near the drip points that merge and break up as they climb. */
@@ -142,10 +120,12 @@ export class Vfx {
   }
 
   update(dt: number, t: number, s: Snapshot): void {
-    if (!this.began) { this.began = true; this.uFlame.value = s.bed.flame; }
-    this.frame.value = (this.frame.value + 1) % 64; this.uFlame.value += (Math.max(s.bed.flame, s.fire.small * 0.55) - this.uFlame.value) * Math.min(1, dt * 3); this.flame.visible = this.uFlame.value > 0.03;
-    const r = this.rng;
-    for (let i = 0; i < FLARES; i++) { const f = this.flares[i]!, src = s.flares[i]; f.s += ((src ? src.s : 0) - f.s) * Math.min(1, dt * 7); f.u.value = f.s * 0.95; f.m.visible = f.s > 0.02; if (src) f.m.position.set(src.x, FIREBOX.floorY + 0.03, src.z); }
+    this.frame.value = (this.frame.value + 1) % 64; const r = this.rng, H = this.hearths; H.length = 0;
+    for (const w of this.wood) H.push(w);
+    // paper and sticks burn at the bottom of the basket
+    this.small += (s.fire.small - this.small) * Math.min(1, dt * 3); if (this.small > 0.03) for (let k = 0; k < 3; k++) H.push({ x: BASKET.x + (k - 1) * 0.085, y: BRASERO.barsY + 0.035, z: BASKET.z + (k % 2 ? 0.05 : -0.04), yaw: k, half: 0.07, level: Math.min(1, this.small), size: 0.75 });
+    for (let i = 0; i < FLARES; i++) { const f = this.flares[i]!, src = s.flares[i]; f.s += ((src ? src.s : 0) - f.s) * Math.min(1, dt * 7); if (src) { f.x = src.x; f.z = src.z; } if (f.s > 0.02) H.push({ x: f.x, y: FIREBOX.floorY + 0.035, z: f.z, yaw: i * 1.3, half: 0.055, level: Math.min(1, f.s * 0.95), size: 1.15 }); }
+    this.fire.update(dt, this.wind, H);
     for (const e of s.events) {
       if (e.type === 'drip') { this.puff(e.x, FIREBOX.floorY + 0.06, e.z, 0.10 + 0.18 * e.s, 0.05, 0.45, 1); }
       else if (e.type === 'pop' || e.type === 'spark') this.spark(e.x, e.y, e.z, 2 + ((e.s * 9) | 0), 0.7 + e.s * 0.6);

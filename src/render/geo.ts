@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, fbm3, hash3, Rng, smooth, vnoise3 } from '../shared/rng';
 import { VACIO } from '../shared/vacio';
 import { boneAt, fatAt, fatCapAt, lowerAt, outline, ribAxis, thicknessAt, type CutSpec } from '../shared/cuts';
@@ -82,31 +82,30 @@ export function brickGeometry(w: number, h: number, d: number, seed: number): TH
   const P = g.attributes.position as THREE.BufferAttribute, H = [w / 2, h / 2, d / 2] as const;
   for (let i = 0; i < P.count; i++) {
     const p = [P.getX(i), P.getY(i), P.getZ(i)] as [number, number, number], n = fbm3(p[0] * 26 + seed * 9, p[1] * 26, p[2] * 26, 4, seed), chip = Math.max(0, n - 0.55) * 6;
-    const r = Math.min(h * 0.42, 0.0016 + 0.0090 * Math.min(1, chip * chip * 1.3)), q = p.map((v, k) => Math.max(-H[k]! + r, Math.min(H[k]! - r, v))) as [number, number, number], e = p.map((v, k) => v - q[k]!), l = Math.hypot(e[0]!, e[1]!, e[2]!) || 1, k = Math.min(1, r / l);
+    const r = Math.min(h * 0.42, 0.0016 + 0.0044 * Math.min(1, chip * chip * 1.3)), q = p.map((v, k) => Math.max(-H[k]! + r, Math.min(H[k]! - r, v))) as [number, number, number], e = p.map((v, k) => v - q[k]!), l = Math.hypot(e[0]!, e[1]!, e[2]!) || 1, k = Math.min(1, r / l);
     const o = 1 + ((fbm3(p[0] * 13, p[1] * 13 + seed * 5, p[2] * 13, 3, seed + 4) - 0.5) * 0.0030 + (vnoise3(p[0] * 160, p[1] * 160, p[2] * 160 + seed, 9) - 0.5) * 0.0007) / r;
     P.setXYZ(i, q[0] + e[0]! * k * o, q[1] + e[1]! * k * o, q[2] + e[2]! * k * o);
   }
   g.computeVertexNormals(); return g;
 }
 
-/** Charcoal chunk: broken along the grain, flat facets, sharp-ish edges. Unit radius. */
-export function charcoal(seed: number, detail: number): THREE.BufferGeometry {
+/** Charcoal chunk: broken along the grain, flat facets, sharp edges. Unit radius. `long` > 1 = a stub of burnt branch. */
+export function charcoal(seed: number, detail: number, long = 1): THREE.BufferGeometry {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4);
   const r = new Rng(seed * 977 + 13), P = g.attributes.position as THREE.BufferAttribute, v = v3(0, 0, 0);
   // hardwood breaks along the grain (x): long splits, near-square snapped ends, a couple of oblique chips
-  const planes: { n: THREE.Vector3; d: number }[] = [], a0 = r.next() * 6.28, sides = 4 + (seed % 3);
-  for (let i = 0; i < sides; i++) { const a = a0 + ((i + r.range(-0.28, 0.28)) / sides) * 6.283; planes.push({ n: v3(r.range(-0.14, 0.14), Math.sin(a), Math.cos(a)).normalize(), d: r.range(0.50, 0.70) }); }
-  for (const e of [1, -1]) planes.push({ n: v3(e, r.range(-0.35, 0.35), r.range(-0.35, 0.35)).normalize(), d: r.range(0.60, 0.82) });
-  for (let i = 0; i < 3; i++) planes.push({ n: v3(r.gauss(), r.gauss(), r.gauss()).normalize(), d: r.range(0.66, 0.84) });
-  const s = v3(r.range(1.25, 1.75), r.range(0.88, 1.08), r.range(1.0, 1.3));
+  const planes: { n: THREE.Vector3; d: number }[] = [], a0 = r.next() * 6.28, sides = 3 + (seed % 3);
+  for (let i = 0; i < sides; i++) { const a = a0 + ((i + r.range(-0.30, 0.30)) / sides) * 6.283; planes.push({ n: v3(r.range(-0.16, 0.16), Math.sin(a), Math.cos(a)).normalize(), d: r.range(0.42, 0.66) }); }
+  for (const e of [1, -1]) planes.push({ n: v3(e, r.range(-0.4, 0.4), r.range(-0.4, 0.4)).normalize(), d: r.range(0.56, 0.80) });
+  for (let i = 0; i < 4; i++) planes.push({ n: v3(r.gauss(), r.gauss(), r.gauss()).normalize(), d: r.range(0.60, 0.84) });
+  const w = 1 / Math.sqrt(long), s = v3(r.range(1.20, 1.75) * long, r.range(0.86, 1.10) * w, r.range(1.0, 1.36) * w);
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i);
-    for (const pl of planes) { const k = v.dot(pl.n) - pl.d; if (k > 0) v.addScaledVector(pl.n, -k * 0.985); }
-    const nn = (fbm3(v.x * 2.2 + 7, v.y * 2.2 + seed, v.z * 2.2 + 3, 3, seed) - 0.5) * 0.13 + (vnoise3(v.x * 1.0, v.y * 11, v.z * 11, seed) - 0.5) * 0.085;
-    v.multiplyScalar(1 + nn).multiply(s); P.setXYZ(i, v.x, v.y, v.z);
+    for (let k = 0; k < 2; k++) for (const pl of planes) { const q = v.dot(pl.n) - pl.d; if (q > 0) v.addScaledVector(pl.n, -q); }
+    const nn = (fbm3(v.x * 2.2 + 7, v.y * 2.2 + seed, v.z * 2.2 + 3, 3, seed) - 0.5) * 0.10 + (vnoise3(v.x * 1.4, v.y * 9, v.z * 9, seed) - 0.5) * 0.11;
+    v.multiplyScalar(1.08 + nn).multiply(s); P.setXYZ(i, v.x, v.y, v.z);
   }
-  g.computeVertexNormals();
-  return g;
+  return mergeVertices(toCreasedNormals(g, 0.50), 1e-5);
 }
 
 export interface MeatGeo { geo: THREE.BufferGeometry; maxT: number; }

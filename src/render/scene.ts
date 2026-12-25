@@ -6,7 +6,7 @@ import { hedge, layTable } from './table';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft } from './geo';
 import type { Materials } from './materials';
 import { Firewood } from './wood';
-import { Rng, fbm3, hash3 } from '../shared/rng';
+import { Rng, fbm3, hash3, smooth } from '../shared/rng';
 import { SUN_DIR } from './lighting';
 const { vec2, vec3, float, mix, smoothstep, positionWorld, normalWorld, texture, uniform, positionLocal, attribute, positionGeometry, hash, instanceIndex, dot, cameraPosition, normalLocal, faceDirection, abs, sin, uv, fract, pow } = tsl;
 
@@ -58,7 +58,7 @@ export class Backyard {
     const bm = m.brick(); for (let k = 0; k < 4; k++) this.root.add(inst(brickGeometry(bl, bh, bd, k + 1), bm, bricks.filter((_, i) => i % 4 === k)));
     const mortar = m.world(m.tex.stone, 0.5, (s) => ({ color: mix(vec3(0.36, 0.325, 0.28).mul(s.color.mul(1.6).add(0.55)), vec3(0.02, 0.017, 0.015), smoothstep(0.0, 0.35, positionWorld.y.sub(0.9)).mul(smoothstep(1.0, 0.2, abs(positionWorld.x.add(0.25)))).mul(smoothstep(0.42, 0, positionWorld.z)).mul(0.88)), rough: float(0.97), spec: false }), 1.6);
     // joints pressed by hand: hollow in the middle, crumbling, here and there squeezed out over the brick
-    const bed = (w: number, h: number, seed: number) => { const pg = new THREE.PlaneGeometry(w, h, Math.round(w / 0.0075), Math.round(h / 0.0075)), P = pg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i) + seed, y = P.getY(i); P.setZ(i, (fbm3(x * 9, y * 9, seed, 3, 61) - 0.5) * 0.0075 + (fbm3(x * 55, y * 55, seed, 3, 62) - 0.5) * 0.0055 + 0.012 * Math.max(0, fbm3(x * 17, y * 21, seed + 4, 2, 63) - 0.66)); } pg.computeVertexNormals(); return pg; };
+    const bed = (w: number, h: number, seed: number) => { const pg = new THREE.PlaneGeometry(w, h, Math.round(w / 0.0075), Math.round(h / 0.0075)), P = pg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i) + seed, y = P.getY(i); P.setZ(i, Math.min(0.0022, (fbm3(x * 9, y * 9, seed, 3, 61) - 0.5) * 0.0060 + (fbm3(x * 55, y * 55, seed, 3, 62) - 0.5) * 0.0045)); } pg.computeVertexNormals(); return pg; };
     this.root.add(mesh(new THREE.BoxGeometry(wallX1 - wallX0, 1.52, bd - 0.03), mortar, (wallX0 + wallX1) / 2, 1.45, FIREBOX.z0 - bd / 2 - 0.015)); this.root.add(mesh(bed(wallX1 - wallX0, 1.52, 1), mortar, (wallX0 + wallX1) / 2, 1.45, FIREBOX.z0 - 0.0065));
     this.root.add(mesh(new THREE.BoxGeometry(bd - 0.03, 1.52, 0.74), mortar, FIREBOX.x0 - bd / 2 - 0.014, 1.45, 0.02)); const lb = mesh(bed(0.74, 1.52, 7), mortar, FIREBOX.x0 - 0.0065, 1.45, 0.02); lb.rotation.y = Math.PI / 2; this.root.add(lb);
     this.root.add(mesh(new THREE.BoxGeometry(bd - 0.007, 0.315, 0.74), mortar, FIREBOX.x1 + bd / 2, 0.85, 0.02));
@@ -66,20 +66,26 @@ export class Backyard {
     // firebrick floor under a drift of ash
     const fl: typeof bricks = []; for (let i = 0; i < 8; i++) for (let k = 0; k < 7; k++) fl.push({ p: v3(FIREBOX.x0 + 0.1 + i * 0.226 + (k % 2) * 0.113, FIREBOX.floorY - 0.033 + r.gauss() * 0.0012, FIREBOX.z0 + 0.05 + k * 0.113), r: [r.gauss() * 0.006, r.gauss() * 0.01, 0], s: v3(0.95, 1, 1) });
     this.root.add(inst(rbox(0.232, 0.06, 0.111, 0.004, 2), m.brick(0.3), fl, false));
-    const W = FIREBOX.x1 - FIREBOX.x0, D = FIREBOX.z1 - FIREBOX.z0, ag = new THREE.PlaneGeometry(W, D + 0.03, 200, 90).rotateX(-Math.PI / 2), P = ag.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, (fbm3(x * 5 + 9, z * 5, 0, 4, 77) - 0.50) * 0.024 + (fbm3(x * 34, z * 34, 2, 3, 78) - 0.5) * 0.005 + 0.0015 + (z < 0 ? 0.022 * Math.pow(Math.max(0, -z / (D / 2) - 0.72) / 0.28, 2) : -0.016 * Math.pow(Math.max(0, z / (D / 2) - 0.55) / 0.45, 1.5)) + 0.014 * Math.pow(Math.max(0, Math.abs(x) / (W / 2) - 0.85) / 0.15, 2)); }
-    ag.computeVertexNormals();
-    const t = m.noise.tile, p = positionWorld, a1 = texture(t, p.xz.mul(2.1)).r, a2 = texture(t, p.xz.mul(9)), a3 = texture(t, p.xz.mul(31));
-    const crumbs = smoothstep(0.16, 0.05, a2.g.add(a3.r.sub(0.5).mul(0.2))).mul(smoothstep(0.42, 0.6, a1)), f = m.box(p, normalWorld);
-    const bump = vec2(a3.r.sub(texture(t, p.xz.mul(31).add(vec2(0.004, 0))).r), a3.r.sub(texture(t, p.xz.mul(31).add(vec2(0, 0.004))).r)).mul(3);
-    this.root.add(mesh(ag, m.make({ color: mix(mix(vec3(0.10, 0.092, 0.085), vec3(0.34, 0.325, 0.305), a1.mul(0.6).add(a3.r.mul(0.5)).clamp(0, 1)), vec3(0.018, 0.016, 0.015), crumbs), rough: float(0.98), normalW: m.perturb(normalWorld, f.T, f.B, bump), spec: false }), (FIREBOX.x0 + FIREBOX.x1) / 2, FIREBOX.floorY, 0, false));
+    const W = FIREBOX.x1 - FIREBOX.x0, D = FIREBOX.z1 - FIREBOX.z0, ag = new THREE.PlaneGeometry(W, D + 0.03, 220, 100).rotateX(-Math.PI / 2), P = ag.attributes.position as THREE.BufferAttribute, turned = new Float32Array(P.count), mid = (FIREBOX.x0 + FIREBOX.x1) / 2;
+    // where the shovel went: flat-bottomed tracks with the powder shoved up at both sides and heaped at the end. [x from, x to, z, lean, width]
+    const tracks = [[0.05, 0.50, 0.10, 0.10, 0.074], [0.16, 0.53, -0.09, -0.05, 0.070], [-0.95, -0.55, 0.24, 0.04, 0.068], [0.30, 0.52, 0.23, 0.22, 0.062]] as const;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), z = P.getZ(i), X = x + mid; let y = (fbm3(x * 5 + 9, z * 5, 0, 3, 77) - 0.50) * 0.026 + (fbm3(x * 19, z * 19, 2, 3, 78) - 0.5) * 0.0045 + 0.0015 + (z < 0 ? 0.022 * Math.pow(Math.max(0, -z / (D / 2) - 0.72) / 0.28, 2) : -0.016 * Math.pow(Math.max(0, z / (D / 2) - 0.55) / 0.45, 1.5)) + 0.014 * Math.pow(Math.max(0, Math.abs(x) / (W / 2) - 0.85) / 0.15, 2), k = 0;
+      for (const [a, b, c, lean, hw] of tracks) { const t = (X - a) / (b - a), d = Math.abs(z - c - lean * (X - a) - 0.006 * Math.sin(X * 23)), inside = smooth(-0.04, 0.05, t) * smooth(1.02, 0.94, t), flat = smooth(hw + 0.008, hw - 0.006, d) * inside; y += (-y * 0.65 - 0.0035) * flat + 0.0075 * Math.exp(-Math.pow((d - hw - 0.007) / 0.008, 2)) * inside * (0.6 + 0.8 * fbm3(x * 40, z * 40, c, 2, 79)) + 0.013 * Math.exp(-Math.pow((t - 1.03) / 0.06, 2)) * smooth(hw + 0.02, hw - 0.02, d); k = Math.max(k, flat); }
+      P.setY(i, y); turned[i] = k;
+    }
+    ag.computeVertexNormals(); ag.setAttribute('turned', new THREE.BufferAttribute(turned, 1));
+    // wood ash is a powder: almost no grain, soft clouds of white and grey, charcoal dust smeared along the tracks
+    const t = m.noise.tile, p = positionWorld, a1 = texture(t, p.xz.mul(1.9)).r, a2 = texture(t, p.xz.mul(6.3).add(0.3)).r, a3 = texture(m.noise.fine, p.xz.mul(2.3)).r, tk = attribute('turned', 'float'), drag = texture(t, vec2(p.x.mul(1.1), p.z.mul(17))).level(1).r, tone = a1.mul(0.50).add(a2.mul(0.34)).add(a3.mul(0.16)), dust = smoothstep(0.50, 0.70, texture(t, p.xz.mul(3.1).add(0.61)).r.mul(0.7).add(a3.mul(0.3))).mul(0.55).max(tk.mul(smoothstep(0.42, 0.62, drag)).mul(0.60));
+    const f = m.box(p, normalWorld), bump = vec2(a2.sub(texture(t, p.xz.mul(6.3).add(vec2(0.312, 0.3))).r), a2.sub(texture(t, p.xz.mul(6.3).add(vec2(0.3, 0.312))).r)).mul(0.9).add(vec2(a3.sub(0.5).mul(0.05)));
+    this.root.add(mesh(ag, m.make({ color: mix(mix(vec3(0.215, 0.205, 0.195), vec3(0.500, 0.485, 0.460), smoothstep(0.34, 0.66, tone)), vec3(0.085, 0.080, 0.077), dust), rough: float(1), normalW: m.perturb(normalWorld, f.T, f.B, bump), spec: false }), mid, FIREBOX.floorY, 0, false));
     // hood
     const hood = new THREE.CylinderGeometry(0.30, 1.02, 0.95, 4, 1, true, Math.PI / 4); hood.scale(1.0, 1, 0.62);
     const hm = m.world(m.tex.plaster, 2, (s) => ({ color: mix(s.color, vec3(0.03, 0.025, 0.02), smoothstep(2.25, 2.02, s.p.y).mul(0.7)) })); hm.side = THREE.DoubleSide;
     this.root.add(mesh(hood, hm, -0.24, 2.60, 0.0));
     this.root.add(mesh(new THREE.BoxGeometry(1.55, 0.10, 0.045), m.world(m.tex.plaster, 1.3), -0.24, 2.10, 0.44)); this.root.add(mesh(rbox(1.95, 0.09, 0.09, 0.006), m.world(m.tex.wood, 0.5, (s) => ({ color: s.color.mul(0.5) })), -0.22, 2.08, 0.42));
     // loose charcoal crumbs
-    const cr: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let i = 0; i < 900; i++) { const s = 0.0012 + 0.0042 * Math.pow(r.next(), 3); cr.push({ p: v3(r.range(FIREBOX.x0, FIREBOX.x1), FIREBOX.floorY + 0.004 + s * 0.5, r.range(FIREBOX.z0, FIREBOX.z1)), r: [r.next() * 6, r.next() * 6, 0], s: v3(s, s * 0.8, s) }); }
+    const cr: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let i = 0; i < 700; i++) { const s = 0.0010 + 0.0048 * Math.pow(r.next(), 4); cr.push({ p: v3(r.range(FIREBOX.x0, FIREBOX.x1), FIREBOX.floorY + 0.004 + s * 0.5, r.range(FIREBOX.z0, FIREBOX.z1)), r: [r.next() * 6, r.next() * 6, 0], s: v3(s, s * 0.8, s) }); }
     const ci = float(instanceIndex); this.root.add(inst(charcoal(3, 1), m.make({ color: mix(vec3(0.012), vec3(0.33, 0.31, 0.29), smoothstep(0.55, 0.9, hash(ci))), rough: float(0.85), spec: false }), cr, false));
   }
 
@@ -131,7 +137,7 @@ export class Backyard {
     this.root.add(mesh(merge(parts), iron));
     // quebracho split with an axe, each billet its own wedge
     const lm = this.fire.burning(this.time), shapes = Firewood.shapes(8, 21, 0.42, 0.034, 20); 
-    this.tinder(); const y0 = B.barsY; ([[0.44, 0.036, 1, -0.78, y0 + 0.045, 0.05, 0.10, 0.06], [0.42, 0.031, 2, -0.79, y0 + 0.042, -0.09, -0.14, -0.03], [0.46, 0.033, 3, -0.77, y0 + 0.108, -0.015, 0.55, 0.13], [0.38, 0.027, 4, -0.80, y0 + 0.155, 0.02, -0.65, -0.22], [0.42, 0.034, 5, -0.785, y0 + 0.048, 0.135, 0.02, 0.0], [0.40, 0.030, 6, -0.77, y0 + 0.112, -0.115, -0.42, -0.05], [0.42, 0.033, 7, -0.78, y0 + 0.172, 0.09, 0.18, 0.05], [0.39, 0.030, 8, -0.79, y0 + 0.215, -0.03, 0.75, -0.04]] as const).forEach(([l, r, s, x, y, z, ry, rz]) => { const o = mesh(shapes[s - 1]!.rotateZ(Math.PI / 2).rotateX(s * 2.1).scale(l / 0.42, r / 0.034, r / 0.034), lm); o.position.set(x, y, z); o.rotation.set(0, ry, rz); o.userData.burnt = 1; o.userData.id = s; this.logs.add(o); });
+    this.tinder(); const y0 = B.barsY; ([[0.44, 0.036, 1, -0.78, y0 + 0.045, 0.05, 0.10, 0.06], [0.42, 0.031, 2, -0.79, y0 + 0.042, -0.09, -0.14, -0.03], [0.46, 0.033, 3, -0.77, y0 + 0.108, -0.015, 0.55, 0.13], [0.38, 0.027, 4, -0.80, y0 + 0.155, 0.02, -0.65, -0.22], [0.42, 0.034, 5, -0.785, y0 + 0.048, 0.135, 0.02, 0.0], [0.40, 0.030, 6, -0.77, y0 + 0.112, -0.115, -0.42, -0.05], [0.42, 0.033, 7, -0.78, y0 + 0.172, 0.09, 0.18, 0.05], [0.39, 0.030, 8, -0.79, y0 + 0.215, -0.03, 0.75, -0.04]] as const).forEach(([l, r, s, x, y, z, ry, rz]) => { const o = mesh(shapes[s - 1]!.rotateZ(Math.PI / 2).rotateX(s * 2.1).scale(l / 0.42, r / 0.034, r / 0.034), lm); o.position.set(x, y, z); o.rotation.set(0, ry, rz); o.userData.burnt = 1; o.userData.id = s; this.logs.add(o); this.hearths.push({ x, y: y + r * 0.75, z, yaw: ry, half: l * 0.36, level: 0, size: 1 }); });
     this.root.add(this.logs);
   }
   /** Newspaper balls and thin sticks waiting in the basket. */
@@ -147,10 +153,12 @@ export class Backyard {
     for (let i = 0; i < 44; i++) { const a = hash3(i, 1, 5) * 6.283, t = 1.05 + hash3(i, 2, 5) * 0.42, r = 0.03 + hash3(i, 3, 5) * 0.10; Q.setFromEuler(new THREE.Euler(0, a, t, 'YXZ')); S.setScalar(0.75 + hash3(i, 4, 5) * 0.5); M.compose(v3(cx + Math.cos(a * 3) * r, B.barsY + 0.035 + hash3(i, 5, 5) * 0.075, -0.02 + Math.sin(a * 3) * r), Q, S); this.sticks.setMatrixAt(i, M); }
     this.root.add(this.sticks);
   }
+  /** Where flame stands on each log of the picture. One entry per slot, always the same objects. */
+  readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];
   /** The basket as the sim has it: each log keeps its place until it has burnt away. */
   setFire(f: FireSnap): void {
     const keys = f.logs.map((l) => l.x.toFixed(4) + l.z.toFixed(4)); this.slots.forEach((k, i) => { if (k && !keys.includes(k)) this.slots[i] = null; }); keys.forEach((k) => { if (!this.slots.includes(k)) { const i = this.slots.indexOf(null); if (i >= 0) this.slots[i] = k; } });
-    this.logs.children.forEach((o, i) => { const k = this.slots[i], l = k ? f.logs[keys.indexOf(k)] : undefined; o.visible = !!l; if (l) { const b = Math.min(1, l.burnt * 1.6 + l.flame * 0.35); o.userData.burnt = b; o.scale.setScalar(1 - 0.38 * Math.max(0, l.burnt - 0.35) / 0.65); } });
+    this.logs.children.forEach((o, i) => { const k = this.slots[i], l = k ? f.logs[keys.indexOf(k)] : undefined; o.visible = !!l; this.hearths[i]!.level = l ? l.flame : 0; if (l) { const b = Math.min(1, l.burnt * 1.6 + l.flame * 0.35); o.userData.burnt = b; o.scale.setScalar(1 - 0.38 * Math.max(0, l.burnt - 0.35) / 0.65); } });
     const lit = Math.min(1, f.small * 1.5); this.uTinder.value = f.paper > 0 ? lit : 0; this.uStick.value = lit; this.paperBalls.forEach((o, i) => { o.visible = f.paper > (i < 2 ? i * 0.5 : 9); o.scale.setScalar(0.55 + 0.45 * Math.min(1, Math.max(0, f.paper * 2 - i))); }); this.sticks.count = Math.round(44 * Math.min(1, f.kindling)); this.sticks.visible = this.sticks.count > 0;
   }
 
@@ -236,12 +244,47 @@ export class Backyard {
   }
 
   // ---------------------------------------------------------------- backyard
+  /** Ground under the blades. The tile is read twice, turned and at sizes that never line up, and big soft patches run over it: no stripes at a distance. */
+  private turf(): THREE.Material {
+    const m = this.mats, t = m.noise.tile, p = positionWorld.xz, a = m.sample(m.tex.grass, p.div(1.2)), b = m.sample(m.tex.grass, vec2(p.x.mul(0.8).add(p.y.mul(0.6)), p.y.mul(0.8).sub(p.x.mul(0.6))).div(1.73).add(0.37)), k = smoothstep(0.35, 0.65, texture(t, p.mul(0.31)).r), c = mix(a.color, b.color, k), l = dot(c, vec3(0.3, 0.6, 0.1));
+    const macro = texture(t, p.mul(0.083)).r.mul(0.6).add(texture(t, p.mul(0.23).add(0.4)).r.mul(0.4)), dry = smoothstep(0.54, 0.74, texture(t, p.mul(0.13).add(0.7)).r), hue = mix(mix(vec3(0.42, 0.74, 0.14), vec3(0.66, 0.92, 0.20), macro), vec3(1.10, 0.92, 0.36), dry.mul(0.45));
+    return m.make({ color: hue.mul(l.mul(0.95).add(0.020)).mul(mix(float(0.62), 1.30, macro)), rough: float(0.95), normalW: m.perturb(normalWorld, vec3(1, 0, 0), vec3(0, 0, 1), mix(a.nxy, b.nxy, k), 0.5), embers: false, spec: false, specTint: vec3(0.12) });
+  }
+  /** Handmade terracotta laid on sand and lime: every tile a little turned, tipped and sunk, chipped at the corners, with moss where the damp stays. */
+  private patio(g: THREE.Group, quality: number): void {
+    const m = this.mats, t = m.noise.tile, r = new Rng(515), S = 0.300, x0 = -2.5, z0 = -1.5, nx = 21, nz = 14, L: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = [];
+    // soft pillow face, worn arrises
+    const n = quality > 0.9 ? 8 : 5, H = 0.142, tile = new THREE.PlaneGeometry(2, 2, n + 2, n + 2).rotateX(-Math.PI / 2), P = tile.attributes.position as THREE.BufferAttribute, ln = (v: number) => { const i = Math.round(((v + 1) / 2) * (n + 2)); return i === 0 ? -1 : i === n + 2 ? 1 : (((i - 1) / n) * 2 - 1) * 0.965; };
+    for (let i = 0; i < P.count; i++) { const u = ln(P.getX(i)), w = ln(P.getZ(i)), e = Math.max(Math.abs(u), Math.abs(w)), c = Math.abs(u) * Math.abs(w), k = H * (1 - 0.022 * c * c * c); P.setXYZ(i, u * k, e > 0.99 ? -0.012 : -0.0016 * Math.pow(e, 6), w * k); } tile.computeVertexNormals();
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) L.push({ p: v3(x0 + (i + 0.5) * S + r.gauss() * 0.0022 + (fbm3(j * 0.6, 1, 1, 2, 5) - 0.5) * 0.016, 0.025 + r.gauss() * 0.0011 + (fbm3(i * 0.33, j * 0.33, 2, 2, 6) - 0.5) * 0.010, z0 + (j + 0.5) * S + r.gauss() * 0.0022 + (fbm3(i * 0.6, 3, 1, 2, 7) - 0.5) * 0.014), r: [r.gauss() * 0.0045, (r.int(4) * Math.PI) / 2 + r.gauss() * 0.0075, r.gauss() * 0.0045], s: v3(r.range(0.982, 1.004), 1, r.range(0.982, 1.004)) });
+    const id = float(instanceIndex), h1 = hash(id.add(3)), h2 = hash(id.add(57)), h3 = hash(id.add(211)), w = positionWorld.xz, q = positionGeometry.xz, cl = m.sample(m.tex.clay, q.div(0.5).add(vec2(h1, h2))), n1 = texture(t, w.mul(0.9)).r, n2 = texture(t, q.mul(6).add(vec2(h2, h1))).r, n3 = texture(m.noise.fine, w.mul(1.9)).r;
+    const edge = float(H).sub(max2(abs(q.x), abs(q.y))), corner = vec2(float(H).sub(abs(q.x)), float(H).sub(abs(q.y))).length(), chip = smoothstep(0.655, 0.69, n2.add(smoothstep(0.030, 0.0, edge).mul(0.10)).add(smoothstep(0.055, 0.0, corner).mul(0.16)).add(h3.sub(0.5).mul(0.10)).add(n3.sub(0.5).mul(0.06))).mul(smoothstep(0.045, 0.030, edge));
+    // one tile in nine is cracked right across
+    const ck = abs(q.x.mul(sin(h2.mul(6.28))).add(q.y.mul(tsl.cos(h2.mul(6.28)))).add(n2.sub(0.5).mul(0.05)).add(h1.sub(0.5).mul(0.08))), crack = smoothstep(0.0016, 0.0005, ck).mul(tsl.step(0.89, h3));
+    const lum = dot(cl.color, vec3(0.45, 0.45, 0.1)).mul(4.2), tint = mix(mix(vec3(0.300, 0.118, 0.062), vec3(0.385, 0.185, 0.105), h1), mix(vec3(0.235, 0.088, 0.055), vec3(0.42, 0.245, 0.150), h2), smoothstep(0.65, 0.95, h3)), worn = smoothstep(0.40, 0.62, n1);
+    let c = tint.mul(mix(float(0.62), 1.30, lum.clamp(0, 1))).mul(mix(float(0.80), 1.12, n3)); c = mix(c, vec3(0.40, 0.33, 0.25), smoothstep(0.46, 0.72, n1.mul(0.55).add(n3.mul(0.30)).add(smoothstep(0.05, 0.0, edge).mul(0.16))).mul(0.42)); c = mix(c, c.mul(vec3(0.42, 0.40, 0.42)), smoothstep(0.54, 0.70, texture(t, w.mul(1.7).add(0.21)).r).mul(0.55));
+    c = mix(c, vec3(0.44, 0.215, 0.125).mul(mix(float(0.6), 1.2, n3)), chip.mul(0.85)).mul(crack.mul(0.82).oneMinus()).mul(smoothstep(-0.006, 0.0, positionGeometry.y).mul(0.65).add(0.35)); const moss = this.moss(w, n3); c = mix(c, moss.c, moss.k.mul(smoothstep(0.022, 0.0, edge.add(n2.sub(0.5).mul(0.03)))).mul(0.85));
+    g.add(inst(tile, m.make({ color: c, rough: mix(float(0.86), 0.58, worn.mul(chip.oneMinus())).add(n3.sub(0.5).mul(0.16)), normalW: m.perturb(normalWorld, vec3(1, 0, 0), vec3(0, 0, 1), cl.nxy, 0.55), embers: false }), L, false));
+    // bed: sandy lime, sunk between the tiles, green where the lawn's damp reaches it
+    const bw = nx * S + 0.02, bd = nz * S + 0.02, cx = x0 + (nx * S) / 2, cz = z0 + (nz * S) / 2, sand = mix(vec3(0.105, 0.088, 0.070), vec3(0.265, 0.232, 0.190), n3.mul(0.7).add(n1.mul(0.3)));
+    g.add(mesh(new THREE.BoxGeometry(bw, 0.04, bd), m.make({ color: mix(sand, moss.c, moss.k), rough: float(0.97), embers: false, spec: false }), cx, -0.0005, cz, false));
+  }
+  private moss(w: N, fine: N): { c: N; k: N } { const t = this.mats.noise.tile, z = smoothstep(-0.2, -1.35, w.y).max(smoothstep(-1.4, -2.3, w.x)); return { c: mix(vec3(0.028, 0.042, 0.010), vec3(0.105, 0.118, 0.034), fine), k: smoothstep(0.53, 0.70, texture(t, w.mul(1.1).add(0.5)).r.mul(0.7).add(fine.mul(0.3)).add(z.mul(0.16))) }; }
+  /** Trunk, forking limbs and twigs; the leaves hang in bunches from the twigs, thinner toward the heart of the crown. */
+  private tree(seed: number, foot: THREE.Vector3, trunk: number, limb: number, girth: number, levels: number, put: (p: THREE.Vector3, out: THREE.Vector3, last: boolean) => void): THREE.BufferGeometry {
+    const r = new Rng(seed), parts: THREE.BufferGeometry[] = [];
+    const grow = (a: THREE.Vector3, dir: THREE.Vector3, len: number, rad: number, lv: number): void => {
+      const N = lv === 0 ? 6 : 4, path = [a.clone()], d = dir.clone(), p = a.clone(); for (let i = 0; i < N; i++) { d.x += r.gauss() * 0.11; d.z += r.gauss() * 0.11; d.y += lv ? 0.05 - 0.10 * (lv > 1 ? 1 : 0) : 0.10; d.normalize(); p.addScaledVector(d, len / N); path.push(p.clone()); }
+      const end = lv >= levels ? 0.25 : 0.62; parts.push(sweep(circle(rad, lv === 0 ? 12 : lv === 1 ? 7 : 4), path, v3(0.13, 0.1, 1).normalize(), (t) => { const k = 1 - (1 - end) * t + (lv === 0 ? 0.55 * Math.pow(1 - t, 6) : 0); return [k, k]; }, false));
+      if (lv >= levels - 1) for (let i = lv >= levels ? 1 : 3; i < path.length; i++) put(path[i]!, d, lv >= levels); if (lv >= levels) return;
+      const kids = lv === 0 ? 5 : 4, spin = r.next() * 6.28; for (let k = 0; k < kids; k++) { const an = spin + (k / kids) * 6.283 + r.gauss() * 0.3, at = path[Math.min(N, Math.max(2, N - (k % (lv ? 3 : 2))))]!, sp = lv === 0 ? r.range(0.55, 1.05) : r.range(0.45, 0.95), sd = v3(Math.cos(an), 0, Math.sin(an)), nd = d.clone().multiplyScalar(Math.cos(sp)).addScaledVector(sd, Math.sin(sp)).normalize(); grow(at, nd, len * (lv ? r.range(0.55, 0.80) : (limb / trunk) * r.range(0.8, 1.15)), rad * end * r.range(0.62, 0.82), lv + 1); }
+    };
+    grow(foot, v3(r.gauss() * 0.05, 1, r.gauss() * 0.05), trunk, girth, 0); return merge(parts);
+  }
   private garden(quality: number): void {
     const m = this.mats, g = new THREE.Group(), r = new Rng(77), t = m.noise.tile;
-    g.add(mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), m.world(m.tex.grass, 1.2, (s) => ({ color: s.color.mul(mix(float(0.55), 1.35, texture(t, s.p.xz.mul(0.07)).r)), embers: false }), 0.6), 0, 0, 0, false));
-    // terracotta patio round the grill
-    const tq = positionWorld.xz.div(0.3), tf = abs(fract(tq).sub(0.5)), joint = smoothstep(0.478, 0.492, tf.x.max(tf.y)), tid = hash(tq.floor().dot(vec2(17, 131)).add(400)), cl = m.sample(m.tex.clay, positionWorld.xz.div(0.5));
-    g.add(mesh(new THREE.BoxGeometry(6.2, 0.04, 4.2), m.make({ color: mix(cl.color.mul(mix(float(0.7), 1.2, tid)), vec3(0.24, 0.21, 0.18), joint), rough: float(0.72), embers: false }), 0.6, 0.005, 0.6, false));
+    g.add(mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), this.turf(), 0, 0, 0, false));
+    this.patio(g, quality);
     // garden wall: whitewashed, exposed bricks on top
     const wall = m.world(m.tex.plaster, 2, (s) => ({ color: mix(s.color.mul(0.95), vec3(0.17, 0.16, 0.09), smoothstep(0.55, 0.0, s.p.y.add(texture(t, s.p.xy.mul(0.4)).r.sub(0.5).mul(0.7))).mul(0.6)), embers: false }));
     g.add(mesh(new THREE.BoxGeometry(16, 2.15, 0.16), wall, 4.2, 1.07, -5.6)); g.add(mesh(new THREE.BoxGeometry(0.16, 2.15, 16), wall, 9.5, 1.07, 0)); const cope: { p: THREE.Vector3; r: [number, number, number] }[] = []; for (let x = -3.5; x < 12; x += 0.245) cope.push({ p: v3(x, 2.18, -5.6), r: [0, r.gauss() * 0.01, r.gauss() * 0.01] }); g.add(inst(rbox(0.235, 0.055, 0.20, 0.006), m.brick(0), cope));
@@ -251,31 +294,35 @@ export class Backyard {
     const base = mix(vec3(0.020, 0.050, 0.010), vec3(0.075, 0.115, 0.020), h1), lm = m.make({ color: base, rough: float(0.42), embers: false, side: THREE.DoubleSide, emissive: mix(vec3(0.10, 0.16, 0.025), vec3(0.34, 0.31, 0.05), h2.mul(h2)).mul(trans).mul(mix(float(0.35), 1.7, h1.mul(h1))) }) as N;
     const sw = sin(this.time.mul(1.3).add(h1.mul(6.28)).add(positionWorld.x)).mul(0.012).mul(this.wind); lm.positionNode = positionLocal.add(vec3(sw, sw.mul(0.4), 0)); lm.normalNode = normalLocal.mul(faceDirection).transformDirection(tsl.modelViewMatrix);
     lm.normalNode = null;
-    const leaves: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = [], blob = (cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, n: number, s: number) => { for (let i = 0; i < n * quality; i++) { const a = r.next() * 6.283, b = Math.acos(2 * r.next() - 1), d = 0.72 + 0.32 * r.next() + 0.25 * (fbm3(Math.cos(a) * 2 + cx, Math.cos(b) * 2, Math.sin(a) * 2, 2, 8) - 0.5); const k = s * r.range(0.6, 1.3); leaves.push({ p: v3(cx + Math.sin(b) * Math.cos(a) * rx * d, cy + Math.cos(b) * ry * d, cz + Math.sin(b) * Math.sin(a) * rz * d), r: [r.next() * 6.283, r.next() * 6.283, r.next() * 6.283], s: v3(k, k, k) }); } };
+    // a sprig: five leaves on one stalk, so a crown gets its mass from a fifth of the instances
+    const sprig = new THREE.BufferGeometry(); { const V: number[] = [], T: number[] = [], X: number[] = [], lp = leaf.attributes.position!, lu = leaf.attributes.uv!, q = new THREE.Vector3(); for (let k = 0; k < 5; k++) { const a = k === 4 ? 0 : (k % 2 ? 1 : -1) * (0.75 + 0.2 * r.next()), y0 = [0.0, 0.18, 0.42, 0.60, 0.72][k]!, sc = [0.62, 0.68, 0.62, 0.55, 0.60][k]!, o = V.length / 3; E3.set(r.gauss() * 0.35, r.gauss() * 0.45, a); for (let i = 0; i < lp.count; i++) { q.fromBufferAttribute(lp as THREE.BufferAttribute, i).multiplyScalar(sc).applyEuler(E3); V.push(q.x, q.y + y0, q.z); T.push(lu.getX(i), lu.getY(i)); } for (const i of leaf.index!.array) X.push(i + o); } sprig.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); sprig.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); sprig.setIndex(X); sprig.computeVertexNormals(); }
+    const LS = Math.pow(quality, -0.35);                                    // fewer leaves on low, so each one a little larger
+    const leaves: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = [], pinks: typeof leaves = [];
     g.add(hedge(m, leaf, lm, quality, 0.55, 9.4, -5.18));
-    // creeper: leaves lie flat on the plaster, thick near the stems and thinning out upward
-    for (let i = 0; i < 5200 * quality; i++) { const x = r.range(-3.6, 9.2), y = 0.7 + 1.5 * r.next(), d = fbm3(x * 0.55, y * 0.5, 3, 4, 91) - 0.44 - 0.16 * (y - 1.1); if (d < 0 || r.next() > d * 9) { continue; } const k = r.range(0.045, 0.085); leaves.push({ p: v3(x, y, -5.50 + r.next() * 0.05), r: [0.5 + r.gauss() * 0.35, r.gauss() * 0.5, Math.PI + r.gauss() * 0.7], s: v3(k, k, k) }); }
-    blob(3.1, 2.35, -5.3, 0.9, 0.5, 0.35, 900, 0.07); blob(5.6, 3.4, -4.2, 1.7, 1.1, 1.3, 2600, 0.10); blob(7.0, 4.1, -3.0, 1.6, 1.1, 1.5, 2000, 0.10); blob(4.4, 4.2, -4.8, 1.4, 0.9, 1.1, 1700, 0.10); blob(-0.5, 3.6, -8, 2.6, 1.5, 1.4, 1600, 0.13); blob(9.5, 3.4, -8, 3, 2, 1.6, 1500, 0.14);
-    g.add(inst(leaf, lm, leaves)); const bougain: typeof leaves = []; for (let i = 0; i < 700 * quality; i++) bougain.push({ p: v3(3.1 + r.gauss() * 0.55, 2.35 + r.gauss() * 0.28, -5.1 + r.next() * 0.25), r: [r.next() * 6, r.next() * 6, r.next() * 6], s: v3(0.05, 0.05, 0.05) }); g.add(inst(leaf, m.make({ color: vec3(0.42, 0.03, 0.14), rough: float(0.6), embers: false, side: THREE.DoubleSide, emissive: vec3(0.55, 0.05, 0.16).mul(trans).mul(1.2) }), bougain));
-    // dark cores so the crowns are not see-through
-    const core = m.make({ color: vec3(0.012, 0.022, 0.006), rough: float(1), embers: false }); for (const [x, y, z, a, b, c] of [[5.6, 3.4, -4.2, 1.2, 0.75, 0.9], [7, 4.1, -3, 1.1, 0.75, 1], [4.4, 4.2, -4.8, 0.95, 0.6, 0.75]] as const) { const s = mesh(new THREE.SphereGeometry(1, 20, 14), core, x, y, z); s.scale.set(a, b, c); g.add(s); }
-    const bark = m.world(m.tex.wood, 0.6, (s) => ({ color: s.color.mul(0.45), embers: false })); g.add(mesh(sweep(circle(0.13, 14), [v3(5.9, 0, -4.1), v3(5.85, 1.1, -4.15), v3(5.7, 2.2, -4.1), v3(5.6, 3.3, -4.2)], v3(0, 0, 1), (q) => [1 - q * 0.4, 1 - q * 0.4]), bark));
+    // creeper: canes climb out of the hedge and fork over the plaster, leaves lie flat along them
+    const wood: THREE.BufferGeometry[] = [], cane = (x: number, y: number, dx: number, len: number, lv: number): void => { const path: THREE.Vector3[] = []; let X = x, Y = y, D = dx; for (let i = 0; i <= 14; i++) { path.push(v3(X, Y, -5.508 + 0.006 * r.next())); D += r.gauss() * 0.16 - D * 0.08; X += (D * len) / 14; Y += (len / 14) * (0.75 - 0.35 * Math.abs(D)); if (Y > 2.10) break; for (let j = 0; j < 5.5 * quality; j++) { const k = r.range(0.055, 0.105) * LS * (1 - 0.35 * (i / 14)); leaves.push({ p: v3(X + r.gauss() * 0.055, Y + r.gauss() * 0.05, -5.495 + r.next() * 0.035), r: [0.35 + r.gauss() * 0.25, r.gauss() * 0.4, Math.PI + D + r.gauss() * 0.8], s: v3(k, k, k) }); } if (lv < 2 && i > 2 && r.next() < 0.22) cane(X, Y, D + (r.next() < 0.5 ? -0.8 : 0.8), len * 0.6, lv + 1); } if (path.length > 2) wood.push(sweep(circle(0.006 - lv * 0.0015, 4), path, v3(0, 0.1, 1), () => [1, 1], false)); };
+    for (let i = 0; i < 17; i++) { const x = r.range(-3.2, 9.0); if (fbm3(x * 0.5, 1, 1, 2, 91) > 0.40) cane(x, 0.95, r.gauss() * 0.5, r.range(0.9, 1.7), 0); }
+    const bunch = (n: number, spread: number, size: number, pink = 0) => (p: THREE.Vector3, out: THREE.Vector3, last: boolean) => { for (let i = 0; i < n * quality * (last ? 1 : 0.5); i++) { const k = size * LS * r.range(0.65, 1.25), a = r.next() * 6.283, d = spread * Math.sqrt(r.next()); (r.next() < pink ? pinks : leaves).push({ p: v3(p.x + Math.cos(a) * d + out.x * spread * 0.4, p.y + r.gauss() * spread * 0.42 - 0.25 * d, p.z + Math.sin(a) * d + out.z * spread * 0.4), r: [1.9 + r.gauss() * 0.5, r.gauss() * 0.4, a + Math.PI / 2 + r.gauss() * 0.5], s: v3(k, k, k) }); } };
+    wood.push(this.tree(11, v3(5.9, -0.05, -4.15), 2.15, 1.10, 0.125, 3, bunch(13, 0.20, 0.150))); wood.push(this.tree(12, v3(-0.9, -0.05, -8.2), 2.3, 1.25, 0.14, 2, bunch(34, 0.42, 0.22))); wood.push(this.tree(13, v3(9.9, -0.05, -8.4), 2.4, 1.45, 0.15, 2, bunch(34, 0.46, 0.24))); wood.push(this.tree(14, v3(3.1, 0.3, -5.44), 1.45, 0.75, 0.030, 2, bunch(20, 0.20, 0.12, 0.62)));
+    g.add(inst(sprig, lm, leaves)); g.add(inst(sprig, m.make({ color: vec3(0.42, 0.03, 0.14), rough: float(0.6), embers: false, side: THREE.DoubleSide, emissive: vec3(0.55, 0.05, 0.16).mul(trans).mul(1.2) }), pinks));
+    const bt2 = texture(t, vec2(positionWorld.x.add(positionWorld.z).mul(3.1), positionWorld.y.mul(0.7))), bark = m.make({ color: mix(vec3(0.030, 0.023, 0.018), vec3(0.185, 0.150, 0.118), smoothstep(0.30, 0.68, bt2.r)).mul(mix(float(0.55), 1, smoothstep(0, 0.12, bt2.b))), rough: float(0.95), embers: false, spec: false }); g.add(mesh(merge(wood), bark));
     // the family table, waiting: cloth, plates, bread, bottle, chairs
     const T = layTable(m, quality); T.position.set(TABLE.x, 0, TABLE.z); T.rotation.y = TABLE.rot;
     const wd = m.world(m.tex.wood, 0.7, (s) => ({ color: s.color.mul(0.75), embers: false })); for (const [x, z] of [[-0.7, -0.33], [0.7, -0.33], [-0.7, 0.33], [0.7, 0.33]] as const) T.add(mesh(new THREE.BoxGeometry(0.06, 0.77, 0.06), wd, x, 0.385, z));
     for (const [x, z, a] of [[-0.45, 0.72, 0], [0.25, 0.75, 0.2], [-0.45, -0.75, 3.1], [0.4, -0.72, 3.3], [-1.2, 0, -1.5]] as const) { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = a; c.add(mesh(rbox(0.40, 0.025, 0.40, 0.008), wd, 0, 0.45, 0)); for (const [i, j] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) c.add(mesh(new THREE.BoxGeometry(0.035, j > 0 ? 0.92 : 0.45, 0.035), wd, i, j > 0 ? 0.46 : 0.225, j)); for (const y of [0.62, 0.74, 0.86]) c.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.018), wd, 0, y, 0.17)); T.add(c); }
     g.add(T);
     // woodpile, stacked against the garden wall side: thick and thin wedges any way up, ends not quite flush
-    const pile: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let row = 0; row < 6; row++) for (let i = 0; i < 11 - (row % 2); i++) { const k = r.range(0.88, 1.16); pile.push({ p: v3(1.75 + i * 0.105 + (row % 2) * 0.05 + r.gauss() * 0.006, 0.058 + row * 0.090, -1.75 + r.gauss() * 0.028), r: [Math.PI / 2, 0, r.next() * 6], s: v3(k, r.range(0.94, 1.05), k) }); }
+    const pile: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let row = 0; row < 6; row++) for (let i = 0; i < 11 - (row % 2); i++) { const k = r.range(0.88, 1.16); pile.push({ p: v3(1.75 + i * 0.105 + (row % 2) * 0.05 + r.gauss() * 0.006, 0.058 + row * 0.090, -1.75 + r.gauss() * 0.028), r: [Math.PI / 2 + r.gauss() * 0.02, r.next() * 6.283, r.gauss() * 0.02], s: v3(k, r.range(0.94, 1.05), k) }); }
     const pm = this.fire.pile(), PS = Firewood.shapes(6, 5, 0.42, 0.054, quality > 0.9 ? 12 : 8); PS.forEach((q, k) => g.add(inst(q, pm, pile.filter((_, i) => (i * 7) % 6 === k))));
     // lawn: real blades where the player can see them, over the baked turf
     const blade = grassTuft(9), bt = uv().y, tufts: typeof pile = [], ng = Math.round(15000 * quality); for (let i = 0; i < ng; i++) { const near = r.next() < 0.55, x = near ? r.range(-0.4, 4.6) : r.range(-2.2, 9.3), z = near ? -1.52 - 2.2 * r.next() ** 1.3 : r.next() < 0.7 ? r.range(-5.45, -1.5) : r.range(-1.6, 2.4); if (z > -1.52 && x < 3.72) { i--; continue; } const k = r.range(0.55, 1.25) * (0.65 + 0.7 * fbm3(x * 0.9, z * 0.9, 0, 2, 5)); tufts.push({ p: v3(x, -0.004, z), r: [r.gauss() * 0.12, r.next() * 6.283, r.gauss() * 0.12], s: v3(1, k, 1) }); }
-    const dryB = smoothstep(0.52, 0.80, texture(t, positionWorld.xz.mul(0.21)).r.mul(0.7).add(hash(id.add(9)).mul(0.35))), gm = m.make({ color: mix(vec3(0.012, 0.022, 0.006), mix(mix(vec3(0.060, 0.105, 0.020), vec3(0.115, 0.150, 0.034), h1), vec3(0.34, 0.27, 0.115), dryB.mul(0.8)), smoothstep(0.0, 0.75, bt)), rough: float(0.55), embers: false, side: THREE.DoubleSide, normalW: vec3(0, 1, 0).add(normalWorld.mul(0.45)).normalize(), emissive: vec3(0.16, 0.20, 0.035).mul(pow(dot(v.negate(), S).clamp(0, 1), 2).mul(1.2).add(0.16)).mul(bt) }) as N;
+    const dryB = smoothstep(0.52, 0.80, texture(t, positionWorld.xz.mul(0.21)).r.mul(0.7).add(hash(id.add(9)).mul(0.35))), gm = m.make({ color: mix(vec3(0.012, 0.022, 0.006), mix(mix(vec3(0.060, 0.105, 0.020), vec3(0.115, 0.150, 0.034), h1), vec3(0.25, 0.205, 0.085), dryB.mul(0.55)), smoothstep(0.0, 0.75, bt)), rough: float(0.55), embers: false, side: THREE.DoubleSide, normalW: vec3(0, 1, 0).add(normalWorld.mul(0.45)).normalize(), emissive: vec3(0.13, 0.19, 0.030).mul(pow(dot(v.negate(), S).clamp(0, 1), 2).mul(1.2).add(0.09)).mul(bt) }) as N;
     gm.positionNode = positionLocal.add(vec3(sin(this.time.mul(1.7).add(positionWorld.x.mul(2.2)).add(positionWorld.z)).mul(0.006).mul(this.wind).mul(bt.mul(bt)), 0, 0)); g.add(inst(blade, gm, tufts, false));
     this.root.add(g);
   }
 }
 const _a = v3(0, 0, 0), _b = v3(1, 1, 1);
+const max2 = (a: N, b: N): N => tsl.max(a, b);
 const step01 = (y: N): N => smoothstep(0.6, 0.9, y);
 
 /** Sky for the background and for the environment map: late-afternoon gradient, sun glow, warm haze, garden silhouettes below. */

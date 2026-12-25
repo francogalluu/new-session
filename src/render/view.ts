@@ -40,7 +40,7 @@ export class View {
     v.surroundings();
     v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
-    v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
+    v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
     return v;
   }
   /** First piece of the run; most debug tools only care about one. */

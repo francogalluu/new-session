@@ -17,8 +17,9 @@ import { makeSpec } from '/src/shared/cuts.ts';
 import { VACIO } from '/src/shared/vacio.ts';
 import { Rng } from '/src/shared/rng.ts';
 import { tsl } from '/src/render/tsl.ts';
-const P = new URLSearchParams(location.search), W = +(P.get('w') ?? 880), H = +(P.get('h') ?? 495), Q = P.get('calidad') ?? 'baja', con = (P.get('con') ?? '').split(',').filter(Boolean), cortes = (P.get('corte') ?? '').split(',').filter(Boolean);
-const t0 = performance.now(), log = (s) => console.log(s, (performance.now() - t0 | 0) + 'ms');
+const P = new URLSearchParams(location.search), W = +(P.get("w") ?? 880), H = +(P.get('h') ?? 495), Q = P.get('calidad') ?? 'baja', con = (P.get('con') ?? '').split(',').filter(Boolean), cortes = (P.get('corte') ?? '').split(',').filter(Boolean);
+{ const c = WebGL2RenderingContext.prototype, l = c.linkProgram; window.programas = 0; c.linkProgram = function (p) { window.programas++; return l.call(this, p); }; }
+const t0 = performance.now(), log = (s) => console.log(s, (performance.now() - t0 | 0) + 'ms', window.programas + ' programas');
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H; document.body.append(cv);
 const r = new THREE.WebGPURenderer({ canvas: cv, antialias: false, forceWebGL: true }); await r.init(); r.setSize(W, H, false); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 60), time = tsl.uniform(0), noise = makeNoise(), light = new EmberLight(), mats = new Materials(r, noise, light, Q === 'alta'); log('materiales');
@@ -33,7 +34,7 @@ const pieces = cortes.map((k, i) => ({ id: i, spec: k === 'vacio' ? VACIO : make
 const sim = await SimClient.create(7, P.get('estado') ?? 'mitad', pieces.length ? { pieces } : {}); let snap = await sim.step(1); log('sim');
 const bed = P.has('brasas') ? new EmberBed(mats, time, Q === 'alta' ? 3 : 2) : null; if (bed) scene.add(bed.group);
 const meats = pieces.map((p) => { const m = new MeatView(r, mats, time, p.spec); scene.add(m.group); return m; }); log('carnes');
-const post = new Post(r, scene, camera, Q), vfx = new Vfx(mats, time, post.sceneViewZ, Q === 'alta' ? 34 : 22); post.build(vfx.scene, camera, noise, time, sun); if (!P.has('fuego')) { vfx.scene.children.forEach((o) => { o.visible = false; }); }
+const post = new Post(r, scene, camera, Q), vfx = new Vfx(mats, time, post.sceneViewZ, Q === 'alta' ? 34 : 22); vfx.wood = yard.hearths; if (P.has('fuego')) scene.add(vfx.fire.mesh); post.build(vfx.scene, camera, noise, time, sun); if (!P.has('fuego')) { vfx.scene.children.forEach((o) => { o.visible = false; }); }
 const apply = () => { light.update(snap.heat, Math.max(snap.bed.flame, snap.fire.small * 0.5), snap.flares, time.value); bed?.update(snap.embers, snap.emberCount); if (con.includes('brasero')) yard.setFire(snap.fire); snap.meats.forEach((m, i) => meats[i]?.update(m, 0)); };
 window.lab = { THREE, tsl, r, scene, camera, mats, noise, light, yard, meats, bed, vfx, post, sim, pieces, sun, time, get snap() { return snap; }, set snap(s) { snap = s; }, apply,
   async tick(n = 1) { snap = await sim.step(n); apply(); },

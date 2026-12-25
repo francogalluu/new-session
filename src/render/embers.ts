@@ -17,16 +17,17 @@ export class EmberBed {
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
   private attrs: THREE.InstancedBufferAttribute[] = [];
+  private tops: THREE.InstancedBufferAttribute[] = [];
   private seenY = new Float32Array(CAP); private seenX = new Float32Array(CAP); private seenZ = new Float32Array(CAP);
   private rot: THREE.Quaternion[] = [];
-  private top = new Float32Array(68 * 30);
+  private top = new Float32Array(68 * 30); private skin = new Float32Array(68 * 30);
   readonly time: N;
   constructor(mats: Materials, time: N, detail = 3) {
     this.time = time;
     const per = Math.ceil(CAP / VARIANTS), mat = this.material(mats);
     for (let i = 0; i < VARIANTS; i++) {
-      const g = charcoal(i + 1, detail), a = new THREE.InstancedBufferAttribute(new Float32Array(per * 4), 4); a.setUsage(THREE.DynamicDrawUsage);
-      g.setAttribute('iState', a);
+      const g = charcoal(i + 1, detail, i === 6 ? 1.9 : i === 7 ? 1.4 : 1), a = new THREE.InstancedBufferAttribute(new Float32Array(per * 4), 4); a.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute('iState', a); const tp = new THREE.InstancedBufferAttribute(new Float32Array(per), 1); tp.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTop', tp); this.tops.push(tp);
       const m = new THREE.InstancedMesh(g, mat, per); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.count = 0;
       this.meshes.push(m); this.attrs.push(a); this.group.add(m);
     }
@@ -35,26 +36,28 @@ export class EmberBed {
     }
   }
   private material(mats: Materials): THREE.Material {
-    const vol = mats.noise.vol, st = attribute('iState', 'vec4'), T = st.x.sub(0.55).mul(1.35).add(0.655), ash = st.y.mul(0.74), air = st.z, buried = st.w.fract(), seed = st.w.floor().div(97);
+    const vol = mats.noise.vol, st = attribute('iState', 'vec4'), T = st.x.sub(0.55).mul(1.35).add(0.655), air = st.z, buried = st.w.fract(), id = st.w.floor(), seed = id.div(97), r1 = tsl.hash(id.add(7)), r2 = tsl.hash(id.add(31));
     const p = positionGeometry.mul(0.17).add(vec3(seed.mul(3.1), seed.mul(7.7), seed.mul(1.3)));
-    const a = texture3D(vol, p), b = texture3D(vol, p.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), c = texture3D(vol, p.mul(4.1));
-    // cracks: borders of worley cells, mostly along the grain
-    const crack = smoothstep(0.075, 0.0, b.b.add(a.r.sub(0.5).mul(0.16))).mul(smoothstep(0.42, 0.62, a.a)).toVar(), up = normalWorld.y;
+    const a = texture3D(vol, p), b = texture3D(vol, p.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), c = texture3D(vol, p.mul(4.1)), d = texture3D(vol, p.mul(vec3(5, 11, 11)).add(0.71));
+    // cracks: borders of worley cells, mostly along the grain, on some faces only
+    const crack = smoothstep(0.085, 0.012, b.b.add(c.r.sub(0.5).mul(0.10))).mul(smoothstep(0.44, 0.60, a.a)).toVar(), up = normalWorld.y;
     const flick = texture3D(vol, vec3(seed.mul(5), this.time.mul(0.10), seed)).r.sub(0.5).mul(0.22).add(texture3D(vol, vec3(positionWorld.x.mul(1.7), this.time.mul(0.23), positionWorld.z.mul(1.7))).a.sub(0.5).mul(0.24));
-    const ashN = a.a.mul(0.60).add(c.r.mul(0.40)), cover = smoothstep(0.60, 0.40, ashN.sub(ash.mul(0.52)).add(0.24).sub(up.mul(0.21)).add(buried.mul(0.12)).add(crack.mul(0.12)).add(air.mul(0.22))).toVar(), occ = tsl.ambientOcclusion;
-    const inner = up.negate().mul(0.5).add(0.5).pow(1.4);
-    const local = T.add(inner.mul(0.19)).add(crack.mul(0.09)).add(buried.mul(0.10)).add(a.r.sub(0.5).mul(0.34)).add(c.r.sub(0.5).mul(0.05)).add(flick.mul(0.5)).add(air.mul(0.14)).sub(cover.mul(0.34)).sub(0.165); void occ;
-    const glow = blackbody(local);
-    const dir = cameraPosition.sub(positionWorld).normalize(); void dir; void dot;
-    const coal = mix(vec3(0.010, 0.0095, 0.009), vec3(0.030, 0.027, 0.025), c.r), ashC = mix(vec3(0.30, 0.285, 0.27), vec3(0.62, 0.60, 0.575), smoothstep(0.35, 0.7, c.a)).mul(mix(float(0.8), 1.05, a.r));
-    const h = (q: N) => { const s = texture3D(vol, q.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), f = texture3D(vol, q.mul(4.1)); return f.r.mul(0.20).add(s.r.mul(0.25)).sub(smoothstep(0.07, 0.0, s.b).mul(0.22)); };
-    const e = 0.008, h0 = h(p), g = vec3(h(p.add(vec3(e, 0, 0))).sub(h0), h(p.add(vec3(0, e, 0))).sub(h0), h(p.add(vec3(0, 0, e))).sub(h0)).div(e);
-    const nW = normalWorld.sub(g.sub(normalGeometry.mul(dot(g, normalGeometry))).mul(0.10)).normalize(); void normalLocal;
-    return mats.make({ color: mix(coal, ashC, cover), rough: mix(float(0.42), 0.95, cover), normalW: nW, emissive: glow, spec: false });
+    // A coal glows where it faces other coals: down in the gaps, underneath and inside its cracks. What looks at the sky loses heat, greys over and goes dark.
+    const depth = attribute('iTop', 'float').sub(positionWorld.y).div(0.024).clamp(0, 1.2), cavity = smoothstep(0.12, 0.90, depth.mul(0.62).add(up.negate().mul(0.5).add(0.5).pow(1.5).mul(0.50)).add(c.r.sub(0.5).mul(0.28))).toVar();
+    const powder = a.a.sub(0.5).mul(1.1).add(c.r.sub(0.5).mul(0.7)).add(d.r.sub(0.5).mul(0.35)), cover = smoothstep(0.34, 0.60, st.y.mul(0.62).add(r1.sub(0.5).mul(0.70)).add(up.mul(0.20)).add(0.05).add(powder).sub(cavity.mul(0.42)).sub(crack.mul(0.60)).sub(air.mul(0.20))).toVar();
+    const local = T.sub(0.045).add(cavity.sub(0.62).mul(0.38)).add(crack.mul(mix(float(0.20), 0.05, cavity))).add(a.r.sub(0.5).mul(0.16)).add(r2.sub(0.5).mul(0.10)).add(flick.mul(0.5)).add(air.mul(0.14)).sub(cover.mul(0.05)); void buried;
+    const glow = blackbody(local).mul(cover.mul(mix(float(0.86), 0.50, cavity)).oneMinus());
+    const coal = mix(vec3(0.0055, 0.0052, 0.0052), vec3(0.026, 0.0245, 0.0240), d.r).mul(mix(float(0.7), 1.3, r2)), ashC = mix(vec3(0.165, 0.160, 0.155), vec3(0.46, 0.448, 0.430), smoothstep(0.28, 0.72, c.a.mul(0.6).add(d.a.mul(0.4)))).mul(mix(float(0.72), 1.08, r1)).mul(mix(float(1), 0.5, smoothstep(0.2, 1.0, depth)));
+    const h = (q: N) => { const s = texture3D(vol, q.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), f = texture3D(vol, q.mul(vec3(5, 11, 11)).add(0.71)); return f.r.mul(0.13).add(s.r.mul(0.22)).sub(smoothstep(0.085, 0.0, s.b).mul(0.26)); };
+    const e = 0.007, h0 = h(p), g = vec3(h(p.add(vec3(e, 0, 0))).sub(h0), h(p.add(vec3(0, e, 0))).sub(h0), h(p.add(vec3(0, 0, e))).sub(h0)).div(e);
+    const nW = normalWorld.sub(g.sub(normalGeometry.mul(dot(g, normalGeometry))).mul(0.085)).normalize();
+    return mats.make({ color: mix(coal, ashC, cover), rough: mix(float(0.38), 0.97, cover), normalW: nW, emissive: glow, spec: false });
   }
   update(e: Float32Array, count: number): void {
     const cs = 0.024, W = 68, H = 30, top = this.top; top.fill(0);
     for (let i = 0; i < count; i++) { const o = i * EMBER_STRIDE, k = Math.max(0, Math.min(W - 1, ((e[o]! - FIREBOX.x0) / cs) | 0)) + W * Math.max(0, Math.min(H - 1, ((e[o + 2]! - FIREBOX.z0) / cs) | 0)); top[k] = Math.max(top[k]!, e[o + 1]! + e[o + 3]! * 0.7); }
+    // height of the bed's skin around each cell, a little beyond the coal itself
+    const skin = this.skin; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let m = 0, w = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = top[Math.max(0, Math.min(W - 1, i + a)) + W * Math.max(0, Math.min(H - 1, j + b))]!, q = a || b ? 1 : 1.5; if (v > 0) { m += v * q; w += q; } } skin[i + j * W] = w ? m / w : 0; }
     const n = new Array(VARIANTS).fill(0) as number[], M = _m, q = _q, P = _p, S = _s;
     for (let i = 0; i < count; i++) {
       const o = i * EMBER_STRIDE, r = e[o + 3]!; if (r <= 0.0005) continue;
@@ -64,13 +67,13 @@ export class EmberBed {
         if (d > 0.0004 && d < 0.2) { _ax.set(dz / d, 0, -dx / d); q.setFromAxisAngle(_ax, Math.min(1.2, (d / r) * 0.8)); R.premultiply(q); }
       }
       this.seenX[i] = x; this.seenY[i] = y; this.seenZ[i] = z;
-      const s = r * (0.98 + 0.16 * hash3(i, 9, 2));
+      const s = r * (1.08 + 0.22 * hash3(i, 9, 2));
       M.compose(P.set(x, y, z), R, S.set(s, s, s)); this.meshes[v]!.setMatrixAt(k, M);
       const c = Math.max(0, Math.min(W - 1, ((x - FIREBOX.x0) / cs) | 0)) + W * Math.max(0, Math.min(H - 1, ((z - FIREBOX.z0) / cs) | 0));
       const bur = Math.min(0.98, Math.max(0, (top[c]! - (y + r * 0.7)) / 0.028));
-      const a = this.attrs[v]!.array as Float32Array; a[k * 4] = e[o + 4]! / 1000; a[k * 4 + 1] = e[o + 5]!; a[k * 4 + 2] = e[o + 6]!; a[k * 4 + 3] = Math.floor(hash3(i, 3, 3) * 96) + bur;
+      (this.tops[v]!.array as Float32Array)[k] = skin[c]!; const a = this.attrs[v]!.array as Float32Array; a[k * 4] = e[o + 4]! / 1000; a[k * 4 + 1] = e[o + 5]!; a[k * 4 + 2] = e[o + 6]!; a[k * 4 + 3] = Math.floor(hash3(i, 3, 3) * 96) + bur;
     }
-    for (let v = 0; v < VARIANTS; v++) { const m = this.meshes[v]!; m.count = n[v]!; m.instanceMatrix.needsUpdate = true; this.attrs[v]!.needsUpdate = true; }
+    for (let v = 0; v < VARIANTS; v++) { const m = this.meshes[v]!; m.count = n[v]!; m.instanceMatrix.needsUpdate = true; this.attrs[v]!.needsUpdate = this.tops[v]!.needsUpdate = true; }
   }
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = v3(0, 0, 0), _s = v3(1, 1, 1), _ax = v3(0, 1, 0);
