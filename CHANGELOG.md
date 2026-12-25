@@ -1,4 +1,12 @@
 # Changelog
+## Shop, career and family (25 Dec 2026)
+- From the title, "Jugar" goes to Don Cacho's shop and the yard starts with what you bought; "Directo al fuego" skips it.
+- Five career Sundays with saved progress; the verdict tells what changed since last time.
+- The family sits at the table and is alive: gaze, blinks, breathing, gestures, the dog Pancho.
+- Graphics: tira with sawn bones, real flanks, split firewood, glowing gaps in the ember bed, flame tongues, branches on the trees, laid terracotta.
+- The vacío's side browns all the way up; chorizos and morcillas brown even on a gentle fire.
+- The match is on P; F only flips. The shop hint no longer covers the blackboard.
+
 ## Realism, animation and the meal, work in progress (24 Dec 2026)
 - Light: screen-space bounced light in high, reflections captured from the finished yard, contact shadows and a layered sun penumbra; fire keeps its colour through the tone curve.
 - Materials: new clay, stone and mortar, a fine noise tile for close views, calmer steel, measured meat colours.

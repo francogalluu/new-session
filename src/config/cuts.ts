@@ -56,17 +56,19 @@ export const VACIO_THERMAL: CutThermal = {
 };
 
 const V = VACIO_THERMAL;
+/** A casing is a thin, nearly dry collagen film frying in the fat that sweats under it: it browns at the temperatures a wet muscle surface only steams at. */
+const CASED_BROWN = { ...V.brown, rate: V.brown.rate * 3.6, refC: 112, onsetC: 96 };
 const CASED = { waterFilm: 0.028, waterSupply: 0.16e-3, skinHeatCap: 2200, frontShare: 0.24, grainRatio: 1, curlK: 0, bulge: 1.25, saltGPerM2: 160 } as const;
 const BY_KIND: Record<CutKind, Omit<CutThermal, 'spec'>> = {
   vacio: V,
   tira: { ...V, brown: { ...V.brown, rate: V.brown.rate * 1.45 }, bone: { alpha: 2.3e-7, rhoC: 2.9e6 }, waterKgM3: 730, shrinkK: 0.12, curlK: 0.005 },
   matambre: { ...V, waterFilm: 0.07, shrinkK: 0.20, curlK: 0.013 },
   chorizo: {
-    ...V, ...CASED, brown: { ...V.brown, rate: V.brown.rate * 3.6, onsetC: 104 }, muscle: { alpha: 1.3e-7, rhoC: 3.4e6 }, waterKgM3: 600, shrinkK: 0.07,
+    ...V, ...CASED, brown: CASED_BROWN, muscle: { alpha: 1.3e-7, rhoC: 3.4e6 }, waterKgM3: 600, shrinkK: 0.07,
     casing: { leak: 0.14, ventS: 70, holdKgM2: 0.10, charWeak: 0.75 },
   },
   morcilla: {
-    ...V, ...CASED, brown: { ...V.brown, rate: V.brown.rate * 3.6, onsetC: 104 }, muscle: { alpha: 1.35e-7, rhoC: 3.5e6 }, waterKgM3: 640, shrinkK: 0.03, precookedC: 74, juiceLoss: 0.8,
+    ...V, ...CASED, brown: CASED_BROWN, muscle: { alpha: 1.35e-7, rhoC: 3.5e6 }, waterKgM3: 640, shrinkK: 0.03, precookedC: 74, juiceLoss: 0.8,
     casing: { leak: 0.08, ventS: 70, holdKgM2: 0.07, charWeak: 0.8 },
   },
   molleja: { ...V, muscle: { alpha: 1.3e-7, rhoC: 3.6e6 }, grainRatio: 1, waterKgM3: 780, waterFilm: 0.10, shrinkK: 0.14, curlK: 0.002, juiceLoss: 0.85, tender: { onsetC: 58, fullC: 82, tauS: 1500 }, saltGPerM2: 200 },

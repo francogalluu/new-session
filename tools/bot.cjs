@@ -19,7 +19,7 @@ const { open } = require('./captura.cjs');
   };
   log('abierto'); await shot('titulo'); await p.getByRole('button').first().click(); await run(1.5); let s = await shot('previa');
   // the fire, from nothing
-  for (const k of ['d', 'd', 'a', 'a', 'l', 'l', 'l', 'l', 'l', 'f']) { await p.keyboard.press(k); await run(0.4); } await run(4); await shot('fuego'); await look('tabla');
+  for (const k of ['d', 'd', 'a', 'a', 'l', 'l', 'l', 'l', 'l', 'p']) { await p.keyboard.press(k); await run(0.4); } await run(4); await shot('fuego'); await look('tabla');
   await p.keyboard.press('3'); for (const c of s.cuts.filter((c) => ['vacio', 'tira', 'molleja', 'matambre'].includes(c.kind))) { await point(c.id); await p.mouse.down(); await run(c.kind === 'vacio' ? 2.6 : 1); await p.mouse.up(); } await shot('salado');
   for (let i = 0; i < 60 && (await p.evaluate(() => window.asador.snapshot().bed.massTotal)) < 4; i++) await run(2); await look('brasas'); await shot('brasas');
   const rake = async () => { await p.keyboard.press('2'); await run(0.8); for (const z of [-0.12, 0.0, 0.12]) { await p.mouse.move(...clip(await at(-0.85, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.6, -0.4, -0.2, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); await run(0.1); } }; for (let i = 0; i < 5 && (await st()).bed < 2.6; i++) await rake(); await shot('arrastradas'); log('fuego listo a los', real.toFixed(0), 's');

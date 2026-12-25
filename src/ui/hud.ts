@@ -20,7 +20,7 @@ export interface Verdict {
   phrase: string; who: string; applause: boolean; title?: string; news?: string; next?: string;   // news: what it means for the career; next: label of the button
 }
 export type Fuel = 'diario' | 'astillas' | 'lenio' | 'fosforo';
-const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'F']];
+const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'P']];
 export interface PieceInfo { name: string; rows: [label: string, text: string, tone: string][]; x: number; y: number }   // x,y: 0..1 of the screen
 export interface StatusRow { name: string; text: string; tone: string; k: number }                                     // k: 0..1 how far along
 export interface OrderInfo { who: string; text: string; options: { id: string; label: string; sub: string; left: number }[] }

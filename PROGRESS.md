@@ -8,13 +8,14 @@ no external assets). Everything the player sees or hears is Rioplatense Spanish.
 2. Animation with weight: hands, tools, meat, camera.
 3. The player must always understand what to do; playable and fun.
 4. Keep going without asking or stopping: graphics, the remaining milestones, playability, details, web research.
+Owner, 25 Dec: "tenés mi ok para todo": keep working on the game without asking; note each choice here.
 Rules still in force: no external assets (textures, models, HDRIs, audio) unless the owner lifts that rule; CC0 photo textures were offered,
 no answer yet. The repo is public: no keys, no personal data. Push to `main`, no pull request. Talk to the owner in Rioplatense Spanish.
 
 ## START HERE: handoff to a new session
 `docs/HANDOFF.md` says what is new, what was really seen or tested, what is broken and what comes next, in order.
 
-## Status: M0 done, M1 approved, M2 playable except the shop, M3 started
+## Status: M0 done, M1 approved, M2 playable with the shop, M3 started (career and family in)
 | Area | State |
 |---|---|
 | Simulation (`src/sim`) | Finished for M1. 44 tests pass in 10 files (about 95 s). About 0.6-0.8 ms per 60 Hz step |
@@ -23,6 +24,12 @@ no answer yet. The repo is public: no keys, no personal data. Push to `main`, no
 | QA | Independent pass done, 20 of 23 findings fixed and the main ones re-checked on the production build |
 | Render, vfx, post (`src/render`, `src/vfx`) | Three independent critiques so far: about 5, 5.7 and 6.4 out of 10 (target 9). Inside-out swept geometry fixed after the third, not re-scored yet |
 | Audio (`src/audio`) | Integrated, measured from spectrograms; nobody has listened to it yet |
+
+## Choices made on 25 Dec
+- Recovered work went to branch `recuperado` first, then to `main` once it compiled, passed the tests and the shop path played in the browser.
+- Match key is P (prender); F was both match and flip.
+- Casing browning: a casing is a thin collagen film frying in fat, so cased cuts brown from about 96 °C (reference 112 °C) instead of 104/146.
+- Shop hint sits left of centre and wraps, so it never covers the blackboard.
 
 ## Known limits
 - Only a software renderer here: frame time on a real GPU has never been measured. WebGPU was only seen on a small test frame.
