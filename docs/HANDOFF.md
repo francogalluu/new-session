@@ -33,9 +33,17 @@ Its work was rebuilt from its transcript, edit by edit, merged the way it was pl
 4. Rest of milestone 3: fernet shown without bars, picada, reputation, a different mumble per character, final applause as a set piece, tongs slipping, sausage bursting, drizzle, salt lid.
 5. Graphics still open: flames rooted on wood in high, waxier fat, far lawn pale, Cacho a bit doll-like.
 6. Clarity still open: the order line sits over the picture in narrow windows; left-most pieces under the tool rail.
-7. Independent art critique and QA (they review work they did not write, 1 to 10, target 9), rebuild the playable page.
+7. Work down the critique list below; then a QA pass by someone who did not write the code; rebuild the playable page after each step.
 
-Last critique, before this work: board 6, basket 5, embers 7, grill 5, garden 5.
+Independent critique, 25 Dec (low quality, software renderer): grill 6, embers 4, meat 3, hands and tools 4, prep counter 5, family 3, butcher shop 3, brasero 6. Its list, in order of gain:
+1. People look like mannequins: one flat skin tone, eyes without catchlight, stiff poses; Don Cacho is a simple toon (`shop/cacho.ts`, a separate SDF head, not the family's system).
+2. Meat: the vacío reads puffy, like bread, with painted-looking marks; raw cuts on the tray and in the shop look like soap or marble; the shop's hanging cuts are flat cards.
+3. Embers: pale grey chunks glowing only at their base; should be black char with a thin ash film, glowing in cracks and gaps, brightest at the centre.
+4. Hands waxy (they do have nails and veins, too small to see); fingers hover beside the tongs instead of wrapping them; the shovel is a plank.
+5. The ember glow barely lights the undersides of bars, meat and hand (`EmberLight.gain` is 0.5); objects on the table lack contact shadows.
+6. Grill bars too clean and silver; brasero rust is even orange blotches.
+Done after it: duller bars and darker embers with thinner ash (a small step, seen). The rest is open.
+The playable page (claude.ai artifact) was rebuilt from `main` with everything above.
 
 ## Brief, what is left
 Never two disasters that make a run unwinnable. All text in Argentine Spanish with voseo. 60 fps at 1080p on a mid-range laptop is the goal and **has never been measured on a real GPU**.
