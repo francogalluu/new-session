@@ -40,9 +40,9 @@ Independent critique, 25 Dec (low quality, software renderer): grill 6, embers 4
 2. Meat: the vacío reads puffy, like bread, with painted-looking marks; raw cuts on the tray and in the shop look like soap or marble; the shop's hanging cuts are flat cards.
 3. Embers: pale grey chunks glowing only at their base; should be black char with a thin ash film, glowing in cracks and gaps, brightest at the centre.
 4. Hands waxy (they do have nails and veins, too small to see); fingers hover beside the tongs instead of wrapping them; the shovel is a plank.
-5. The ember glow barely lights the undersides of bars, meat and hand (`EmberLight.gain` is 0.5); objects on the table lack contact shadows.
+5. The ember glow barely lights the undersides of bars, meat and hand (`EmberLight.gain` was 0.5); objects on the table lack contact shadows.
 6. Grill bars too clean and silver; brasero rust is even orange blotches.
-Done after it: duller bars and darker embers with thinner ash (a small step, seen). The rest is open.
+Done after it: duller, darker bars and darker embers with thinner ash, ember light gain 0.5 -> 0.68 (all seen in low; the gain barely shows from above). The rest is open.
 The playable page (claude.ai artifact) was rebuilt from `main` with everything above.
 
 ## Brief, what is left

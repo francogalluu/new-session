@@ -18,7 +18,7 @@ export class EmberLight {
   readonly u: N = uniformArray(this.data, 'vec4');
   readonly tint: N = uniform(new THREE.Color(1.0, 0.36, 0.10));
   readonly flameTint: N = uniform(new THREE.Color(1.0, 0.50, 0.19));
-  readonly gain: N = uniform(0.5);
+  readonly gain: N = uniform(0.68);
   private base = new Float32Array(EMITTERS);
   readonly total = { value: 0 };
 
