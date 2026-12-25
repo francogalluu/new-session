@@ -96,7 +96,7 @@ export class Backyard {
     const f = m.box(positionWorld, normalWorld), s = m.sample(m.tex.iron, positionWorld.xz.div(vec2(0.4, 0.4)).add(vec2(positionGeometry.y.mul(2.5), 0))), nW = m.perturb(normalWorld, f.T, f.B, s.nxy, 0.24);
     const y = positionGeometry.y, inside = smoothstep(-0.0008, -0.004, y).mul(smoothstep(0.1, 0.5, normalWorld.y)), lip = smoothstep(-0.0010, -0.0002, y);
     const gl = texture(m.noise.tile, vec2(positionWorld.x.mul(9), positionWorld.z.mul(1.7))).r, grease = inside.mul(smoothstep(0.25, 0.5, gl)).toVar(), polish = lip.mul(smoothstep(0.30, 0.62, texture(m.noise.tile, vec2(positionWorld.x.mul(4), positionWorld.z.mul(5))).r));
-    const mat = m.make({ color: mix(mix(mix(vec3(0.028, 0.023, 0.020), s.color.mul(0.40), 0.35), vec3(0.016, 0.009, 0.005), grease), vec3(0.21, 0.205, 0.205), polish.mul(0.8)), rough: mix(mix(s.rough.max(0.52), 0.22, grease), 0.36, polish), metal: mix(s.metal.mul(0.45).mul(grease.oneMinus()), 0.95, polish.mul(0.8)), normalW: nW });
+    const mat = m.make({ color: mix(mix(mix(vec3(0.028, 0.023, 0.020), s.color.mul(0.40), 0.35), vec3(0.016, 0.009, 0.005), grease), vec3(0.15, 0.145, 0.142), polish.mul(0.55)), rough: mix(mix(s.rough.max(0.58), 0.26, grease), 0.46, polish), metal: mix(s.metal.mul(0.40).mul(grease.oneMinus()), 0.9, polish.mul(0.55)), normalW: nW });
     const vs: { p: THREE.Vector3; r: [number, number, number] }[] = []; for (let i = 0; i < nb; i++) vs.push({ p: v3(GRILL.x0 + (i + 0.5) * GRILL.pitch, r.gauss() * 0.00025, 0), r: [0, r.gauss() * 0.0012, r.gauss() * 0.012] });
     this.grill.add(inst(vChannel(GRILL.vWidth, len), mat, vs));
     const iron = m.iron(0.75), w = GRILL.x1 - GRILL.x0 + 0.05, cx = (GRILL.x0 + GRILL.x1) / 2;
