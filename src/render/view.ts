@@ -7,6 +7,7 @@ import { Backyard, skyColor } from './scene';
 import { TABLE } from '../config/layout';
 import { sunPenumbra, sunSoft } from './sunshadow';
 import { Hands } from './hands';
+import { People, type PeopleState } from './people/people';
 import { EmberBed } from './embers';
 import { MeatView, type MeatKit } from './meat';
 import { Post, type Quality } from './post';
@@ -24,7 +25,7 @@ export class View {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 60);
   readonly scene = new THREE.Scene();
   readonly time: N = uniform(0);
-  noise!: NoiseSet; light!: EmberLight; mats!: Materials; yard!: Backyard; hands!: Hands; embers!: EmberBed; readonly meats = new Map<number, MeatView>(); post!: Post; vfx!: Vfx; sun!: THREE.DirectionalLight;
+  noise!: NoiseSet; light!: EmberLight; mats!: Materials; yard!: Backyard; hands!: Hands; embers!: EmberBed; readonly meats = new Map<number, MeatView>(); post!: Post; vfx!: Vfx; sun!: THREE.DirectionalLight; /** The family at the table; null if it could not be built. The game fills `family` with who talks, what is on the plates and where to look. */ people: People | null = null; readonly family: PeopleState = { speaking: null, plates: {}, look: new THREE.Vector3(0.2, 1.1, 0.1) };
   private constructor(readonly renderer: THREE.WebGPURenderer, readonly quality: Quality) {}
 
   static async create(canvas: HTMLCanvasElement, o: ViewOpts): Promise<View> {
@@ -37,6 +38,7 @@ export class View {
     v.environment(); await p(0.42);
     v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
+    v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) v.scene.add(v.people.root);
     v.surroundings();
     v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
@@ -75,5 +77,5 @@ export class View {
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.post.haze.value = Math.min(1, (s.bed.massUnderGrill + 0.35 * s.bed.massTotal) / 3 + 0.5 * s.bed.flame); this.yard.setFire(s.fire); this.embers.update(s.embers, s.emberCount); const heat = s.flares.reduce((a, f) => a + f.s, 0); for (const m of s.meats) this.meats.get(m.id)?.update(m, heat); }
-  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5), s.flares, t); this.vfx.update(dt, t, s); this.camera.updateMatrixWorld(); this.post.render(); }
+  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5), s.flares, t); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
 }

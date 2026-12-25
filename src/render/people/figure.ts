@@ -34,9 +34,9 @@ export function skeleton(b: Build): Skeleton {
   const p: V[] = Array.from({ length: BONES }, () => [0, 0, 0] as V), S = [1, -1].map((k) => mad(up(0.430, -0.014), [1, 0, 0], k * b.shoulder * s)) as [V, V], lu = 0.285 * s, lf = 0.245 * s, lt = 0.42 * s, ls = 0.40 * s;
   const E: V[] = [], W: V[] = []; for (const i of [0, 1] as const) { const r = elbow(S[i], b.wrists[i], b.poles[i], lu, lf); E.push(r.E); W.push(r.W); }
   const H = [1, -1].map((k) => [k * 0.088 * s, P[1] - (b.sit ? 0 : 0.02 * s), P[2] + (b.sit ? 0.01 : 0)] as V) as [V, V], fz = b.footZ ?? 0;
-  const K = [1, -1].map((k) => (b.sit ? [k * 0.125 * s, Math.max(P[1] - 0.045, 0.09 * s + ls * 0.9), P[2] + lt * 0.99] : [k * 0.095 * s, 0.09 * s + ls, 0.012]) as V) as [V, V], A = [1, -1].map((k, i) => (b.sit ? [k * 0.125 * s, 0.085 * s, K[i]![2] + 0.03 + fz] : [k * 0.10 * s, 0.085 * s, -0.015]) as V) as [V, V];
-  const head = add(up(0.665, 0.012), [0, 0, b.stoop]); if (b.stoop) head[1] -= b.stoop * 0.35;
-  p[B.pelvis] = P; p[B.spine] = up(0.11); p[B.chest] = up(0.27); p[B.neck] = mixV(up(0.500, -0.018), [head[0], head[1] - 0.13 * s, head[2] - 0.03 * s], 0.35); p[B.head] = add(head, [0, -0.060 * s, -0.015 * s]);
+  const K = [1, -1].map((k) => (b.sit ? [k * 0.125 * s, Math.max(P[1] - 0.045, 0.09 * s + ls * 0.9), P[2] + lt * 0.99] : [k * 0.095 * s, 0.09 * s + ls, 0.012]) as V) as [V, V], A = [1, -1].map((k, i) => (b.sit ? [k * 0.125 * s, Math.max(0.085 * s, K[i]![1] - ls * 1.12), K[i]![2] + 0.03 + fz] : [k * 0.10 * s, 0.085 * s, -0.015]) as V) as [V, V];
+  const head = add(up(0.645, 0.014), [0, 0, b.stoop]); if (b.stoop) head[1] -= b.stoop * 0.35;
+  p[B.pelvis] = P; p[B.spine] = up(0.11); p[B.chest] = up(0.27); p[B.neck] = mixV(up(0.490, -0.018), [head[0], head[1] - 0.13 * s, head[2] - 0.03 * s], 0.35); p[B.head] = add(head, [0, -0.060 * s, -0.015 * s]);
   p[B.clavL] = up(0.43, -0.01); p[B.clavL]![0] = 0.02; p[B.clavR] = [-0.02, p[B.clavL]![1], p[B.clavL]![2]];
   for (const i of [0, 1]) { p[B.uarL + i] = S[i]!; p[B.farL + i] = E[i]!; p[B.hanL + i] = W[i]!; p[B.thiL + i] = H[i]!; p[B.shiL + i] = K[i]!; p[B.footL + i] = A[i]!; }
   return { p, u, f, S, E: E as [V, V], W: W as [V, V], H, K, A, lu, lf, lt, ls, head };
@@ -51,22 +51,24 @@ export function frame(Z: V, back: V): Frame { const Y = norm(sub(back, mul(Z, do
 export function body(b: Build, backs: [V, V]): Body {
   const k = skeleton(b), s = b.scale, P = k.p[B.pelvis]!, N = 80, T0 = -0.14, T1 = 0.62, tab: Float64Array[] = [0, 1, 2, 3].map(() => new Float64Array(N + 2));
   for (let i = 0; i <= N + 1; i++) { const t = T0 + (T1 - T0) * (i / N), R = b.rows; let j = 0; while (j < R.length - 2 && t > R[j + 1]![0]) j++; const a = R[Math.max(0, j - 1)]!, c = R[j]!, d = R[j + 1]!, e = R[Math.min(R.length - 1, j + 2)]!, w = clamp((t - c[0]) / (d[0] - c[0])); for (let m = 0; m < 4; m++) { const y0 = c[m + 1]!, y1 = d[m + 1]!, h = d[0] - c[0], m0 = ((y1 - a[m + 1]!) / Math.max(0.01, d[0] - a[0])) * h, m1 = ((e[m + 1]! - y0) / Math.max(0.01, e[0] - c[0])) * h, w2 = w * w, w3 = w2 * w; tab[m]![i] = (2 * w3 - 3 * w2 + 1) * y0 + (w3 - 2 * w2 + w) * m0 + (3 * w2 - 2 * w3) * y1 + (w3 - w2) * m1; } }
-  const stoopAt = (t: number) => (b.stoop / s) * ss(0.25, 0.62, t) ** 1.5;
+  const stoopAt = (t: number) => { const w = ss(0.25, 0.62, t); return (b.stoop / s) * w * Math.sqrt(w); };
   const along = (x: number, y: number, z: number) => ((x - P[0]) * k.u[0] + (y - P[1]) * k.u[1] + (z - P[2]) * k.u[2]) / s;
+  const TR: V = [0.030, 0.522, -0.026 + stoopAt(0.50)], SH: V = [b.shoulder - 0.006, 0.430, -0.014 + stoopAt(0.43)];
   const torso: Field = (x, y, z) => {
     const t = along(x, y, z), w = ((y - P[1]) * k.f[1] + (z - P[2]) * k.f[2]) / s, X = x / s, q = clamp((t - T0) / (T1 - T0)) * N, i = Math.min(N, q | 0), h = q - i, g = (m: number) => tab[m]![i]! + (tab[m]![i + 1]! - tab[m]![i]!) * h, wz = w - g(0) - stoopAt(t), rx = g(1), rz = wz > 0 ? g(2) : g(3);
     // slightly squared section: people are not cylinders
     const a = Math.abs(X) / rx, c = Math.abs(wz) / rz, k0 = Math.pow(Math.pow(a, 2.3) + Math.pow(c, 2.3), 1 / 2.3), k1 = Math.hypot(a / rx, c / rz) || 1e-6; let d = k0 < 1e-4 ? -Math.min(rx, rz) : (k0 * (k0 - 1)) / Math.max(k1, 1 / Math.max(rx, rz) * k0);
     if (b.belly) d = smin(d, ell(X, t, w, 0, 0.105, 0.030 + 0.020 * b.belly, 0.150 + 0.030 * b.belly, 0.135, 0.095 + 0.075 * b.belly), 0.06);
     if (b.bust) d = smin(d, ell(Math.abs(X), t, w, 0.066, 0.268, 0.066, 0.056, 0.056, 0.030 + 0.036 * b.bust), 0.035);
-    const sh = cone(Math.abs(X), t, w, [0.030, 0.492, -0.022 + stoopAt(0.49)], [b.shoulder - 0.004, 0.435, -0.014 + stoopAt(0.43)], 0.040, 0.046); d = smin(d, sh, 0.050);
+    const sh = cone(Math.abs(X), t, w, TR, SH, 0.034, 0.047); d = smin(d, sh, 0.045);
     return Math.max(d, T0 + 0.01 - t, t - T1 + 0.01) * s;
   };
   const fr = [0, 1].map((i) => frame(norm(sub(k.E[i]!, k.W[i]!)), backs[i]!)) as [Frame, Frame], ra = b.arm * s;
+  const mids = [0, 1].map((i) => mixV(k.S[i]!, k.E[i]!, 0.52)), fr0 = [0, 1].map((i) => mad(k.W[i]!, fr[i]!.Z, 0));
   const arm = (i: 0 | 1, x: number, y: number, z: number): number => {
-    const S = k.S[i], E = k.E[i], W = k.W[i], F = fr[i]; let d = cone(x, y, z, S, E, 0.0500 * ra, 0.0400 * ra); const m = mixV(S, E, 0.52); d = smin(d, ell(x, y, z, m[0], m[1], m[2] + 0.010 * ra, 0.044 * ra, 0.075 * ra, 0.046 * ra), 0.03);
-    d = smin(d, Math.hypot(x - E[0], y - E[1], z - E[2]) - 0.0405 * ra, 0.02);
-    const q: V = [x - W[0], y - W[1], z - W[2]], l = dot(q, F.Z), L = k.lf, [rx, ry] = foreR((clamp(l, 0, L) / L) * 0.25), a = dot(q, F.X) / (rx * ra), c = dot(q, F.Y) / (ry * ra), k0 = Math.hypot(a, c), k1 = Math.hypot(a / (rx * ra), c / (ry * ra)); const f = Math.max(k1 < 1e-6 ? -ry * ra : (k0 * (k0 - 1)) / k1, -l - 0.004, l - L - 0.01); return smin(d, f, 0.022);
+    const S = k.S[i], E = k.E[i], F = fr[i]!, m = mids[i]!, W = fr0[i]!; let d = cone(x, y, z, S, E, 0.0500 * ra, 0.0400 * ra); d = smin(d, ell(x, y, z, m[0], m[1], m[2] + 0.010 * ra, 0.044 * ra, 0.075 * ra, 0.046 * ra), 0.03);
+    const ex = x - E[0], ey = y - E[1], ez = z - E[2]; d = smin(d, Math.sqrt(ex * ex + ey * ey + ez * ez) - 0.0405 * ra, 0.02);
+    const qx = x - W[0], qy = y - W[1], qz = z - W[2], l = qx * F.Z[0] + qy * F.Z[1] + qz * F.Z[2], L = k.lf, kk = clamp(l / L), rx = (0.0268 + 0.0185 * Math.pow(kk, 0.9) * (kk > 0.8 ? 1 - (kk - 0.8) * 0.5 : 1)) * ra, ry = (0.0190 + 0.0210 * Math.pow(kk, 0.8)) * ra, a = (qx * F.X[0] + qy * F.X[1] + qz * F.X[2]) / rx, c = (qx * F.Y[0] + qy * F.Y[1] + qz * F.Y[2]) / ry, k0 = Math.sqrt(a * a + c * c), k1 = Math.sqrt((a / rx) ** 2 + (c / ry) ** 2); const f = Math.max(k1 < 1e-6 ? -ry : (k0 * (k0 - 1)) / k1, -l - 0.004, l - L - 0.01); return smin(d, f, 0.022);
   };
   const bare: Field = (x, y, z) => { const d = torso(x, y, z), i = x > 0 ? 0 : 1; return smin(d, arm(i, x, y, z), 0.045 * s * armpit(k, i, x, y, z) + 0.004); };
   return { b, k, torso, arm, along, bare, foreAxes: fr };
@@ -82,6 +84,8 @@ export function bodyWeights(B0: Body): (p: V) => Weights {
     const all: [number, number][] = [[B.uarL + i, wu], [B.farL + i, wf], [B.clavL + i, cl], [B.pelvis, q * pe], [B.chest, q * ch], [B.spine, q * Math.max(0, 1 - pe - ch)]]; return top4(all);
   };
 }
+/** Like top4 for the face, where bones only slide: weights add up to one but the head's own share may go below zero. */
+export function slide(a: [number, number][]): Weights { const o: number[] = []; let s = 0; const l = a.filter(([, w]) => Math.abs(w) > 0.003).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 4); for (const [, w] of l) s += w; l[0]![1] += 1 - s; for (const [b, w] of l) o.push(b, w); return o; }
 export function top4(a: [number, number][]): Weights { a.sort((x, y) => y[1] - x[1]); const o: number[] = []; for (const [b, w] of a.slice(0, 4)) if (w > 0.002) o.push(b, w); if (!o.length) o.push(a[0]![0], 1); return o; }
 export function legWeights(k: Skeleton, s: number): (p: V) => Weights {
   return (p) => { const i = p[0] > 0 ? 0 : 1, H = k.H[i]!, K = k.K[i]!, A = k.A[i]!, dT = norm(sub(K, H)), dS = norm(sub(A, K)), mid = ss(0.05 * s, 0, Math.abs(p[0])) * 0.5, a = dot(sub(p, H), dT) / k.lt, th = ss(-0.05, 0.32, a), kn = ss(-0.05 * s, 0.05 * s, dot(sub(p, K), norm(add(dT, dS)))) * th, ft = ss(-0.03 * s, 0.03 * s, dot(sub(p, A), norm(add(dS, [0, 0, 1])))) * kn, o = 1 - i;
@@ -98,7 +102,7 @@ export const drape = (x: number, y: number, z: number, along: number, across: nu
 
 /** Clothes over the trunk. `grow` is the ease of the garment, `sleeve` how far down the arm it reaches (0 shoulder, 1 elbow, 2 wrist), `hem` where it ends along the spine. */
 export interface Top { grow: number; sleeve: number; hem: number; folds: number; neck: number; neckV: number; tight?: number; seed: number; skirt?: number; }
-export interface TopField { f: Field; plain: Field; cut: [V, V][]; }
+export interface TopField { f: Field; plain: Field; open: Field; cut: [V, V][]; neck: V[]; }
 export function topField(B0: Body, t: Top): TopField {
   const { k, b } = B0, s = b.scale, list: Crease[] = [], P = k.p[B.pelvis]!, on = (h: number, x: number, z: number): V => mad(mad([x * s, P[1], P[2]], k.u, h * s), k.f, z * s), r = (n: number) => fbm3(n * 3.7, t.seed, 1.3, 2, 3);
   for (const i of [0, 1] as const) {
@@ -113,21 +117,32 @@ export function topField(B0: Body, t: Top): TopField {
   for (let n = 0; n < 6; n++) { const h = 0.02 + n * 0.038 + (r(n) - 0.5) * 0.03, x0 = -0.15 + 0.10 * r(n + 5), x1 = 0.05 + 0.10 * r(n + 9), z = n % 3 === 2 ? -0.11 : 0.125; list.push({ a: on(h, x0, z * 0.75), b: on(h + (r(n + 3) - 0.5) * 0.07, x1, z), w: (0.013 + 0.006 * r(n + 13)) * s, h: (b.sit ? 0.0075 : 0.0035) * t.folds * s }); }
   const cut: [V, V][] = [0, 1].map((i) => { const S = k.S[i]!, E = k.E[i]!, W = k.W[i]!; return t.sleeve <= 1 ? [mixV(S, E, Math.max(0.02, t.sleeve)), norm(sub(E, S))] : [mixV(E, W, t.sleeve - 1), norm(sub(W, E))]; });
   const grow = t.grow * s, sag = 0.010 * s;
-  const plain: Field = (x, y, z) => {
-    const h = B0.along(x, y, z), i = x > 0 ? 0 : 1; let d = B0.torso(x, y, z) - grow - sag * ss(0.30, 0.05, h) * (t.tight ?? 1); if (b.bust) { const w = ((y - P[1]) * k.f[1] + (z - P[2]) * k.f[2]) / s; d = smin(d, ell(x / s, h, w, 0, 0.262, 0.058, 0.090, 0.050, 0.044 + 0.026 * b.bust) * s - grow, 0.03 * s); }
-    if (t.sleeve > 0.02) { let a = B0.arm(i, x, y, z) - grow * 1.05; const S = k.S[i], l = dot(sub([x, y, z], S), cut[i]![1]); void l; if (t.sleeve <= 1) a -= 0.007 * s * ss(0.0, 1, dot(sub([x, y, z], S), cut[i]![1]) / (k.lu * t.sleeve)); const g = sub([x, y, z], cut[i]![0]), e = dot(g, cut[i]![1]); a = t.sleeve > 1 && dot(sub([x, y, z], k.E[i]), cut[i]![1]) < -0.02 ? a : smax(a, e, 0.006 * s); if (t.sleeve > 1) a = smax(a, e, 0.006 * s); d = smin(d, a, 0.050 * s * armpit(k, i, x, y, z) + 0.006); }
-    else { const c = sub([x, y, z], k.S[i]), e = Math.abs(x) - (b.shoulder - 0.035) * s; void c; d = smax(d, e, 0.012 * s); }
-    d = smax(d, (t.hem - h) * s, 0.012 * s);
-    // neckline: a tilted plane, lower in front
-    const w = ((y - P[1]) * k.f[1] + (z - P[2]) * k.f[2]) / s, v = h - (t.neck - t.neckV * ss(-0.03, 0.10, w - b.stoop / s * 0.6) * ss(0.13, 0.0, Math.abs(x / s))); d = smax(d, Math.min(v, 0.5 + 0 * w) * s, 0.008 * s); return d;
+  const nz = -0.012 + (b.stoop / s) * 0.55, tight = t.tight ?? 1, dotAt = (x: number, y: number, z: number, o: V, n: V) => (x - o[0]) * n[0] + (y - o[1]) * n[1] + (z - o[2]) * n[2];
+  const whole = (x: number, y: number, z: number, strap = true): number => {
+    const h = B0.along(x, y, z), i = x > 0 ? 0 : 1, w = ((y - P[1]) * k.f[1] + (z - P[2]) * k.f[2]) / s; let d = B0.torso(x, y, z) - grow - sag * ss(0.30, 0.05, h) * tight; if (b.bust) d = smin(d, ell(x / s, h, w, 0, 0.262, 0.058, 0.090, 0.050, 0.044 + 0.026 * b.bust) * s - grow, 0.03 * s);
+    if (t.sleeve > 0.02) {
+      const [o, n] = cut[i]!, S = k.S[i], E = k.E[i], gx = x - (S[0] + E[0]) / 2, gy = y - (S[1] + E[1]) / 2, gz = z - (S[2] + E[2]) / 2;
+      if (gx * gx + gy * gy + gz * gz < 0.36 * s) { let a = B0.arm(i, x, y, z) - grow * 1.05; if (t.sleeve <= 1) a -= 0.005 * s * ss(0.3, 1, dotAt(x, y, z, S, n) / (k.lu * t.sleeve)); const e = dotAt(x, y, z, o, n); if (t.sleeve <= 1 || dotAt(x, y, z, E, n) > -0.02) a = smax(a, e, 0.006 * s); d = smin(d, a, 0.050 * s * armpit(k, i, x, y, z) + 0.006); }
+    } else if (strap) d = smax(d, Math.abs(x) - (b.shoulder - 0.035 + 0.30 * Math.max(0, 0.37 - h)) * s, 0.012 * s);
+    return smax(d, (t.hem - h) * s, 0.012 * s);
   };
-  const f: Field = (x, y, z) => { const d = plain(x, y, z); if (Math.abs(d) > 0.03) return d; const h = B0.along(x, y, z), a = t.folds * s; return d - creases(list, x, y, z) - (drape(x, y, z, b.sit && h < 0.25 ? 11 : 5, b.sit && h < 0.25 ? 6 : 13, t.seed) - 0.1) * 0.0040 * a * ss(0.47, 0.38, h) - (fbm3(x * 34, y * 34, z * 34, 2, t.seed + 4) - 0.5) * 0.0022 * a; };
-  return { f, plain, cut };
+  // neckline: a hole round the neck that comes down in front, round or pointed; negative inside. Bare shoulders are cut the same way.
+  const open: Field = (x, y, z) => {
+    const h = B0.along(x, y, z), w = ((y - P[1]) * k.f[1] + (z - P[2]) * k.f[2]) / s, X = Math.abs(x / s), wn = w - nz, front = t.neck - 0.004 - t.neckV, wide = 0.070 + 0.9 * Math.max(0, h - t.neck - 0.012), strap = t.sleeve > 0.02 ? 1 : (b.shoulder - 0.035 + 0.30 * Math.max(0, 0.37 - h)) - X;
+    const hole = wn > 0 ? Math.max(X - wide * Math.pow(clamp((h - front) / (0.022 + t.neckV)), t.neckV > 0.045 ? 0.8 : 0.5), front - h) : Math.max(Math.sqrt(X * X + wn * wn) - wide, t.neck - 0.02 + 0.045 * Math.min(1, -wn / 0.05) - h); return Math.min(hole, strap) * s;
+  };
+  const plain: Field = (x, y, z) => smax(whole(x, y, z), -open(x, y, z), 0.006 * s);
+  const f: Field = (x, y, z) => { const d = whole(x, y, z, false); if (Math.abs(d) > 0.03) return d; const h = B0.along(x, y, z), a = t.folds * s; return d - creases(list, x, y, z) - (drape(x, y, z, b.sit && h < 0.25 ? 11 : 5, b.sit && h < 0.25 ? 6 : 13, t.seed) - 0.1) * 0.0040 * a * ss(0.47, 0.38, h) - (fbm3(x * 34, y * 34, z * 34, 2, t.seed + 4) - 0.5) * 0.0022 * a; };
+  // the neckline as a closed line on the cloth: down the front, up one side, round the nape and back
+  const on3 = (h: number, X: number, w: number): V => mad(mad([X * s, P[1], P[2]], k.u, h * s), k.f, w * s), fall = (p: V, d: V): V => { let q = p; for (let i = 0; i < 40; i++) { const v = whole(...q); if (v < 0.0006) break; q = mad(q, d, Math.max(0.0012, v * 0.8)); } return q; }, half: V[] = [], fr = t.neck - 0.004 - t.neckV, inn: V = [-k.f[0], -k.f[1], -k.f[2]], hw = (h: number) => 0.071 * Math.pow(clamp((h - fr) / (0.022 + t.neckV)), t.neckV > 0.045 ? 0.8 : 0.5);
+  for (let i = 0; i <= 9; i++) { const e = i / 9, h = fr + (0.018 + t.neckV) * e * (0.35 + 0.65 * e); half.push(fall(on3(h - 0.002, hw(h) + 0.004, 0.24), inn)); } for (let i = 1; i <= 7; i++) { const a = (i / 7) * Math.PI / 2; let h = 0.62, p: V = [0, 0, 0]; for (let j = 0; j < 60; j++, h -= 0.004) { const r = 0.071 + 0.9 * Math.max(0, h - t.neck - 0.012); p = on3(h, r * Math.cos(a), nz - r * Math.sin(a)); if (whole(...p) < 0) break; } half.push(p); }
+  const neck: V[] = [...half, ...half.slice(1, -1).reverse().map((p): V => [-p[0], p[1], p[2]])]; for (let i = 0; i < 2; i++) { const c = neck.map((p, j) => { const a = neck[(j + neck.length - 1) % neck.length]!, b2 = neck[(j + 1) % neck.length]!; return mixV(p, mixV(a, b2, 0.5), 0.45); }); neck.splice(0, neck.length, ...c); }
+  return { f, plain, open, cut, neck };
 }
 
 /** Trousers, shorts or a skirt. `end` is where the cloth stops: 0 hip, 1 knee, 2 ankle. */
 export interface Bottom { kind: 'pantalon' | 'pollera'; end: number; grow: number; folds: number; seed: number; bag?: number; }
-export function bottomField(B0: Body, t: Bottom): Field {
+export function bottomField(B0: Body, t: Bottom, over: Field, hem: number): Field {
   const { k, b } = B0, s = b.scale, lg = b.leg * s, P = k.p[B.pelvis]!, list: Crease[] = []; for (const i of [0, 1]) { const H = k.H[i]!, K = k.K[i]!, A = k.A[i]!; for (let n = 0; n < 4; n++) { const c = mad(K, norm(sub(n < 2 ? H : A, K)), 0.025 * s * (n % 2 ? 2.2 : 0.8)); list.push({ a: add(c, [0.06 * s, 0, -0.02 * s]), b: add(c, [-0.06 * s, 0.01 * s, -0.02 * s]), w: 0.014 * s, h: 0.007 * t.folds * s }); } if (b.sit) for (let n = 0; n < 4; n++) list.push({ a: add(H, [(n - 1.5) * 0.03 * s, 0.085 * s, 0.03 * s]), b: add(H, [(n - 1.5) * 0.045 * s, 0.075 * s, 0.17 * s]), w: 0.013 * s, h: 0.006 * t.folds * s }); }
   const tb = t.bag ?? 0;
   return (x0, y, z) => {
@@ -140,7 +155,9 @@ export function bottomField(B0: Body, t: Bottom): Field {
       if (b.sit) { const D: V = [0.125 * s, Km[1] - 0.26 * s * (t.end - 1) - 0.05, Km[2] + 0.055]; l = smin(l, cone(ax, y, z, Km, D, 0.075 * lg, 0.070 * lg), 0.05); l = smin(l, cone(x, y, z, [0, Km[1], Km[2]], [0, D[1], D[2]], 0.062 * lg, 0.060 * lg), 0.06); } else l = smin(l, cone(ax, y, z, Km, [0.105 * s, Km[1] - 0.15 * s, 0.02], 0.085 * lg, 0.095 * lg), 0.05);
       const bot = b.sit ? Km[1] - 0.26 * s * (t.end - 1) - 0.06 : Km[1] - 0.40 * s * (t.end - 1) ; l = smax(l, bot - y, 0.01); d = smin(d, l, 0.04 * s);
     }
-    if (Math.abs(d) > 0.03) return d; return d - t.grow * s - creases(list, x, y, z) - (drape(x, y, z, 4, 11, t.seed) - 0.1) * 0.005 * t.folds;
+    if (Math.abs(d) < 0.03) d = d - t.grow * s - creases(list, x, y, z) - (drape(x, y, z, 4, 11, t.seed) - 0.1) * 0.005 * t.folds;
+    // tucked under whatever hangs over it, let go below the hem and, sitting, where the thigh leaves the belly
+    const h = B0.along(x, y, z); if (h > hem - 0.01) { const w = (y - P[1]) * k.f[1] + (z - P[2]) * k.f[2]; d = Math.max(d, over(x, y, z) + 0.012 - 3 * Math.max(0, hem + 0.03 - h) - (b.sit ? 2.2 * Math.max(0, w / s - 0.022) : 0)); } return d;
   };
 }
 export const lerp1 = lerp;

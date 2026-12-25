@@ -23,7 +23,7 @@ export const smax = (a: number, b: number, k: number): number => -smin(-a, -b, k
 /** Tapered capsule. */
 export const cone = (x: number, y: number, z: number, a: V, b: V, ra: number, rb: number): number => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
-  return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - (ra + (rb - ra) * t);
+  const qx = px - bx * t, qy = py - by * t, qz = pz - bz * t; return Math.sqrt(qx * qx + qy * qy + qz * qz) - (ra + (rb - ra) * t);
 };
 /** Ellipsoid, first-order distance. */
 export const ell = (x: number, y: number, z: number, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number): number => {
@@ -45,12 +45,16 @@ const EDGES: [number, number][] = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3
 
 /** Surface nets over a rectilinear grid. Vertices are pulled onto the true surface, normals come from the field, so shading holds more detail than the triangles. */
 export function nets(field: Field, X: Float64Array, Y: Float64Array, Z: Float64Array, slack = 0.006, e = 0.0007): Net {
-  const nx = X.length, ny = Y.length, nz = Z.length, F = new Float32Array(nx * ny * nz), at = (i: number, j: number, k: number) => i + nx * (j + ny * k), B = 4;
-  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
-    const i1 = Math.min(nx - 1, i + B), j1 = Math.min(ny - 1, j + B), k1 = Math.min(nz - 1, k + B), hx = (X[i1]! - X[i]!) / 2, hy = (Y[j1]! - Y[j]!) / 2, hz = (Z[k1]! - Z[k]!) / 2;
-    const c = field(X[i]! + hx, Y[j]! + hy, Z[k]! + hz), far = Math.abs(c) > Math.hypot(hx, hy, hz) * 1.15 + slack;
-    for (let kk = k; kk < Math.min(nz, k + B); kk++) for (let jj = j; jj < Math.min(ny, j + B); jj++) for (let ii = i; ii < Math.min(nx, i + B); ii++) F[at(ii, jj, kk)] = far ? c : field(X[ii]!, Y[jj]!, Z[kk]!);
-  }
+  const nx = X.length, ny = Y.length, nz = Z.length, F = new Float32Array(nx * ny * nz), at = (i: number, j: number, k: number) => i + nx * (j + ny * k), B = 8;
+  // octree-like sweep: a block whose centre is farther from the surface than its own corners is filled with that one value
+  const fill = (i: number, j: number, k: number, n: number): void => {
+    const i1 = Math.min(nx - 1, i + n), j1 = Math.min(ny - 1, j + n), k1 = Math.min(nz - 1, k + n), hx = (X[i1]! - X[i]!) / 2, hy = (Y[j1]! - Y[j]!) / 2, hz = (Z[k1]! - Z[k]!) / 2, c = field(X[i]! + hx, Y[j]! + hy, Z[k]! + hz);
+    const ie = Math.min(nx, i + n), je = Math.min(ny, j + n), ke = Math.min(nz, k + n);
+    if (Math.abs(c) > Math.sqrt(hx * hx + hy * hy + hz * hz) * 1.12 + slack) { for (let kk = k; kk < ke; kk++) for (let jj = j; jj < je; jj++) F.fill(c, at(i, jj, kk), at(ie - 1, jj, kk) + 1); return; }
+    if (n > 2) { const m = n >> 1; for (let c0 = 0; c0 < 8; c0++) { const a = i + (c0 & 1 ? m : 0), b = j + (c0 & 2 ? m : 0), d = k + (c0 & 4 ? m : 0); if (a < nx && b < ny && d < nz) fill(a, b, d, m); } return; }
+    for (let kk = k; kk < ke; kk++) for (let jj = j; jj < je; jj++) for (let ii = i; ii < ie; ii++) F[at(ii, jj, kk)] = field(X[ii]!, Y[jj]!, Z[kk]!);
+  };
+  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) fill(i, j, k, B);
   const id = new Int32Array(F.length).fill(-1), pos: number[] = [], nor: number[] = [], idx: number[] = []; let n = 0; const v = new Float64Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const o = at(i, j, k); v[0] = F[o]!; v[1] = F[o + 1]!; v[2] = F[o + nx]!; v[3] = F[o + nx + 1]!; const q = o + nx * ny; v[4] = F[q]!; v[5] = F[q + 1]!; v[6] = F[q + nx]!; v[7] = F[q + nx + 1]!;
@@ -81,9 +85,14 @@ export function trim(g: Net, gone: Field): Net {
 }
 /** Ambient occlusion from the field itself: how much solid sits above the surface within `r` metres. */
 export function occlusion(f: Field, p: V, n: V, r: number): number {
-  let o = 0; for (const [k, w] of [[0.25, 0.42], [0.55, 0.33], [1, 0.25]] as const) { const h = r * k; o += w * clamp(1 - f(p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h) / h); } return clamp(1 - o * 1.05);
+  let o = 0; for (const [k, w] of [[0.35, 0.58], [1, 0.42]] as const) { const h = r * k; o += w * clamp(1 - f(p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h) / h); } return clamp(1 - o * 1.05);
 }
 
+/** Turns every triangle so that its front agrees with the normals of its corners; mirrored parts come out right without bookkeeping. */
+export function wind(o: { pos: number[]; nor: number[]; idx: number[] }): void {
+  const { pos: p, nor: n, idx: t } = o; for (let i = 0; i < t.length; i += 3) { const a = t[i]! * 3, b = t[i + 1]! * 3, c = t[i + 2]! * 3, ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!, vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
+    if ((uy * vz - uz * vy) * (n[a]! + n[b]! + n[c]!) + (uz * vx - ux * vz) * (n[a + 1]! + n[b + 1]! + n[c + 1]!) + (ux * vy - uy * vx) * (n[a + 2]! + n[b + 2]! + n[c + 2]!) < 0) { const q = t[i + 1]!; t[i + 1] = t[i + 2]!; t[i + 2] = q; } }
+}
 /** Bone influences: up to four (bone, weight) pairs, flat. */
 export type Weights = number[];
 /** Vertices of one material for every person, ready to become a single skinned mesh. */

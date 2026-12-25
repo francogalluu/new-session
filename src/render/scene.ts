@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import { BOARD, BRASERO, FIREBOX, GRILL, TABLE, TRAY } from '../config/layout';
 import type { FireSnap } from '../shared/protocol';
-import { hedge, layTable } from './table';
+import { hedge, layTable } from './table'; import { CHAIRS } from './people/cast';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft } from './geo';
 import type { Materials } from './materials';
 import { Firewood } from './wood';
@@ -309,7 +309,7 @@ export class Backyard {
     // the family table, waiting: cloth, plates, bread, bottle, chairs
     const T = layTable(m, quality); T.position.set(TABLE.x, 0, TABLE.z); T.rotation.y = TABLE.rot;
     const wd = m.world(m.tex.wood, 0.7, (s) => ({ color: s.color.mul(0.75), embers: false })); for (const [x, z] of [[-0.7, -0.33], [0.7, -0.33], [-0.7, 0.33], [0.7, 0.33]] as const) T.add(mesh(new THREE.BoxGeometry(0.06, 0.77, 0.06), wd, x, 0.385, z));
-    for (const [x, z, a] of [[-0.45, 0.72, 0], [0.25, 0.75, 0.2], [-0.45, -0.75, 3.1], [0.4, -0.72, 3.3], [-1.2, 0, -1.5]] as const) { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = a; c.add(mesh(rbox(0.40, 0.025, 0.40, 0.008), wd, 0, 0.45, 0)); for (const [i, j] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) c.add(mesh(new THREE.BoxGeometry(0.035, j > 0 ? 0.92 : 0.45, 0.035), wd, i, j > 0 ? 0.46 : 0.225, j)); for (const y of [0.62, 0.74, 0.86]) c.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.018), wd, 0, y, 0.17)); T.add(c); }
+    for (const [x, z, a] of CHAIRS) { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = a; c.add(mesh(rbox(0.40, 0.025, 0.40, 0.008), wd, 0, 0.45, 0)); for (const [i, j] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) c.add(mesh(new THREE.BoxGeometry(0.035, j > 0 ? 0.92 : 0.45, 0.035), wd, i, j > 0 ? 0.46 : 0.225, j)); for (const y of [0.62, 0.74, 0.86]) c.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.018), wd, 0, y, 0.17)); T.add(c); }
     g.add(T);
     // woodpile, stacked against the garden wall side: thick and thin wedges any way up, ends not quite flush
     const pile: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let row = 0; row < 6; row++) for (let i = 0; i < 11 - (row % 2); i++) { const k = r.range(0.88, 1.16); pile.push({ p: v3(1.75 + i * 0.105 + (row % 2) * 0.05 + r.gauss() * 0.006, 0.058 + row * 0.090, -1.75 + r.gauss() * 0.028), r: [Math.PI / 2 + r.gauss() * 0.02, r.next() * 6.283, r.gauss() * 0.02], s: v3(k, r.range(0.94, 1.05), k) }); }

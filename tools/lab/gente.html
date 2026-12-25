@@ -1,20 +1,32 @@
 <!doctype html><meta charset="utf-8"><body style="margin:0;background:#667"><script type="module">
-// Work in progress: heads of the cast with plain vertex colours, front row and three-quarter row. No bodies, bones or real materials yet.
+// Contact sheet of the family, in the game's own light. ?ver=mesa|caras|fila|parado &solo=viejo,caro &w= &h= &q=alta|media|baja &t=seconds &habla=id
 import * as THREE from 'three/webgpu';
-import { CAST } from '/src/render/people/cast.ts';
-import { headMesh, lid, eyeball, ear, earPlace, lipMask, browMask, openFace, EYE_R } from '/src/render/people/head.ts';
-import { hairNet } from '/src/render/people/hair.ts';
-import { occlusion } from '/src/render/people/sdf.ts';
-const r = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true }); r.setSize(1400, 640); r.toneMapping = THREE.AgXToneMapping; document.body.append(r.domElement); await r.init();
-const s = new THREE.Scene(); s.background = new THREE.Color(0.25, 0.27, 0.3); s.add(new THREE.HemisphereLight(0xcfe0ff, 0x6a5040, 1.6)); const L = new THREE.DirectionalLight(0xfff0dd, 4); L.position.set(1, 1.2, 1.4); s.add(L);
-const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), log = [];
-const geo = (g, col, P = (v) => v, N = (v) => v) => { const p = [], n = [], c = []; for (let i = 0; i < g.n; i++) { const a = g.pos.slice(i * 3, i * 3 + 3), b = g.nor.slice(i * 3, i * 3 + 3); p.push(...P(a)); n.push(...N(b)); c.push(...col(a, b, i)); } const o = new THREE.BufferGeometry(); for (const [k, v] of [['position', p], ['normal', n], ['color', c]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); o.setIndex(g.idx); return o; };
-const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-CAST.forEach((c, i) => { const t0 = performance.now(), f = c.face, F = openFace(f), H = new THREE.Group(), g = headMesh(f, 1, -0.2); let tris = g.idx.length / 3; const put = (x) => { tris += 0; H.add(new THREE.Mesh(x, mat)); };
-  put(geo(g, (p, n) => { const ao = 0.35 + 0.65 * occlusion(F, p, n, 0.02); return mix(mix(c.skin, [0.40, 0.13, 0.11], 0.7 * lipMask(f, ...p)), c.hair.colour, 0.8 * browMask(f, ...p)).map((v) => v * ao); }));
-  for (const sd of [1, -1]) { for (const d of [1, -1]) { const l = lid(f, d, sd, 1); put(geo(l, (p, n, k) => mix(c.skin, d > 0 ? [0.05, 0.03, 0.02] : [0.4, 0.18, 0.14], l.rim[k] * 0.8))); tris += l.idx.length / 3; }
-    const e = eyeball(f, sd, 1); put(geo(e, (p, n, k) => { const a = Math.acos(Math.min(1, e.loc[k * 3 + 2])) * EYE_R; return a < 0.0022 ? [0.01, 0.01, 0.01] : a < 0.0060 ? c.iris : [0.62, 0.57, 0.52]; })); tris += e.idx.length / 3; const q = ear(1), pl = earPlace(f, sd); put(geo(q.g, (p, n, k) => c.skin.map((v) => v * (0.35 + 0.65 * q.ao[k])), pl.p, pl.n)); tris += q.g.idx.length / 3; }
-  const h = hairNet(f, c.hair, 1); put(geo(h.g, (p, n, k) => mix(c.hair.colour, c.hair.second, (Math.sin(p[0] * 900 + p[2] * 300) * 0.5 + 0.5) * c.hair.mix))); tris += h.g.idx.length / 3;
-  for (const [row, a] of [[0, 0], [1, 0.75]]) { const o = H.clone(); o.scale.setScalar(c.headScale); o.position.set(-0.84 + i * 0.28, 0.20 - row * 0.40, 0); o.rotation.y = a; s.add(o); } log.push(`${c.id} ${tris | 0} tri (hair ${h.g.idx.length / 3 | 0}) ${performance.now() - t0 | 0} ms`); });
-const c = new THREE.PerspectiveCamera(20, 1400 / 640, 0.1, 10); c.position.set(0, 0, 2.5); await r.renderAsync(s, c); window.LISTO = log;
+import * as T from 'three/tsl';
+import { People } from '/src/render/people/people.ts';
+import { Materials } from '/src/render/materials.ts';
+import { makeNoise } from '/src/render/noise.ts';
+import { EmberLight, SUN_DIR } from '/src/render/lighting.ts';
+import { skyColor } from '/src/render/scene.ts';
+import { layTable } from '/src/render/table.ts';
+import { CHAIRS } from '/src/render/people/cast.ts';
+import { TABLE } from '/src/config/layout.ts';
+const Q = new URLSearchParams(location.search), g = (k, d) => Q.get(k) ?? d, W = +g('w', 1200), H = +g('h', 640), log = [], T0 = performance.now(), ver = g('ver', 'mesa');
+const r = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true }); r.setSize(W, H); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.38; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.append(r.domElement); await r.init();
+const s = new THREE.Scene(), noise = makeNoise(), mats = Object.create(Materials.prototype); mats.noise = noise; mats.embers = new EmberLight(); mats.tex = {};
+{ const e = new THREE.Scene(), m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }); m.colorNode = skyColor(T.positionWorldDirection, noise.tile, true); e.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 20), m)); s.environment = new THREE.PMREMGenerator(r).fromScene(e, 0, 0.1, 50).texture; s.environmentIntensity = 0.85; }
+s.background = new THREE.Color(0.10, 0.12, 0.07);
+const L = new THREE.DirectionalLight(new THREE.Color(1, 0.80, 0.585), 6.2), at = new THREE.Vector3(TABLE.x, 0.7, TABLE.z), sunAt = (v) => { L.target.position.copy(v); L.position.copy(SUN_DIR).multiplyScalar(9).add(v); L.target.updateMatrixWorld(); L.updateMatrixWorld(); }; L.position.copy(SUN_DIR).multiplyScalar(9).add(at); L.target.position.copy(at); L.castShadow = true; Object.assign(L.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 16 }); L.shadow.mapSize.setScalar(1024); L.shadow.radius = 3; L.shadow.bias = -0.0004; L.shadow.normalBias = 0.004; s.add(L, L.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 130).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: 0x3a4422, roughness: 1 })); ground.receiveShadow = true; s.add(ground);
+const wood = new THREE.MeshStandardNodeMaterial({ color: 0x5a3a22, roughness: 0.7 }), solo = Q.get('solo')?.split(',');
+const pe = await People.create(mats, g('q', 'alta'), undefined, solo); s.add(pe.root); log.push(`${pe.stats.triangles | 0} tri, ${pe.stats.ms | 0} ms`);
+if (ver === 'mesa' || ver === 'perfil') { const tb = new THREE.Group(); Object.assign(tb.rotation, {}); tb.position.set(TABLE.x, 0, TABLE.z); tb.rotation.y = TABLE.rot; s.add(tb); mats.world = () => wood; tb.add(layTable(mats, 0.7)); for (const [x, z, a] of CHAIRS) { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = a; const b = (w, h, d, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; c.add(o); }; b(0.4, 0.025, 0.4, 0, 0.45, 0); for (const i of [-1, 1]) { b(0.035, 0.45, 0.035, i * 0.17, 0.225, -0.17); b(0.035, 0.92, 0.035, i * 0.17, 0.46, 0.17); } for (const y of [0.62, 0.74, 0.86]) b(0.36, 0.06, 0.018, 0, y, 0.17); tb.add(c); } }
+const cam = new THREE.PerspectiveCamera(+g('fov', 46), W / H, 0.05, 60), P = g('p', '2.42,1.50,-1.12').split(',').map(Number), A = g('a', '3.30,0.90,-2.50').split(',').map(Number);
+const state = { speaking: Q.get('habla'), plates: {}, look: new THREE.Vector3(...P) }, t1 = +g('t', 0); for (let t = 0; t < t1; t += 1 / 30) pe.update(1 / 30, t, state);
+if (ver === 'cuerpos' || ver === 'caras') { [...pe.rigs, ...(pe.dog ? [pe.dog] : [])].forEach((r, i) => { r.place = [i * 6, 0, 0.9]; }); pe.update(0, t1, state); }
+const heads = pe.heads(), shots = [];
+if (ver === 'caras') { cam.fov = +g('fov', 16); const n = heads.length, cols = Math.min(n, 4), rows = Math.ceil(n / cols); heads.forEach((h, i) => { const a = +g('ang', 0) + (0), d = new THREE.Vector3(Math.sin(h.yaw + a), 0.05, Math.cos(h.yaw + a)); shots.push({ v: [(i % cols) * W / cols, Math.floor(i / cols) * H / rows, W / cols, H / rows], p: h.at.clone().addScaledVector(d, +g('d', 1.5)), a: h.at.clone().add(new THREE.Vector3(0, -0.035, 0)) }); }); }
+else if (ver === 'cuerpos') { cam.fov = +g('fov', 30); const n = heads.length, cols = Math.min(n, 4), rows = Math.ceil(n / cols); heads.forEach((h, i) => { const a = h.yaw + +g('ang', 0.5); shots.push({ v: [(i % cols) * W / cols, Math.floor(i / cols) * H / rows, W / cols, H / rows], p: h.at.clone().add(new THREE.Vector3(Math.sin(a) * 2.6, -0.1, Math.cos(a) * 2.6)), a: h.at.clone().add(new THREE.Vector3(0, -0.42, 0)) }); }); }
+else shots.push({ v: [0, 0, W, H], p: new THREE.Vector3(...P), a: new THREE.Vector3(...A) });
+r.setScissorTest(true); r.autoClear = false; for (const q of shots) { r.setViewport(...q.v); r.setScissor(...q.v); cam.aspect = q.v[2] / q.v[3]; cam.updateProjectionMatrix(); cam.position.copy(q.p); cam.lookAt(q.a); if (shots.length > 1) sunAt(q.a); if (shots.length > 1) for (const m of pe.root.children) m.frustumCulled = false; if (shots.length > 1 && !Q.has('libre')) { for (const o of pe.rigs) { o.first = true; o.next = 9; o.aimId = '*'; } if (pe.dog) pe.dog.first = true; state.look.copy(q.p); pe.update(0.001, t1, state); } r.clear(); await r.renderAsync(s, cam); }
+log.push(`total ${performance.now() - T0 | 0} ms`); window.pe = pe; window.LISTO = log;
 </script>
