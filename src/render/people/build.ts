@@ -33,7 +33,7 @@ const at3 = (a: number[], i: number): V => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 
 export function buildPerson(c: Person, q: number, base: number): Parts {
   const L = layout(c), { b, k, hs } = L, s = b.scale, S = Object.fromEntries(MATS.map((m) => [m, new Soup(['ca', 'cb', 'dat'], [3, 3, 4])])) as Record<MatId, Soup>;
   const f = c.face, H = k.head, B0 = body(b, [L.fore[0].Y, L.fore[1].Y]), face = openFace(f), toH = (p: V): V => [(p[0] - H[0]) / hs, (p[1] - H[1]) / hs, (p[2] - H[2]) / hs], fromH = (h: V): V => [H[0] + h[0] * hs, H[1] + h[1] * hs, H[2] + h[2] * hs];
-  const skinF: Field = (x, y, z) => { const yh = (y - H[1]) / hs; if (yh > -0.03) return face((x - H[0]) / hs, yh, (z - H[2]) / hs) * hs; const t = B0.bare(x, y, z); return yh < -0.25 ? t : smin(face((x - H[0]) / hs, yh, (z - H[2]) / hs) * hs, t, 0.014); };
+  const skinF: Field = (x, y, z) => { const yh = (y - H[1]) / hs; if (yh > -0.03) return face((x - H[0]) / hs, yh, (z - H[2]) / hs) * hs; const t = B0.bare(x, y, z); return yh < -0.25 ? t : smin(face((x - H[0]) / hs, yh, (z - H[2]) / hs) * hs + ss(-0.13, -0.25, yh) * 0.022 * hs, t, 0.014); };   // the head's own neck gives way to the body's lower down, so a stooped head leaves no sheet of skin hanging in front of the chest
   const top = topField(B0, c.top), bot = bottomField(B0, c.bottom, top.plain, c.top.hem), all: Field = (x, y, z) => { const a = skinF(x, y, z); return y > H[1] - 0.06 * hs ? a : Math.min(a, top.plain(x, y, z)); };
   // ---- weights
   const wBody = bodyWeights(B0), wNeck = (p: V): Weights => {
