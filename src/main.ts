@@ -3,11 +3,12 @@ import { View } from './render/view';
 import type { Quality } from './render/post';
 import { SimClient } from './sim/client';
 import { AudioEngine } from './audio/engine';
-import { Hud, type View as ViewName, type Tool } from './ui/hud';
+import { Hud, type Verdict, type View as ViewName, type Tool } from './ui/hud';
 import { Game } from './gameplay/game';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
-import { onlyOne, usualOrder } from './gameplay/cuts';
+import { onlyOne } from './gameplay/cuts';
+import { LEVELS, finish, orderFor, parse, title as famed, type Career } from './gameplay/career';
 import { CUT_KINDS, type CutKind, type FuelLoad, type Piece } from './shared/cuts';
 import type { SimPreset, Snapshot } from './shared/protocol';
 import { ShopView } from './shop/view';
@@ -17,16 +18,18 @@ import type { OneShot } from './audio/engine';
 
 /* URL (debug): ?estado=crudo|mitad|listo|quemado|llamarada  &corte=vacio|chorizo|... (one piece only)  &camara=parrilla|brasas|tabla|titulo|corte  &calidad=  &semilla=
    &webgl=1  &debug=1  &limpio=1 (no HUD)  &captura=1 (frame-exact stepping through window.asador) */
+const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k: string, v: unknown): void => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const P = new URLSearchParams(location.search), canvas = document.getElementById('escena') as HTMLCanvasElement, ui = document.getElementById('ui')!;
 const capture = P.has('captura'), fixed = P.get('semilla'); let seed = +(fixed ?? (capture ? 7 : 1 + Math.floor(Math.random() * 9999)));
 
-const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && CUT_KINDS.includes(solo) ? onlyOne(solo, seed) : usualOrder(seed));
+const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && CUT_KINDS.includes(solo) ? onlyOne(solo, seed) : orderFor(LEVELS[career.at]!, seed));
+const SAVE = 'asador.carrera'; let career: Career = parse(capture && !P.has('nivel') ? null : read(SAVE)); if (P.has('nivel')) career.at = career.open = Math.max(0, Math.min(LEVELS.length - 1, +(P.get('nivel') ?? 1) - 1));
 
 // ?prendido=1 starts with the fire already going
 const hearth: { lit?: boolean; fuel?: FuelLoad } = P.has('prendido') ? {} : { lit: false, fuel: { logs: 10, wood: 'quebracho', paper: 4, kindling: 4, charcoalKg: 0 } };
 
 /** What Cacho remembers between Sundays. */
-const NOTEBOOK = 'asador.cacho', remembered = (): ShopMemory => { try { return { ...NO_MEMORY, ...(JSON.parse(localStorage.getItem(NOTEBOOK) ?? '{}') as Partial<ShopMemory>) }; } catch { return NO_MEMORY; } };
+const NOTEBOOK = 'asador.cacho', remembered = (): ShopMemory => { try { return { ...NO_MEMORY, ...(JSON.parse(read(NOTEBOOK) ?? '{}') as Partial<ShopMemory>) }; } catch { return NO_MEMORY; } };
 /** Sounds of the shop that go by another name in the engine. The rest share the name; what has none stays silent. */
 const SHOP_SOUND: Partial<Record<ShopSfx, [OneShot, number]>> = { golpe_tabla: ['leno', 0.5], agarrar: ['apoyar', 0.35], dejar: ['apoyar', 0.6], tiza: ['sal', 0.5], ...Object.fromEntries((['cuchillo', 'timbre', 'cortina', 'papel', 'bolsa', 'sierra', 'balanza', 'plata', 'gato', 'paso'] as const).map((k) => [k, [k, 1]])) };
 
@@ -34,18 +37,24 @@ async function boot(): Promise<void> {
   let pieces = order();
   let game: Game | null = null, audio: AudioEngine | null = null, view: View, sim: SimClient, snap: Snapshot;
   const hud = new Hud(ui, {
-    onPlay: (direct) => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (!game) return; game.audio = audio; if (direct) game.start(); else void visit(); },
+    onPlay: (direct) => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (!game) return; game.audio = audio; if (!direct) void visit(); else if (stale) void restart(null); else game.start(); },
     onTool: (t) => game?.setTool(t), onView: (v) => game?.setView(v),
     onPause: (p) => { if (game) { game.paused = p; hud.pause(p); audio?.setMuted(p); } }, onSpeed: (x) => game?.setSpeed(x), onRestart: (shop) => { void (shop ? visit() : restart()); },
     onSetting: (k, v) => { if (k === 'volumen') audio?.setVolume(+v > 1 ? +v / 100 : +v); if (k === 'sensibilidad' && game) game.rig.sens = +v > 3 ? +v / 50 : +v; if (k === 'calidad') { scaleMax = SCALE[v as Quality]; scale = Math.min(scale, scaleMax); resize(); } },
+    onLevel: (i) => { if (i > career.open || i === career.at) return; career = { ...career, at: i }; write(SAVE, career); shown(); stale = true; },
     onReply: (id) => game?.reply(id), onFuel: (f) => game?.fuel(f), onOrder: (id) => game?.serveTo(id), onServe: () => game?.serve(),
   });
+  /** The piece on the counter behind the title belongs to another table: lay it again before cooking. */
+  let stale = false;
+  const shown = (): void => { hud.career = { at: career.at, fame: famed(career.fame), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: career.best[i]!, open: i <= career.open })) }; };
+  const table = () => { const at = career.at, L = LEVELS[at]!; return [L, (v: Verdict): Verdict => { const o = finish(career, at, v.total); career = o.career; write(SAVE, career); shown(); return { ...v, title: L.name, news: o.news, next: o.opened ? 'El que sigue' : 'Otro domingo' }; }] as const; };
+  shown();
   let dead = false; const die = (why: string): void => { if (dead) return; dead = true; audio?.setMuted(true); hud.error(why); };
   /** A new run in place: fresh fire and meat, same compiled picture. */
   const restart = async (bought: Purchase | null = lastBuy): Promise<void> => {
     if (!game) return; if (!fixed && !capture && !bought) seed = 1 + Math.floor(Math.random() * 9999); lastBuy = bought;
     game.dispose(); game.paused = true; pieces = bought?.pieces.length ? bought.pieces : order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...hearth, ...(bought ? { lit: false, fuel: bought.fuel } : {}) });
-    const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces); game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
+    const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, ...table()); stale = false; game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
     if (bought && !bought.pieces.length) game.note('Volviste sin carne. Por suerte tu suegro trajo la suya, y lo va a contar toda la vida.');
     else if (bought && !bought.extras.sal) game.note('Te olvidaste la sal. Te prestó la vecina, y ya lo sabe todo el barrio.');
   };
@@ -55,10 +64,10 @@ async function boot(): Promise<void> {
     if (visiting || !game) return null; visiting = true; game.paused = true; audio?.setMuted(true); if (!fixed && !capture) seed = 1 + Math.floor(Math.random() * 9999);
     try {
       const why = 'Don Cacho está levantando la persiana...', memory = remembered(); hud.loading(0, why); await new Promise((r) => setTimeout(r, 30));
-      if (shopView) shopView.restock(seed); else shopView = await ShopView.create(view.renderer, view.mats, quality, { seed, memory, onProgress: (p) => hud.loading(p, why) });
+      if (shopView) shopView.restock(seed); else shopView = await ShopView.create(view.renderer, view.mats, quality, { seed, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests, onProgress: (p) => hud.loading(p, why) });
       resize(); hud.hidden(true); audio?.setMuted(false);
-      shop = new ShopGame(shopView, ui, (n, x, y, z, g) => { const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory }); shop.bind(canvas);
-      const buy = await shop.done, m = shop.memory(); try { localStorage.setItem(NOTEBOOK, JSON.stringify(m)); } catch { /* private mode */ }
+      shop = new ShopGame(shopView, ui, (n, x, y, z, g) => { const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests }); shop.bind(canvas);
+      const buy = await shop.done, m = shop.memory(); write(NOTEBOOK, m);
       hud.loading(0.9, 'Volviendo a casa con la bolsa...'); hud.hidden(false); shop.dispose(); shop = null; await new Promise((r) => setTimeout(r, 30));
       await restart(buy); return buy;
     } finally { visiting = false; }
@@ -71,7 +80,7 @@ async function boot(): Promise<void> {
   sim = await simP; hud.loading(0.85); sim.onFail = () => die('Se cortó la cocción: algo falló en la simulación.');
   snap = await sim.step(1);
   resize = () => { view.resize(innerWidth, innerHeight, scale); shopView?.resize(innerWidth, innerHeight, scale); }; resize(); addEventListener('resize', () => resize());
-  game = new Game(view, sim, hud, seed, pieces); game.bind(canvas); game.adopt(snap, preset); game.rig.sens = hud.settings.sensibilidad;
+  game = new Game(view, sim, hud, seed, pieces, ...table()); game.bind(canvas); game.adopt(snap, preset); game.rig.sens = hud.settings.sensibilidad;
   view.apply(snap); view.vfx.wind.set(-0.10, 0, 0.05);
   if (!capture) { hud.loading(0.92); await view.post.compile().catch(() => undefined); }
   const over = P.has('debug') ? new Overlay(view.renderer) : null;

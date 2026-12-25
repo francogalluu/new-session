@@ -105,10 +105,10 @@
 .eh-paused { background: linear-gradient(90deg, rgba(18, 8, 3, .84) 0, rgba(18, 8, 3, .74) 36%, rgba(18, 8, 3, .5) 60%, rgba(18, 8, 3, .34)); }
 .eh-col { position: absolute; left: 5.6%; top: 0; bottom: 0; width: min(38em, 88%); display: flex; flex-direction: column; justify-content: center; }
 .eh-title .eh-col { align-items: center; width: min(37em, 88%); left: 4.6%; }
-.eh-sign { width: 100%; height: auto; max-height: 52vh; display: block; overflow: visible; }
-.eh-motto { font-size: 1.3em; font-style: italic; margin: .15em 0 1.1em; }
+.eh-sign { width: 100%; height: auto; max-height: 44vh; display: block; overflow: visible; }
+.eh-motto { font-size: 1.3em; font-style: italic; margin: .15em 0 .7em; }
 .eh-menu { display: flex; flex-direction: column; gap: .5em; align-items: flex-start; font-size: 1.62em; margin-left: -.35em; }
-.eh-title .eh-menu { align-items: center; margin-left: 0; }
+.eh-title .eh-menu { align-items: center; margin-left: 0; gap: .22em; font-size: 1.5em; }
 .eh-item { padding: .12em .6em .1em .35em; line-height: 1.35; white-space: nowrap; }
 .eh-item > .eh-b { position: relative; }
 .eh-item .eh-line { position: absolute; left: -.25em; top: .02em; width: calc(100% + .75em); height: 1.52em; color: var(--oxido); opacity: 0; transform: scaleX(.35); transform-origin: left; transition: opacity .12s, transform .24s cubic-bezier(.2, .9, .3, 1); }
@@ -236,3 +236,14 @@
 .eh-opt .eh-line { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--oxido); opacity: 0; transition: opacity .12s; }
 .eh-opt:hover .eh-line, .eh-opt:focus-visible .eh-line { opacity: .95; }
 .eh[data-serving] :is(.eh-rail, .eh-br, .eh-status, .eh-piece, .eh-serve) { opacity: 0; visibility: hidden; }
+
+/* career: the table you are cooking for, and the ones that will come */
+.eh-now { font-size: 1.12em; margin: -.3em 0 .7em; text-shadow: 0 0 .3em var(--tinta), 0 0 .8em var(--tinta); }
+.eh-now b { color: var(--ocre); font-weight: 400; }
+.eh-levels .eh-level { display: block; position: relative; text-align: left; white-space: normal; max-width: 27em; padding-right: 3.2em; }
+.eh-levels .eh-level .eh-brief { display: block; position: relative; font-size: .62em; line-height: 1.3; opacity: .92; margin: .05em 0 .35em .2em; text-shadow: 0 0 .3em var(--tinta); }
+.eh-levels .eh-level[aria-disabled] { opacity: .5; cursor: default; }
+.eh-levels .eh-level[aria-current] .eh-b { color: var(--ocre); }
+.eh-levels .eh-level .eh-best { position: absolute; right: .4em; top: .1em; color: var(--ocre); }
+.eh-news { margin: .35em 0 .1em; font-size: 1.12em; line-height: 1.3; color: #7a1d12; }
+.eh-paper header { margin-bottom: .45em; }

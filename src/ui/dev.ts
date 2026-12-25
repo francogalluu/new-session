@@ -1,5 +1,6 @@
 /** UI bench: dev.html?s=<screen>&bg=claro|oscuro. Never imported by the game. */
 import { Hud, type Verdict } from './hud';
+import { LEVELS, title } from '../gameplay/career';
 const q = new URLSearchParams(location.search), s = q.get('s') ?? 'title', dark = q.get('bg') === 'oscuro';
 const c = document.getElementById('bg') as HTMLCanvasElement, W = (c.width = 960), H = (c.height = 540), g = c.getContext('2d')!;
 let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
@@ -15,7 +16,7 @@ const m = g.createRadialGradient(470, 340, 20, 480, 350, 190); m.addColorStop(0,
 const n = g.getImageData(0, 0, W, H); for (let i = 0; i < n.data.length; i += 4) { const e = (R() - 0.5) * 22; n.data[i]! += e; n.data[i + 1]! += e; n.data[i + 2]! += e; } g.putImageData(n, 0, 0);
 
 const log = (k: string) => (...a: unknown[]) => console.log(k, JSON.stringify(a));
-const hud: Hud = new Hud(document.getElementById('ui')!, { onPlay: () => hud.play(), onTool: log('tool'), onView: log('view'), onPause: log('pause'), onSpeed: log('speed'), onRestart: log('restart'), onSetting: log('setting'), onReply: log('reply'), onOrder: log('onOrder'), onServe: log("onServe"), onFuel: log('fuel') });
+const hud: Hud = new Hud(document.getElementById('ui')!, { onPlay: () => hud.play(), onTool: log('tool'), onView: log('view'), onPause: log('pause'), onSpeed: log('speed'), onRestart: log('restart'), onSetting: log('setting'), onReply: log('reply'), onLevel: log('onLevel'), onOrder: log('onOrder'), onServe: log("onServe"), onFuel: log('fuel') });
 (window as unknown as { hud: Hud }).hud = hud;
 c.addEventListener('pointerdown', log('canvas'));
 window.addEventListener('keydown', (e) => console.log('gamekey', e.key));
@@ -25,14 +26,15 @@ const good: Verdict = { total: 8.7, applause: true, who: 'El viejo', phrase: 'Mi
 const bad: Verdict = { total: 2.4, applause: false, who: 'El Tincho', phrase: 'Un aplauso para el delivery.', items: [
   { label: 'Punto', score: 1, note: 'Pasó por cocido y siguió de largo.' }, { label: 'Costra', score: 0, note: 'Eso no es costra, es revestimiento.' }, { label: 'Parejo', score: 5, note: 'Un lado sí, un lado no.' },
   { label: 'Jugosidad', score: 2, note: 'Se pasó el vino como si fuera agua. Porque era necesario.' }, { label: 'Sal', score: 3, note: 'Alguien preguntó si era dietético.' }, { label: 'Tiempo', score: 4, note: 'El primo chico cumplió años esperando.' }] };
+const CAREER = { at: 1, fame: title(31), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: i === 0 ? 8.7 : 0, open: i < 2 })) };
 const game = () => { hud.play(); hud.setClock(2460); hud.setTool('pala'); };
 ({
-  loading: () => hud.loading(0.62, 'Buscando los fósforos que estaban acá recién...'), title: () => hud.title(), play: game,
+  loading: () => hud.loading(0.62, 'Buscando los fósforos que estaban acá recién...'), title: () => { hud.career = CAREER; hud.title(); }, levels: () => { hud.career = CAREER; hud.title(); (document.querySelector('[aria-label="Elegir asado"]') as HTMLElement | null)?.click(); }, play: game,
   hint: () => { game(); hud.setView('brasas'); hud.setThermometer(47); hud.hint('Arrastrá la carne con la pinza hasta la parrilla'); },
   say: () => { game(); hud.setTool('pinza'); hud.setView('tabla'); hud.say({ who: 'El Tincho', text: '¿Falta mucho o pedimos una pizza?', ms: 60000, replies: [{ id: 'a', label: 'Ya sale' }, { id: 'b', label: '¿Querés venir vos?' }] }); },
   say2: () => { game(); hud.say({ who: 'El viejo', text: 'Yo no quiero decir nada, pero una vez que se prende la grasa, el que manda es el fuego. Corré la brasa de ahí abajo.', ms: 60000 }); hud.hint('Apagá la llamarada: corré las brasas con la pala o subí la parrilla'); },
   noise: () => { game(); hud.say({ who: 'Pancho', text: '(Pancho cambia de lugar. Ahora está más cerca.)', ms: 60000 }); },
   hand: () => { game(); hud.setTool('mano'); hud.handTest(Number(q.get('n') ?? 4)); }, pause: () => { game(); hud.pause(true); },
-  good: () => hud.verdict(good), bad: () => hud.verdict(bad), error: () => hud.error('Tu navegador no pudo encender la parrilla 3D. Probá con otro más nuevo o actualizá los controladores de video.'),
+  good: () => hud.verdict({ ...good, news: 'Se corrió la bola. Lo que sigue: Vienen los pibes.', next: 'El que sigue' }), bad: () => hud.verdict(bad), error: () => hud.error('Tu navegador no pudo encender la parrilla 3D. Probá con otro más nuevo o actualizá los controladores de video.'),
 } as Record<string, () => void>)[s]?.();
 if (q.has('over')) hud.say({ who: 'El viejo', text: 'El domingo que viene cocinás vos.', ms: 60000 });

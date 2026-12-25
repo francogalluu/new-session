@@ -46,13 +46,13 @@ export class EmberLight {
   }
 
   /** Diffuse irradiance (rgb) reaching point p with normal n. */
-  irradiance(p: N = positionWorld, n: N = normalWorld, wrap = 0.12): N {
+  irradiance(p: N = positionWorld, n: N = normalWorld, wrap: N = 0.12): N {
     const A = ((FIREBOX.x1 - FIREBOX.x0) / PX) * ((FIREBOX.z1 - FIREBOX.z0) / PZ);
     return Fn(() => {
       const e = float(0).toVar(), f = float(0).toVar();
       Loop(EMITTERS, ({ i }: { i: N }) => {
         const c = this.u.element(i), d = c.xyz.sub(p).toVar(), r2 = dot(d, d).toVar(), dir = d.div(r2.sqrt().add(1e-4));
-        const cs = dot(n, dir).add(wrap).div(1 + wrap).max(0);
+        const cs = dot(n, dir).add(wrap).div(float(wrap).add(1)).max(0);
         const isBed = i.lessThan(PATCHES);
         const cl = dir.y.negate().max(0.18);
         e.addAssign(isBed.select(c.w.mul(cs).mul(cl).mul(A).div(r2.add(A / 3)), 0));

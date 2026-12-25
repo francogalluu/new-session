@@ -1,0 +1,48 @@
+/** Five Sundays, each harder than the last, and what the neighbourhood thinks of you. Pure data and arithmetic; the browser's storage is passed in. */
+import { makeSpec, type CutKind, type CutSpec, type Piece } from '../shared/cuts';
+import { VACIO } from '../shared/vacio';
+import { clamp, Rng } from '../shared/rng';
+
+export interface Level {
+  id: string; name: string; brief: string;
+  guests: number; budget: number;
+  /** Mark that opens the next one. */
+  pass: number;
+  /** How the table wants its beef. */
+  target: 'jugoso' | 'punto' | 'cocido';
+  /** Above 1 the family gets hungry sooner. */
+  hurry: number;
+  /** Order cooked when the butcher is skipped. */
+  order: [CutKind, number][];
+}
+export const LEVELS: readonly Level[] = [
+  { id: 'familia', name: 'El asado en familia', brief: 'Seis en la mesa y todos te quieren. Aprovechá, que es la última vez que te perdonan algo.', guests: 6, budget: 95000, pass: 5, target: 'punto', hurry: 1, order: [['vacio', 1], ['tira', 1], ['chorizo', 4], ['morcilla', 2], ['molleja', 1], ['provoleta', 1]] },
+  { id: 'pibes', name: 'Vienen los pibes', brief: 'Nueve, y la mitad pregunta cada cinco minutos si falta mucho. Choripán, y rápido.', guests: 9, budget: 105000, pass: 5.5, target: 'cocido', hurry: 1.15, order: [['vacio', 1], ['chorizo', 6], ['morcilla', 2], ['provoleta', 2]] },
+  { id: 'suegro', name: 'Conociendo al suegro', brief: 'Son cinco, pero uno mira. Le gusta jugoso, y dice que el fuego se ve en la primera brasa.', guests: 5, budget: 100000, pass: 6.3, target: 'jugoso', hurry: 1, order: [['vacio', 1], ['tira', 2], ['molleja', 2], ['chorizo', 2]] },
+  { id: 'abuela', name: 'El cumple de la abuela', brief: 'Cumple ochenta y ocho, pidió mollejas y no piensa esperar. Somos diez.', guests: 10, budget: 130000, pass: 6.8, target: 'punto', hurry: 1.2, order: [['vacio', 1], ['matambre', 1], ['molleja', 2], ['chorizo', 4], ['morcilla', 2], ['provoleta', 1]] },
+  { id: 'treinta', name: 'El asado para 30', brief: 'Alguien dijo "traé a quien quieras". Una parrilla, treinta platos y vos.', guests: 30, budget: 240000, pass: 7.2, target: 'punto', hurry: 1.1, order: [['vacio', 2], ['tira', 2], ['matambre', 1], ['chorizo', 6], ['morcilla', 3]] },
+];
+export function orderFor(level: Level, seed: number): Piece[] {
+  const r = new Rng(seed * 31 + 7), s: CutSpec[] = []; for (const [k, n] of level.order) for (let i = 0; i < n; i++) s.push(k === 'vacio' && i === 0 ? { ...VACIO } : makeSpec(k, r));
+  return s.map((spec, id) => ({ id, spec }));
+}
+
+export interface Career { at: number; open: number; best: number[]; runs: number; fame: number; }
+export const fresh = (): Career => ({ at: 0, open: 0, best: LEVELS.map(() => 0), runs: 0, fame: 0 });
+/** Reads a save written by any version, or by hand: whatever does not make sense is dropped. */
+export function parse(text: string | null): Career {
+  const c = fresh(); let o: Partial<Record<keyof Career, unknown>>; try { o = JSON.parse(text ?? '{}') as typeof o; } catch { return c; } if (!o || typeof o !== 'object') return c;
+  const n = (v: unknown, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : lo), last = LEVELS.length - 1;
+  c.open = Math.floor(n(o.open, 0, last)); c.at = Math.min(c.open, Math.floor(n(o.at, 0, last))); c.runs = Math.floor(n(o.runs, 0, 1e6)); c.fame = n(o.fame, 0, 100); if (Array.isArray(o.best)) c.best = c.best.map((_, i) => n((o.best as unknown[])[i], 0, 10)); return c;
+}
+export interface Outcome { career: Career; passed: boolean; opened: Level | null; record: boolean; news: string; }
+/** Reputation moves a quarter of the way toward what the run deserved, and harder tables count for more. */
+export function finish(c: Career, level: number, total: number): Outcome {
+  const L = LEVELS[level]!, passed = total >= L.pass, first = passed && level === c.open && level < LEVELS.length - 1, record = total > c.best[level]!, worth = clamp(total * 10 * (0.8 + 0.05 * level), 0, 100);
+  const n: Career = { at: first ? level + 1 : level, open: first ? level + 1 : c.open, best: c.best.map((b, i) => (i === level ? Math.max(b, total) : b)), runs: c.runs + 1, fame: Math.round((c.fame + (worth - c.fame) * 0.25) * 10) / 10 }, opened = first ? LEVELS[level + 1]! : null;
+  const news = opened ? `Se corrió la bola. Lo que sigue: ${opened.name}.` : passed ? (level === LEVELS.length - 1 ? 'Treinta platos vacíos. En el barrio ya no te dicen por el nombre: te dicen el asador.' : record ? 'Tu mejor marca en esta mesa.' : 'Cumpliste. La próxima, superate.') : `Con ${dec(L.pass)} te llaman para otro asado. Esta vez, llaman a la pizzería.`;
+  return { career: n, passed, opened, record, news };
+}
+const dec = (x: number): string => (Math.round(x * 10) / 10).toString().replace('.', ',');
+export const TITLES: readonly [number, string][] = [[75, 'Leyenda del barrio'], [60, 'Asador oficial'], [45, 'Buena mano'], [28, 'Promete'], [10, 'Prende el fuego'], [0, 'Nadie te conoce']];
+export const title = (fame: number): string => TITLES.find(([f]) => fame >= f)![1];

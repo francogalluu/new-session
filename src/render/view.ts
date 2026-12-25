@@ -5,7 +5,7 @@ import { EmberLight, SUN_DIR, leafGobo } from './lighting';
 import { Materials } from './materials';
 import { Backyard, skyColor } from './scene';
 import { TABLE } from '../config/layout';
-import { sunPenumbra } from './sunshadow';
+import { sunPenumbra, sunSoft } from './sunshadow';
 import { Hands } from './hands';
 import { EmberBed } from './embers';
 import { MeatView, type MeatKit } from './meat';
@@ -35,7 +35,7 @@ export class View {
     await p(0.05); v.noise = makeNoise(); await p(0.2);
     v.light = new EmberLight(); v.mats = new Materials(renderer, v.noise, v.light, o.quality === 'alta'); await p(0.35);
     v.environment(); await p(0.42);
-    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45); v.scene.add(v.yard.root); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
+    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
     v.surroundings();
     v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
@@ -62,7 +62,7 @@ export class View {
     this.scene.backgroundNode = skyColor(positionWorldDirection, this.noise.tile, false);
     const s = new THREE.DirectionalLight(new THREE.Color(1, 0.66, 0.36), 1); s.intensity = 7.2; s.position.copy(SUN_DIR).multiplyScalar(9).add(new THREE.Vector3(0.6, 0.9, -0.2)); s.target.position.set(0.6, 0.9, -0.2); s.castShadow = true;
     const c = s.shadow.camera; c.left = -1.9; c.right = 1.9; c.top = 1.7; c.bottom = -1.7; c.near = 1; c.far = 16; s.shadow.mapSize.setScalar(this.quality === 'baja' ? 1024 : this.quality === 'media' ? 2048 : 4096); s.shadow.radius = this.quality === 'alta' ? 5 : 3; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.0025;
-    if (this.quality !== 'baja') (s.shadow as N).filterNode = sunPenumbra(3.6, 15, 1.1 / s.shadow.mapSize.x, this.quality === 'alta');
+    (s.shadow as N).filterNode = this.quality === 'baja' ? sunSoft(1 / s.shadow.mapSize.x) : sunPenumbra(3.6, 15, 1.1 / s.shadow.mapSize.x, this.quality === 'alta');
     (s as N).colorNode = vec3(1, 0.80, 0.585).mul(7.6).mul(leafGobo(this.noise.tile, this.time)); this.sun = s; this.scene.add(s, s.target);
   }
   /** The shadow map covers one place at a time: the grill, or the table during the meal. */

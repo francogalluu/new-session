@@ -7,7 +7,7 @@ const { texture, texture3D, vec2, vec3, vec4, float, uv, Fn, mix, smoothstep, po
 
 export interface MatOpts {
   color: N; rough: N; metal?: N; normalW?: N; emissive?: N; f0?: N; coat?: N; coatRough?: N; coatNormalW?: N; ao?: N; embers?: boolean;
-  specTint?: N; spec?: boolean; side?: THREE.Side; opacity?: N;
+  specTint?: N; spec?: boolean; side?: THREE.Side; opacity?: N; wrap?: N;   // wrap: how far light of the bed creeps round into a translucent body
 }
 const toView = (n: N): N => n.transformDirection(cameraViewMatrix);
 
@@ -79,6 +79,11 @@ export class Materials {
     const a = abs(n), isY = a.y.greaterThan(max(a.x, a.z)), isX = a.x.greaterThan(a.z);
     return { q: select(isY, p.xz, select(isX, p.zy, p.xy)), T: select(isY, vec3(1, 0, 0), select(isX, vec3(0, 0, 1), vec3(1, 0, 0))), B: select(isY, vec3(0, 0, 1), vec3(0, 1, 0)) };
   }
+  /** World tangents of any uv set, from screen derivatives. For shapes that turn freely, where no fixed axis serves. */
+  frame(q: N): { T: N; B: N } {
+    const px = positionWorld.dFdx(), py = positionWorld.dFdy(), qx = q.dFdx(), qy = q.dFdy(), s = qx.x.mul(qy.y).sub(qy.x.mul(qx.y)).sign(), unit = (v: N) => v.div(v.length().max(1e-9));
+    return { T: unit(px.mul(qy.y).sub(py.mul(qx.y)).mul(s)), B: unit(py.mul(qx.x).sub(px.mul(qy.x)).mul(s)) };
+  }
   /** Millimetre-scale grain for close views: slope (xy) and tone (z), q in metres. */
   micro(q: N): N { const t = this.noise.fine, k = 2.6, e = 0.0011, a = texture(t, q.mul(k)), b = texture(t, q.mul(k).add(vec2(e, 0))), c = texture(t, q.mul(k).add(vec2(0, e))); return vec3(a.r.sub(b.r).mul(2.6), a.r.sub(c.r).mul(2.6), a.r.sub(0.5).mul(2)); }
   sample(b: Baked, q: N): { color: N; rough: N; nxy: N; height: N; metal: N } {
@@ -98,7 +103,7 @@ export class Materials {
     if (o.embers !== false) {
       const met = float(o.metal ?? 0), f0 = mix(vec3(0.04), col, met);
       // diffuse term goes through emissive so sky occlusion does not dim it; the bed is an emitter, not sky
-      em = em.add(this.embers.irradiance(positionWorld, nW).mul(col).mul(met.oneMinus()).mul(0.318).mul(o.ao ?? 1));
+      em = em.add(this.embers.irradiance(positionWorld, nW, o.wrap ?? 0.12).mul(col).mul(met.oneMinus()).mul(0.318).mul(o.ao ?? 1));
       if (o.spec !== false) em = em.add(this.embers.specular(o.coat !== undefined ? mix(float(o.rough), float(o.coatRough ?? 0.15), float(o.coat).mul(0.7)) : o.rough, f0, positionWorld, o.coatNormalW ?? nW));
     }
     M.emissiveNode = em;

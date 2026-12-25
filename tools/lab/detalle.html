@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>detalle</title><body style="margin:0;background:#445"><script type="module">
+// Bench for one object at a time, with the game's own materials, sun, bed light and grade.
+// ?con=parrilla,buildGrill,brasero,counter,tools,garden   parts of the yard to build (none by default)
+// &corte=tira,vacio  &estado=mitad  &brasas=1  &fuego=1  &calidad=baja  &w= &h=
+import * as THREE from 'three/webgpu';
+import { makeNoise } from '/src/render/noise.ts';
+import { EmberLight, SUN_DIR, leafGobo } from '/src/render/lighting.ts';
+import { Materials } from '/src/render/materials.ts';
+import { Backyard, skyColor } from '/src/render/scene.ts';
+import { EmberBed } from '/src/render/embers.ts';
+import { MeatView } from '/src/render/meat.ts';
+import { sunPenumbra, sunSoft } from '/src/render/sunshadow.ts';
+import { Post } from '/src/render/post.ts';
+import { Vfx } from '/src/vfx/vfx.ts';
+import { SimClient } from '/src/sim/client.ts';
+import { makeSpec } from '/src/shared/cuts.ts';
+import { VACIO } from '/src/shared/vacio.ts';
+import { Rng } from '/src/shared/rng.ts';
+import { tsl } from '/src/render/tsl.ts';
+const P = new URLSearchParams(location.search), W = +(P.get('w') ?? 880), H = +(P.get('h') ?? 495), Q = P.get('calidad') ?? 'baja', con = (P.get('con') ?? '').split(',').filter(Boolean), cortes = (P.get('corte') ?? '').split(',').filter(Boolean);
+const t0 = performance.now(), log = (s) => console.log(s, (performance.now() - t0 | 0) + 'ms');
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H; document.body.append(cv);
+const r = new THREE.WebGPURenderer({ canvas: cv, antialias: false, forceWebGL: true }); await r.init(); r.setSize(W, H, false); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 60), time = tsl.uniform(0), noise = makeNoise(), light = new EmberLight(), mats = new Materials(r, noise, light, Q === 'alta'); log('materiales');
+{ const es = new THREE.Scene(), m = new THREE.MeshBasicNodeMaterial(); m.side = THREE.BackSide; m.colorNode = skyColor(tsl.positionWorldDirection, noise.tile, true); es.add(new THREE.Mesh(new THREE.SphereGeometry(20, 48, 32), m)); scene.environment = new THREE.PMREMGenerator(r).fromScene(es, 0, 0.1, 50).texture; scene.environmentIntensity = 0.85; scene.backgroundNode = skyColor(tsl.positionWorldDirection, noise.tile, false); }
+const sun = new THREE.DirectionalLight(0xffffff, 7.2); sun.position.copy(SUN_DIR).multiplyScalar(9).add(new THREE.Vector3(0.6, 0.9, -0.2)); sun.target.position.set(0.6, 0.9, -0.2); sun.castShadow = true;
+{ const c = sun.shadow.camera; c.left = -1.9; c.right = 1.9; c.top = 1.7; c.bottom = -1.7; c.near = 1; c.far = 16; sun.shadow.mapSize.setScalar(Q === 'baja' ? 1024 : Q === 'media' ? 2048 : 4096); sun.shadow.radius = 3; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.0025; sun.shadow.filterNode = Q === 'baja' ? sunSoft(1 / sun.shadow.mapSize.x) : sunPenumbra(3.6, 15, 1.1 / sun.shadow.mapSize.x, Q === 'alta'); }
+sun.colorNode = P.has('sinhojas') ? tsl.vec3(1, 0.80, 0.585).mul(7.6) : tsl.vec3(1, 0.80, 0.585).mul(7.6).mul(leafGobo(noise.tile, time)); scene.add(sun, sun.target);
+const no = () => {}, parts = ['parrilla', 'buildGrill', 'brasero', 'counter', 'tools', 'garden']; class Lab extends Backyard {} for (const k of parts) if (!con.includes(k)) Lab.prototype[k] = no;
+if (!con.includes('buildGrill')) Lab.prototype.setGrill = no;
+const yard = new Lab(mats, time, Q === 'alta' ? 1 : Q === 'media' ? 0.7 : 0.45, r); scene.add(yard.root); log('patio');
+const pieces = cortes.map((k, i) => ({ id: i, spec: k === 'vacio' ? VACIO : makeSpec(k, new Rng(7 + i)) }));
+const sim = await SimClient.create(7, P.get('estado') ?? 'mitad', pieces.length ? { pieces } : {}); let snap = await sim.step(1); log('sim');
+const bed = P.has('brasas') ? new EmberBed(mats, time, Q === 'alta' ? 3 : 2) : null; if (bed) scene.add(bed.group);
+const meats = pieces.map((p) => { const m = new MeatView(r, mats, time, p.spec); scene.add(m.group); return m; }); log('carnes');
+const post = new Post(r, scene, camera, Q), vfx = new Vfx(mats, time, post.sceneViewZ, Q === 'alta' ? 34 : 22); post.build(vfx.scene, camera, noise, time, sun); if (!P.has('fuego')) { vfx.scene.children.forEach((o) => { o.visible = false; }); }
+const apply = () => { light.update(snap.heat, Math.max(snap.bed.flame, snap.fire.small * 0.5), snap.flares, time.value); bed?.update(snap.embers, snap.emberCount); if (con.includes('brasero')) yard.setFire(snap.fire); snap.meats.forEach((m, i) => meats[i]?.update(m, 0)); };
+window.lab = { THREE, tsl, r, scene, camera, mats, noise, light, yard, meats, bed, vfx, post, sim, pieces, sun, time, get snap() { return snap; }, set snap(s) { snap = s; }, apply,
+  async tick(n = 1) { snap = await sim.step(n); apply(); },
+  async frames(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { time.value += dt; light.update(snap.heat, Math.max(snap.bed.flame, snap.fire.small * 0.5), snap.flares, time.value); if (P.has('fuego')) vfx.update(dt, time.value, snap); camera.updateMatrixWorld(); post.render(); await new Promise((q) => requestAnimationFrame(q)); } const gl = r.backend.gl; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },
+  look(x, y, z, a, b, c, fov = 40) { camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(x, y, z); camera.lookAt(a, b, c); post.focus.value = Math.hypot(x - a, y - b, z - c); } };
+apply(); log('listo'); window.LISTO = true;
+</script>

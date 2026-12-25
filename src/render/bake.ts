@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
-const { uv, vec2, vec3, vec4, texture, float } = tsl;
+const { uv, vec2, vec3, vec4, texture, float, uniform } = tsl;
 
 /** A baked PBR tile. `a` = sqrt(albedo) + roughness, `n` = tangent normal xy + height + metalness. */
 export interface Baked { a: THREE.Texture; n: THREE.Texture; dispose(): void; }
@@ -31,4 +31,23 @@ export function bake(renderer: THREE.WebGPURenderer, w: number, h: number, metre
   quad(renderer, Nn, vec4(nn.xy, c.r, c.g));
   H.dispose();
   return { a: A.texture, n: Nn.texture, dispose: () => { A.dispose(); Nn.dispose(); } };
+}
+
+/**
+ * A recipe baked many times with other numbers: one set of shaders for a whole family of tiles. The recipe reads what changes from uniforms and texture nodes
+ * that the caller sets before each run(). A tray of meat baked with bake() costs nine programs a piece, and compiling them is most of a loading screen.
+ */
+export class Baker {
+  private hTex: N; private px: N = uniform(new THREE.Vector2()); private k: N = uniform(new THREE.Vector2()); private quads: THREE.QuadMesh[];
+  constructor(recipe: (p: N) => Recipe, blank: THREE.Texture) {
+    const r = recipe(uv()); this.hTex = texture(blank); this.hTex.mergeable = false; const s = (x: number, y: number) => this.hTex.sample(uv().add(this.px.mul(vec2(x, y)))).r;
+    const nn = vec3(s(1, 0).sub(s(-1, 0)).mul(this.k.x).negate(), s(0, 1).sub(s(0, -1)).mul(this.k.y).negate(), 1).normalize(), c = this.hTex.sample(uv());
+    this.quads = [vec4(float(r.height), r.metal === undefined ? float(0) : float(r.metal), 0, 1), vec4(vec3(r.albedo).max(0).sqrt(), float(r.rough).clamp(0.02, 1)), vec4(nn.xy, c.r, c.g)].map((node) => { const m = new THREE.NodeMaterial(); m.fragmentNode = node; return new THREE.QuadMesh(m); });
+  }
+  run(renderer: THREE.WebGPURenderer, w: number, h: number, metres: [number, number], depth: number): Baked {
+    const H = rt(w, h, THREE.HalfFloatType, false), A = rt(w, h, THREE.UnsignedByteType, true), Nn = rt(w, h, THREE.HalfFloatType, true), prev = renderer.getRenderTarget(), tm = renderer.toneMapping, cs = renderer.outputColorSpace;
+    this.hTex.value = H.texture; this.px.value.set(1 / w, 1 / h); this.k.value.set((depth * w) / (2 * metres[0]), (depth * h) / (2 * metres[1])); renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    [H, A, Nn].forEach((t, i) => { renderer.setRenderTarget(t); this.quads[i]!.render(renderer); });
+    renderer.setRenderTarget(prev); renderer.toneMapping = tm; renderer.outputColorSpace = cs; H.dispose(); return { a: A.texture, n: Nn.texture, dispose: () => { A.dispose(); Nn.dispose(); } };
+  }
 }

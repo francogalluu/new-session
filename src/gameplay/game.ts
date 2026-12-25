@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { View } from '../render/view';
 import type { SimClient } from '../sim/client';
 import type { AudioEngine } from '../audio/engine';
-import type { Fuel, Hud, StatusRow, Tool, View as ViewName } from '../ui/hud';
+import type { Fuel, Hud, StatusRow, Tool, Verdict, View as ViewName } from '../ui/hud';
 import { CameraRig } from './rig';
 import { Service, withService } from './service';
 import { EventDirector, type Stage } from './events';
@@ -31,7 +31,7 @@ export class Game {
   private grab = new THREE.Vector2(); private lastRake: THREE.Vector3 | null = null; private saltAcc = 0; private blowAcc = 0; private handT = -1;
   private ray = new THREE.Raycaster(); private hit = new THREE.Vector3(); private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   time = 0; private realT = 0; private lastAct = 0; private flares = 0; private flaring = false; private acts: string[] = []; private hintKey = ''; private finalT = -1; private cutT = 0; private queueFlip: { c: Cut; t: number }[] = []; private off_ = new Map<Cut, number>(); private started = false;
-  constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[]) {
+  constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[], private table: { target: 'jugoso' | 'punto' | 'cocido'; hurry: number } = { target: 'punto', hurry: 1 }, private onVerdict: (v: Verdict) => Verdict = (v) => v) {
     this.cuts = pieces.map((p) => new Cut(p)); layOut(this.cuts); this.order = [...this.cuts].sort((a, b) => a.base - b.base);
     this.last = this.cuts.reduce((a, c) => (c.spec.massKg > a.spec.massKg ? c : a)); for (const c of this.cuts) { c.view = v.meats.get(c.id)!; c.view.setCut(null); c.stats = sim.latest.meats.find((m) => m.id === c.id)!.stats; }
     this.rig = new CameraRig(v.camera); this.dir = new DialogueDirector(seed); this.gh.set(this.grillH); this.hx.set(0.9); this.hy.set(1.1); this.hz.set(0.3);
@@ -257,7 +257,7 @@ export class Game {
     }
     this.dtTalk += dt;
     if (this.service) { const S = this.service; S.walk = this.down || this.keys.has('w') || this.keys.has('arrowup'); if (!this.paused) S.update(dt, this.mx, this.my); if (S.state === 'listo' && this.finalT < 0 && !S.done) { S.done = true; this.finalT = 0; } }
-    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const v = withService(makeFeast(this.cuts, { target: 'punto', realSeconds: this.realT, flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), this.service, this.gone.length); this.hud.verdict(v); if (v.applause) this.audio?.play('aplauso'); } }
+    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const v = withService(makeFeast(this.cuts, { target: this.table.target, hurry: this.table.hurry, realSeconds: this.realT, flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), this.service, this.gone.length); this.hud.verdict(this.onVerdict(v)); if (v.applause) this.audio?.play('aplauso'); } }
   }
   private movePiece(c: Cut, dt: number, s: Snapshot): void {
     const S = this.service; if (S) { const f = S.fixed.get(c); if (f) return; const q = S.poseOf(c); if (q) { c.sx.to(c.pose.x, dt); c.sz.to(c.pose.z, dt); c.rest.to(c.base, dt); c.view.flex(0, 0, 0); c.view.place(q.y + BOARD.y + c.rest.x, 0, c.pose.flipped ? 1 : 0, c.yaw.x + q.yaw, q.x, q.z, q.tilt); return; } }
@@ -298,7 +298,7 @@ export class Game {
       const ex = gripped ? c.sx.x + Math.min(0.10, c.spec.length * 0.23) : x, ez = gripped ? c.sz.x + r * Math.cos(A) + (on ? 0 : (th - 1.9) * 0.10) : z + 0.02, ey = gripped ? this.floorOf(c) + c.rest.x + c.lift.x + c.spec.thickness * 0.6 + (on ? lie + r * Math.sin(A) : 0.15) : y;
       _tip.set(ex, ey, ez); if (this.held === c && !turning) T.position.copy(_tip); else T.position.copy(this.tip.lerp(_tip, 1 - Math.exp(-dt * (turning && on ? 45 : 16)))); this.tip.copy(T.position); this.bend += ((turning && on ? Math.sin(A) * 0.55 : 0) - this.bend) * (1 - Math.exp(-dt * 20));
       this.jaw += ((grip ? 1 : 0) - this.jaw) * (1 - Math.exp(-dt * 14)); const thick = clamp(c.spec.thickness * 0.42, 0.012, 0.030), near = !gripped && this.hover ? 1 : 0; this.gap.to(gripped ? thick : near ? thick * 1.35 : this.down ? 0.006 : 0.017, dt); const gap = this.gap.x; // gripping: one jaw over the piece, one under
-      T.rotation.set(-0.66 - this.bend + clamp(this.hz.v * 0.08, -0.2, 0.2), 0.30 + (x - 0.1) * 0.25, 1.38 * this.jaw + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; }); H.hold(T, GRIPS.pinza, cam);
+      T.rotation.set(-0.45 - this.bend + clamp(this.hz.v * 0.08, -0.2, 0.2), (x < EDGE ? 0.78 - clamp(x, -0.4, 0.4) * 0.45 : 0.62 - (x - 1.1) * 0.5), 1.38 * this.jaw + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; }); H.hold(T, GRIPS.pinza, cam);
     }
     if (play && this.tool === 'pala') {
       const S = Y.shovel; S.visible = true; const q = p.clone(), vx = this.hx.v, vz = this.hz.v, sp = Math.hypot(vx, vz); if (sp > 0.05) { const a = Math.atan2(-vz, vx) + Math.PI, d = Math.atan2(Math.sin(a - this.shA), Math.cos(a - this.shA)), lim = Math.atan2(Math.sin(this.shA + d * (1 - Math.exp(-dt * 9))), Math.cos(this.shA + d * (1 - Math.exp(-dt * 9)))); this.shA = lim; }

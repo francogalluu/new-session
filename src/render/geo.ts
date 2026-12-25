@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fbm3, Rng, vnoise3 } from '../shared/rng';
+import { clamp, fbm3, hash3, Rng, smooth, vnoise3 } from '../shared/rng';
 import { VACIO } from '../shared/vacio';
 import { boneAt, fatAt, fatCapAt, lowerAt, outline, ribAxis, thicknessAt, type CutSpec } from '../shared/cuts';
 
@@ -110,39 +110,106 @@ export function charcoal(seed: number, detail: number): THREE.BufferGeometry {
 }
 
 export interface MeatGeo { geo: THREE.BufferGeometry; maxT: number; }
-/** Closed mesh of the cut from its procedural definition. uv = (u,v); `face` = 0 lean, 1 fat; `rim` = 1 at the outline. */
-export function meatGeometry(c: CutSpec = VACIO, rings = 64, segs = 240): MeatGeo {
-  const pos: number[] = [], uv: number[] = [], face: number[] = [], rim: number[] = [], idx: number[] = [];
-  const R: number[] = [];
+/** Half sizes of the sawn rack in metres. The solver keeps its rounder outline; only the picture has true saw cuts. */
+const rackHalf = (c: CutSpec) => ({ l: c.length * 0.485, w: c.width * 0.468 });
+/** Bottom and top of a cut at (u,v), as drawn. A rack hangs its membrane between the ribs and keeps its full height right up to the saw cut. */
+function skinY(c: CutSpec, u: number, v: number): [number, number] {
+  if (!c.bones) { const lo = lowerAt(c, u, v); return [lo, lo + thicknessAt(c, u, v)]; }
+  const d = Math.abs(ribAxis(c, u).d), lo = 0.0042 * smooth(0.004, 0.019, d) + 0.0012 * fbm3(u * 14, v * 6, 2.2, 3, c.seed + 71);
+  const T = thicknessAt(c, clamp(u, 0.08, 0.92), clamp(v, 0.14, 0.86)) - 0.10 * c.thickness * smooth(0.006, 0.020, Math.abs(ribAxis(c, clamp(u, 0.08, 0.92)).d)); return [lo, Math.max(lo + 0.012, T + 0.004 + 0.0016 * (fbm3(u * 26, v * 11, 3.3, 3, c.seed + 72) - 0.5))];
+}
+/** Points of the outline at even steps of angle, with the distance walked so far. */
+function rimPath(c: CutSpec, segs: number): { R: number[]; s: number[]; per: number } {
+  const R: number[] = [], s: number[] = [0];
   for (let k = 0; k < segs; k++) {
     const a = (k / segs) * Math.PI * 2, ca = Math.cos(a) / 2, sa = Math.sin(a) / 2; let lo = 0.3, hi = 1.4;
     for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (outline(c, 0.5 + ca * m, 0.5 + sa * m) > 0) lo = m; else hi = m; }
     R.push(lo * 0.9995);
   }
-  let maxT = 0;
+  for (let k = 0; k < segs; k++) { const a = (k / segs) * Math.PI * 2, b = ((k + 1) / segs) * Math.PI * 2, q = R[(k + 1) % segs]!; s.push(s[k]! + Math.hypot((Math.cos(a) * R[k]! - Math.cos(b) * q) * 0.5 * c.length, (Math.sin(a) * R[k]! - Math.sin(b) * q) * 0.5 * c.width)); }
+  return { R, s, per: s[segs]! };
+}
+/** A rack of ribs sawn across the bones: flat long faces, knife-cut ends, a soft rounded edge only where the fat is. Same attributes as the other cuts. */
+function rackGeometry(c: CutSpec): MeatGeo {
+  const { l, w } = rackHalf(c), nx = 150, M = 22, R = 8, per = 4 * l + 4 * w, pos: number[] = [], uv: number[] = [], face: number[] = [], rim: number[] = [], side: number[] = [], idx: number[] = []; let maxT = 0;
+  const put = (x: number, y: number, z: number, f: number, r: number, s: number, h: number, wall: number) => { pos.push(x, y, z); uv.push(x / c.length + 0.5, z / c.width + 0.5); face.push(f); rim.push(r); side.push(s / per, h, wall); maxT = Math.max(maxT, y); };
+  const rb = 0.0012, rt = 0.0042, K = 2 * (M + 1) + 2 * (R + 1) + 2;
+  for (let i = 0; i <= nx; i++) {
+    const x = (i / nx) * 2 * l - l, u = x / c.length + 0.5, wz = (sd: number) => w + 0.0007 * (fbm3(u * 7, sd, 1, 3, c.seed + 5) - 0.5) + 0.0010 * sd * (u - 0.5), Y = (z: number) => skinY(c, u, z / c.width + 0.5), sOf = (z: number) => (z > 0 ? x + l : 3 * l + 2 * w - x);
+    const wp = wz(1), wm = wz(-1), wall = (z: number, up: boolean) => { const [lo, hi] = Y(z), y0 = lo + rb, y1 = hi - rt; for (let j = 0; j <= R; j++) { const t = up ? j / R : 1 - j / R, y = y0 + (y1 - y0) * t; put(x, y, z, t, 1, sOf(z), (y - lo) / (hi - lo), 1); } };
+    for (let j = 0; j <= M; j++) { const t = (j / M) * 2 - 1, z = t > 0 ? t * (wp - rb) : t * (wm - rb), [lo, hi] = Y(z); put(x, lo, z, 0, 0, sOf(z), 0, 0); void hi; }
+    wall(wp, true); { const z = wp - rt * 0.30, hi = Y(z)[1]; put(x, hi - rt * 0.30, z, 1, 0.5, sOf(z), 0.97, 0.45); }
+    for (let j = 0; j <= M; j++) { const t = 1 - (j / M) * 2, z = t > 0 ? t * (wp - rt) : t * (wm - rt); put(x, Y(z)[1], z, 1, 0, sOf(z), 1, 0); }
+    { const z = -(wm - rt * 0.30), hi = Y(z)[1]; put(x, hi - rt * 0.30, z, 1, 0.5, sOf(z), 0.97, 0.45); } wall(-wm, false);
+  }
+  for (let i = 0; i < nx; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + ((k + 1) % K), d = a + K, e = b + K; idx.push(a, d, b, b, d, e); }
+  // ends: cut with a knife between two ribs, so a little hollow and ragged
+  for (const e of [-1, 1]) {
+    const o = pos.length / 3, u = (e * l) / c.length + 0.5, H = 10;
+    for (let i = 0; i <= M; i++) { const z = (i / M) * 2 * w - w, [lo, hi] = skinY(c, u, z / c.width + 0.5), eg = 1 - Math.pow(Math.abs(z) / w, 8); for (let j = 0; j <= H; j++) { const h = j / H, b = (0.0045 * (1 - Math.pow(Math.abs(2 * h - 1), 4)) + 0.007 * (fbm3(z * 40, h * 1.6, e, 3, c.seed + 6) - 0.5)) * eg, rd = j === H ? 0.0030 : j === H - 1 ? 0.0006 : 0; put(e * (l + (j && j < H ? b : 0) - rd), lo + (hi - lo) * h - (j === H ? 0.0008 : 0), z, h, 1, e > 0 ? 2 * l + w - z : 4 * l + 3 * w + z, h, 1); } }
+    for (let i = 0; i < M; i++) for (let j = 0; j < H; j++) { const a = o + i * (H + 1) + j, b = a + 1, d = a + H + 1, q = d + 1; if (e > 0) idx.push(a, b, d, b, q, d); else idx.push(a, d, b, b, d, q); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('face', new THREE.Float32BufferAttribute(face, 1)); g.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1)); g.setAttribute('side', new THREE.Float32BufferAttribute(side, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return { geo: g, maxT };
+}
+/** Closed mesh of the cut from its procedural definition. uv = (u,v); `face` = 0 lean, 1 fat; `rim` = 1 at the outline; `side` = way round the flank 0..1, height on it 0..1, 1 where the surface is flank. */
+export function meatGeometry(c: CutSpec = VACIO, rings = 64, segs = 240): MeatGeo {
+  if (c.bones) return rackGeometry(c);
+  const pos: number[] = [], uv: number[] = [], face: number[] = [], rim: number[] = [], side: number[] = [], idx: number[] = [], { R, s: S, per } = rimPath(c, segs), top: number[] = [];
+  for (let k = 0; k < segs; k++) { const a = (k / segs) * Math.PI * 2, q = 0.90 * R[k]!; top.push(skinY(c, 0.5 + Math.cos(a) * 0.5 * q, 0.5 + Math.sin(a) * 0.5 * q)[1]); }
+  let maxT = 0; const row = segs + 1;                                       // the seam column is doubled so `side` can wrap
   for (let f = 0; f < 2; f++) for (let j = 0; j <= rings; j++) {
     const t = j / rings, s = 1 - Math.pow(1 - t, 2.1);
-    for (let k = 0; k < segs; k++) {
-      const a = (k / segs) * Math.PI * 2, u = 0.5 + Math.cos(a) * 0.5 * s * R[k]!, v = 0.5 + Math.sin(a) * 0.5 * s * R[k]!;
+    for (let i = 0; i <= segs; i++) {
+      const k = i % segs, a = (k / segs) * Math.PI * 2, u = 0.5 + Math.cos(a) * 0.5 * s * R[k]!, v = 0.5 + Math.sin(a) * 0.5 * s * R[k]!;
       const o = Math.max(0, outline(c, u, v)), th = j === rings ? 0 : thicknessAt(c, u, v), e = Math.pow(Math.min(1, o / 0.13), 0.46);
       const yb = lowerAt(c, u, v), y = f ? yb + th : yb;
       maxT = Math.max(maxT, y);
-      pos.push((u - 0.5) * c.length, y, (v - 0.5) * c.width); uv.push(u, v); face.push(f); rim.push(1 - e);
+      pos.push((u - 0.5) * c.length, y, (v - 0.5) * c.width); uv.push(u, v); face.push(f); rim.push(1 - e); side.push(S[i]! / per, clamp(y / Math.max(0.004, top[k]!)), 0);
     }
   }
-  const row = segs, off = (rings + 1) * segs;
+  const off = (rings + 1) * row;
   for (let f = 0; f < 2; f++) for (let j = 0; j < rings; j++) for (let k = 0; k < segs; k++) {
-    const a = f * off + j * row + k, b = f * off + j * row + ((k + 1) % segs), d = a + row, e = b + row;
+    const a = f * off + j * row + k, b = a + 1, d = a + row, e = b + row;
     if (f) idx.push(a, b, d, b, e, d); else idx.push(a, d, b, b, d, e);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('face', new THREE.Float32BufferAttribute(face, 1)); g.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1)); g.setIndex(idx); g.computeVertexNormals();
-  // weld normals across the rim and the centre fan
-  const N = g.attributes.normal as THREE.BufferAttribute;
-  for (let k = 0; k < segs; k++) { const a = rings * segs + k, b = off + a, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
-  for (let f = 0; f < 2; f++) for (let k = 0; k < segs; k++) N.setXYZ(f * off + k, 0, f ? 1 : -1, 0);
+  // weld normals across the seam, the rim and the centre fan
+  const N = g.attributes.normal as THREE.BufferAttribute, weld = (a: number, b: number) => { const x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); };
+  for (let f = 0; f < 2; f++) for (let j = 1; j <= rings; j++) weld(f * off + j * row, f * off + j * row + segs);
+  for (let k = 0; k <= segs; k++) weld(rings * row + k, off + rings * row + k);
+  for (let f = 0; f < 2; f++) for (let k = 0; k <= segs; k++) N.setXYZ(f * off + k, 0, f ? 1 : -1, 0);
+  if (c.kind === 'vacio' || c.kind === 'matambre') for (let i = 0; i < N.count; i++) side[i * 3 + 2] = smooth(0.80, 0.42, Math.abs(N.getY(i)));
+  g.setAttribute('side', new THREE.Float32BufferAttribute(side, 3));
   return { geo: g, maxT };
+}
+
+/** The flank unrolled, x = way round, y = height: R fat, G distance to the nearest rib in rib radii (halved, 1 = none), B silver skin, A how lengthwise the fibres are seen. */
+export function sideFieldTexture(c: CutSpec, w = 768, h = 48): THREE.DataTexture {
+  const d = new Uint8Array(w * h * 4), put = (x: number, y: number, r: number, g: number, b: number, a: number) => { const q = (x + y * w) * 4; d[q] = clamp(r) * 255; d[q + 1] = clamp(g) * 255; d[q + 2] = clamp(b) * 255; d[q + 3] = clamp(a) * 255; };
+  if (c.bones) {
+    const { l, w: hw } = rackHalf(c), per = 4 * l + 4 * hw;
+    for (let x = 0; x < w; x++) {
+      const s = ((x + 0.5) / w) * per, long = s < 2 * l || (s > 2 * l + 2 * hw && s < 4 * l + 2 * hw), X = s < 2 * l ? s - l : s < 2 * l + 2 * hw ? l : s < 4 * l + 2 * hw ? 3 * l + 2 * hw - s : -l, Z = s < 2 * l ? hw : s < 2 * l + 2 * hw ? 2 * l + hw - s : s < 4 * l + 2 * hw ? -hw : s - 4 * l - 3 * hw;
+      const u = X / c.length + 0.5, v = Z / c.width + 0.5, [lo, hi] = skinY(c, u, v), T = hi - lo, { d: dx, i } = ribAxis(c, u), cap = fatCapAt(c, u, clamp(v, 0.10, 0.90)) * 0.9 + 0.0012, rnd = (k: number) => vnoise3(i * 3.1 + k, c.seed, Z > 0 ? 1.5 : 7.5, 23), ra = 0.0105 * (0.88 + 0.26 * rnd(0)), rb = 0.0068 * (0.88 + 0.26 * rnd(9)), cy = rb + 0.0012, tilt = (rnd(5) - 0.5) * 0.35;
+      for (let y = 0; y < h; y++) {
+        const H = ((y + 0.5) / h) * T, Y = H + lo, ex = dx, ey = Y - cy - dx * tilt, be = long ? Math.pow(Math.pow(Math.abs(ex) / ra, 2.3) + Math.pow(Math.abs(ey) / rb, 2.3), 1 / 2.3) : 2, line = (at: number, wd: number, k: number) => { const off = 0.006 * (fbm3(X * 19, Z * 9, k, 3, c.seed + k) - 0.5), t = wd * (0.45 + 1.1 * fbm3(X * 33, Z * 20, k + 4, 3, c.seed + k)); return 1 - smooth(t * 0.5, t * 0.5 + 0.0007, Math.abs(Y - at - off)); };
+        // from the bone side up: membrane, ribs with meat between them, a sheet of fat over the ribs, two muscles with a seam, then the cap
+        const f = Math.max(1 - smooth(cap, cap + 0.0011, T - H), line(0.0165, 0.0021, 1), line(0.0165 + (T - 0.0165) * 0.46, 0.0026, 5) * smooth(0.36, 0.50, fbm3(X * 14, Z * 14, 9, 3, c.seed + 61)), 1 - smooth(0.0, 0.0010, H - 0.0006), smooth(1.42, 1.16, be) * 0.75);
+        put(x, y, f, be / 2, 1 - smooth(0.0004, 0.0016, H), Y < 0.0165 ? 0.35 : 0);
+      }
+    }
+  } else {
+    const n = 360, { R, s, per } = rimPath(c, n); let k = 0;
+    for (let x = 0; x < w; x++) {
+      const S = ((x + 0.5) / w) * per; while (k < n - 1 && s[k + 1]! < S) k++; const a = ((k + (S - s[k]!) / (s[k + 1]! - s[k]! || 1)) / n) * Math.PI * 2, q = 0.90 * R[k]!, u = 0.5 + Math.cos(a) * 0.5 * q, v = 0.5 + Math.sin(a) * 0.5 * q, T = Math.max(0.006, thicknessAt(c, u, v)), cap = fatCapAt(c, u, v) * 1.05;
+      const seam = 0.40 + 0.22 * (fbm3(u * 7, v * 7, 0, 3, c.seed + 41) - 0.4), sk = smooth(0.42, 0.58, fbm3(u * 6, v * 6, 1.5, 3, c.seed + 47));
+      for (let y = 0; y < h; y++) { const H = (y + 0.5) / h, dep = (1 - H) * T; put(x, y, Math.max(cap > 2e-4 ? 1 - smooth(cap * 0.8, cap * 1.1 + 0.0005, dep) : 0, (1 - smooth(0.02, 0.07, Math.abs(H - seam))) * sk * 0.9), 1, (1 - smooth(0.05, 0.16, H)) * smooth(0.40, 0.55, fbm3(u * 5, v * 5, 4, 3, c.seed + 81)), Math.abs(Math.sin(a) * c.width / Math.hypot(Math.sin(a) * c.width, Math.cos(a) * c.length)) > 0.25 ? 1 : 0.3); }
+    }
+  }
+  const t = new THREE.DataTexture(d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
 }
 
 /** Per-face raster of the cut's own fields: R fat-cap cover, G face fat (marbling, mince), B silver skin, A closeness to a rib axis (1 = on it). */
@@ -161,11 +228,46 @@ export function meatFieldTexture(c: CutSpec = VACIO, w = 384, h = 220): THREE.Da
 /** Cross-section polygon at local x = cx: strip between lower and upper surface. uv = (v, w). */
 export function sectionGeometry(c: CutSpec, cx: number, dir: 1 | -1, n = 90, m = 14): THREE.BufferGeometry {
   const u = cx / c.length + 0.5, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  let v0 = 0.5, v1 = 0.5; while (outline(c, u, v0) > 0 && v0 > -0.1) v0 -= 0.001; while (outline(c, u, v1) > 0 && v1 < 1.1) v1 += 0.001;
+  let v0 = 0.5, v1 = 0.5; if (c.bones) { v0 = 0.5 - rackHalf(c).w / c.width; v1 = 1 - v0; } else { while (outline(c, u, v0) > 0 && v0 > -0.1) v0 -= 0.001; while (outline(c, u, v1) > 0 && v1 < 1.1) v1 += 0.001; }
   for (let i = 0; i <= n; i++) {
-    const v = v0 + (v1 - v0) * (0.5 - 0.5 * Math.cos((i / n) * Math.PI)), th = thicknessAt(c, u, v), yb = lowerAt(c, u, v);
+    const v = v0 + (v1 - v0) * (0.5 - 0.5 * Math.cos((i / n) * Math.PI)), [yb, yt] = skinY(c, u, v), th = yt - yb;
     for (let j = 0; j <= m; j++) { pos.push(cx, yb + (th * j) / m, (v - 0.5) * c.width); uv.push(v, j / m); }
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, d = a + m + 1, e = d + 1; if (dir > 0) idx.push(a, b, d, b, e, d); else idx.push(a, d, b, b, d, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
+export interface Billet { R: number; len: number; arc: number; seed: number; rows?: number; bark?: number; }
+/**
+ * Hardwood split with an axe, axis y, centred on its own mass. Wedge of `arc` radians cut from a trunk of radius `R`: two torn split faces, a strip of sapwood, and a loose shell of bark that lifts at its edges and is missing in places.
+ * `kind` = 0 bark, 1 split wood, 2 sawn end. `pith` = position from the heart of the trunk (x, z) and that radius over R. uv in metres, u along the grain. `burn` = 1 in the middle, 0 at the tips.
+ */
+export function billet({ R, len, arc, seed, rows = 14, bark = 0.8 }: Billet): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], kind: number[] = [], pith: number[] = [], idx: number[] = [], r = new Rng(seed * 131 + 7), round = arc > 5.5, cx = round ? 0 : (4 * R * Math.sin(arc / 2)) / (3 * arc), twist = r.range(-0.5, 0.5), bow = r.range(-0.03, 0.03), tb = R * 0.10 + 0.0025, r0 = R * r.range(0.04, 0.22), tilt = [r.range(-0.14, 0.14), r.range(-0.14, 0.14)] as const, taper = r.range(-0.10, 0.10);
+  const wood = (a: number, y: number) => R * (1 + taper * (y / len) + 0.13 * (fbm3(Math.cos(a) * 1.7 + 4, Math.sin(a) * 1.7, y * 4, 3, seed) - 0.5) * 2);
+  const put = (x: number, z: number, y: number, k: number, u: number, v: number, rn: number) => { const e = (2 * y) / len, Y = y + (Math.abs(e) > 0.999 ? (x * tilt[0] + z * tilt[1]) * Math.sign(e) + (hash3(x * 4000, z * 4000, seed) - 0.5) * 0.0022 : 0), q = y * twist, c = Math.cos(q), s = Math.sin(q), X = x - cx + bow * (e * e - 0.3); pos.push(X * c - z * s, Y, X * s + z * c); uv.push(u, v); kind.push(k); pith.push(x, z, rn); };
+  const strip = (nt: number, at: (t: number, y: number) => [number, number, number], k: number, width: number, flip = false) => { const o = pos.length / 3; for (let j = 0; j <= rows; j++) { const y = (j / rows - 0.5) * len; for (let i = 0; i <= nt; i++) { const t = i / nt, [x, z, rn] = at(t, y); put(x, z, y, k, y, t * width + k * 0.37, rn); } } for (let j = 0; j < rows; j++) for (let i = 0; i < nt; i++) { const a = o + j * (nt + 1) + i, b = a + 1, c = a + nt + 1, d = c + 1; if (flip) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); } };
+  const h0 = -arc / 2, h1 = arc / 2;
+  // split faces: long fibres pulled out of the wood, a couple of steps where a splinter tore away
+  const facePt = (sd: 1 | -1) => (t: number, y: number): [number, number, number] => {
+    const a = sd > 0 ? h1 : h0, rr = r0 + (wood(a, y) - r0) * t, eg = Math.min(1, t * 8, (1 - t) * 8), st = 0.32 + 0.35 * fbm3(y * 3, sd, 3, 2, seed + 1), d = ((fbm3(y * 5, t * 2.2, sd * 3, 3, seed + 2) - 0.5) * 0.20 + (vnoise3(y * 2.5, t * 9 + y * 2, sd, seed + 3) - 0.5) * 0.05 + (t > st ? 0.035 : 0)) * R * eg;
+    const n = a + (Math.PI / 2) * sd; return [Math.cos(a) * rr + Math.cos(n) * d, Math.sin(a) * rr + Math.sin(n) * d, rr / R];
+  };
+  if (!round) { strip(7, facePt(-1), 1, R); strip(7, facePt(1), 1, R, true); const p0 = facePt(-1), p1 = facePt(1); strip(1, (t, y) => { const a = p1(0, y), b = p0(0, y); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0]; }, 1, r0); }
+  const na = round ? 22 : Math.max(6, Math.round(arc * 6)); strip(na, (t, y) => { const a = h0 + arc * t, w = wood(a, y) * (bark > 0.05 ? 0.985 : 1); return [Math.cos(a) * w, Math.sin(a) * w, 0.985]; }, 1, arc * R);
+  if (bark > 0.05) {
+    const lim = (s: number, y: number) => (round ? 0 : (0.02 + 0.24 * Math.pow(fbm3(y * 7, s, 1, 3, seed + 9), 2)) * arc), gone = (a: number, y: number) => smooth(bark - 0.06, bark + 0.02, fbm3(Math.cos(a) * 1.5, Math.sin(a) * 1.5 + 2, y * 5, 3, seed + 12) * 1.25);
+    const ang = (t: number, y: number) => h0 + lim(1, y) + (arc - lim(1, y) - lim(2, y)) * t, lift = (t: number, y: number) => (round ? 0 : Math.pow(Math.abs(2 * t - 1), 5) * 0.12 * R * smooth(0.40, 0.70, fbm3(y * 9, t > 0.5 ? 1 : 0, 6, 2, seed + 11)));
+    const out = (t: number, y: number) => { const a = ang(t, y); return wood(a, y) + lift(t, y) + (tb * (0.75 + 0.9 * (fbm3(Math.cos(a) * 5, Math.sin(a) * 5, y * 11, 3, seed + 10) - 0.4))) * (1 - gone(a, y)) - gone(a, y) * R * 0.05; };
+    strip(na, (t, y) => { const a = ang(t, y), w = out(t, y); return [Math.cos(a) * w, Math.sin(a) * w, w / R]; }, 0, arc * R);
+    if (!round) for (const e of [0, 1]) strip(1, (t, y) => { const a = ang(e, y), w = out(e, y), lo = wood(a, y) * 0.97 + lift(e, y) * 0.55, q = lo + (w - lo) * t; return [Math.cos(a) * q, Math.sin(a) * q, 1.2]; }, 0, tb, e === 1);
+    for (const e of [-1, 1]) { const o = pos.length / 3, y = (e * len) / 2; for (let i = 0; i <= na; i++) for (const q of [0, 1]) { const t = i / na, a = ang(t, y), w = q ? out(t, y) : wood(a, y) * 0.97; put(Math.cos(a) * w, Math.sin(a) * w, y, 0, q * tb, t * arc * R, 1.2); } for (let i = 0; i < na; i++) { const a = o + i * 2; if (e > 0) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  }
+  for (const e of [-1, 1]) {
+    const y = (e * len) / 2, ring: [number, number][] = [], fa = facePt(-1), fb = facePt(1); if (!round) for (let i = 0; i <= 7; i++) { const q = fa(i / 7, y); ring.push([q[0], q[1]]); } for (let i = round ? 0 : 1; i < na; i++) { const a = h0 + (arc * i) / na, w = wood(a, y) * 0.985; ring.push([Math.cos(a) * w, Math.sin(a) * w]); } if (!round) for (let i = 7; i >= 0; i--) { const q = fb(i / 7, y); ring.push([q[0], q[1]]); }
+    const o = pos.length / 3, n = ring.length, mx = round ? 0 : cx, K = 3; for (let k = 0; k <= K; k++) for (const [x, z] of ring) { const f = k / K, X = mx + (x - mx) * f, Z = z * f; put(X, Z, y, 2, X, Z, Math.hypot(X, Z) / R); }
+    for (let k = 0; k < K; k++) for (let i = 0; i < n; i++) { const a = o + k * n + i, b = o + k * n + ((i + 1) % n), c = a + n, d = b + n; if (e > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setAttribute('pith', new THREE.Float32BufferAttribute(pith, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const s0 = r.range(-0.1, 0.1) * len, bu = new Float32Array(kind.length); for (let i = 0; i < bu.length; i++) bu[i] = 0.95 * clamp(1 - Math.abs(pos[i * 3 + 1]! + s0) / (len * 0.62)); g.setAttribute('burn', new THREE.BufferAttribute(bu, 1)); return g;
 }

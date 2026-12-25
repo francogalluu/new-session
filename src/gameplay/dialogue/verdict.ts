@@ -15,6 +15,7 @@ export interface VerdictExtra {
   evenness: number;     // 0..1
   coreMax?: number;     // hottest the centre got; the piece may have cooled since
   hard?: boolean;       // hungry family
+  hurry?: number;       // this table's own patience, 1 = normal
 }
 export type Outcome = 'incendio' | 'despareja' | 'cruda' | 'quemada' | 'reseca' | 'pasada' | 'salada' | 'sosa' | 'palida' | 'apurada' | 'tardia' | 'floja' | 'bien' | 'gloria';
 
@@ -64,7 +65,7 @@ export function outcome(m: MeatStats, x: VerdictExtra): Outcome { return build(m
 export function makeVerdict(stats: MeatStats, extra: VerdictExtra): Verdict { return build(stats, extra).v; }
 
 /** One mark per kind of cut, weighted by how much of it there was. A lone piece of beef keeps its detailed verdict. */
-export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; realSeconds: number; flares: number; hard: boolean }): Verdict {
+export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; realSeconds: number; flares: number; hard: boolean; hurry?: number }): Verdict {
   const extra = (c: Cut): VerdictExtra => { const s = c.stats; return { ...x, flips: c.flips, rested: c.rested, coreMax: c.peak, evenness: 1 - clamp(Math.abs(s.brown[0] - s.brown[1]) * 1.3 + Math.abs(s.char[0] - s.char[1])) }; };
   const mark = (c: Cut) => { if (!c.cooked) return c.grilled > 20 ? { score: 2, note: 'Quedó en la parrilla. Nadie se animó a ir a buscarlo.', b: null } : { score: 1, note: 'Quedó sin cocinar. Para mañana, dijeron.', b: null }; if (!INFO[c.kind].beef) return { ...judge(c.kind, c.stats, c.peak, cuts.filter((q) => q.kind === c.kind).length > 1), b: null };
     const b = build({ ...c.stats, saltG: c.stats.saltG * 3.3 / Math.max(0.5, c.spec.massKg) }, { ...extra(c), target: c.kind === 'matambre' ? 'cocido' : x.target }), w = [...b.v.items].sort((p, q) => p.score - q.score)[0]!; const say = (t: string) => (INFO[c.kind].art === 'la' ? t : t.replace('Quedó jugosa', 'Quedó jugoso').replace('Roja en', 'Rojo en').replace('Quedó rosada', 'Quedó rosado').replace('A punto: rosada', 'A punto: rosado').replace('Quedó cocida', 'Quedó cocido').replace('Bien cocida', 'Bien cocido').replace('Cruda en', 'Crudo en').replace(/^Pálida/, 'Pálido').replace(/^Negra\b/, 'Negro').replace(/^Pareja/, 'Parejo').replace(/^Seca\b/, 'Seco').replace('Jugosa y', 'Jugoso y')); return { score: b.v.total, note: say(b.v.total >= 6.8 ? b.v.items[0]!.note : w.note), b }; };
@@ -74,7 +75,7 @@ export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; real
     const l = cuts.filter((c) => c.kind === k).map((c) => ({ c, ...mark(c) })), s = l.reduce((a, q) => a + q.score, 0) / l.length, w = Math.sqrt(l.reduce((a, q) => a + q.c.spec.massKg, 0)) + 0.35; W += w; T += w * s;
     items.push({ label: l.length > 1 ? INFO[k].many : cap(INFO[k].name), score: s, note: l.reduce((a, q) => (Math.abs(q.score - s) < Math.abs(a.score - s) ? q : a)).note }); for (const q of l) if (q.b) beef.push({ w: q.c.spec.massKg, k: q.b.kind });
   }
-  const total = Math.round(clamp(T / W - (x.realSeconds * (x.hard ? 1.35 : 1) > 1300 ? 1 : 0), 0, 10) * 10) / 10, main = beef.sort((a, b) => b.w - a.w)[0]?.k, kind: Outcome = total >= 8.2 ? 'gloria' : total >= 6.6 ? 'bien' : main && main !== 'gloria' && main !== 'bien' ? main : 'floja';
+  const total = Math.round(clamp(T / W - (x.realSeconds * (x.hard ? 1.35 : 1) * (x.hurry ?? 1) > 1300 ? 1 : 0), 0, 10) * 10) / 10, main = beef.sort((a, b) => b.w - a.w)[0]?.k, kind: Outcome = total >= 8.2 ? 'gloria' : total >= 6.6 ? 'bien' : main && main !== 'gloria' && main !== 'bien' ? main : 'floja';
   const p = PHRASES[kind].filter(([, t]) => !t.startsWith('Jugoso') && !t.includes('vacío') && !t.startsWith('Sin nada rojo')), n = Math.floor(hash3(Math.round(total * 10), Math.round(x.realSeconds), cuts.length, 5) * 997), [who, phrase] = p[n % p.length]!;
   return { total, phrase, who: NAMES[who], applause: total >= 7.5, items: items.slice(0, 7), title: 'El asado del domingo' };
 }
@@ -92,7 +93,7 @@ function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
   let jugo = 10 * smooth(0.42, 0.8, m.moisture) - 2.5 * smooth(1800, 3600, x.rested) - (x.rested < 240 ? 3 * (1 - x.rested / 240) : 0);
   if (raw > 0.3) jugo = Math.min(jugo, 5);
   const s = m.saltG, sal = s < 12 ? 10 * smooth(0.5, 12, s) : 10 * (1 - smooth(26, 56, s));
-  const tiempo = 10 * (1 - smooth(420, 900, x.realSeconds * (x.hard ? 1.35 : 1)));
+  const tiempo = 10 * (1 - smooth(420, 900, x.realSeconds * (x.hard ? 1.35 : 1) * (x.hurry ?? 1)));
   const sc = [punto, costra, even, jugo, sal, tiempo].map((v) => Math.round(clamp(v, 0, 10)));
   const W = [0.3, 0.2, 0.12, 0.18, 0.13, 0.07];
   let total = sc.reduce((a, v, i) => a + v * W[i]!, 0);

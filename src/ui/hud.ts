@@ -12,12 +12,12 @@ export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad';
 export interface HudCallbacks {
   /** `direct` skips the butcher and cooks the usual order. */
   onPlay(direct: boolean): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
-  onRestart(shop: boolean): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
+  onRestart(shop: boolean): void; onLevel(i: number): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
   items: { label: string; score: number; note: string }[];     // 0..10 each
-  phrase: string; who: string; applause: boolean; title?: string;
+  phrase: string; who: string; applause: boolean; title?: string; news?: string; next?: string;   // news: what it means for the career; next: label of the button
 }
 export type Fuel = 'diario' | 'astillas' | 'lenio' | 'fosforo';
 const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'F']];
@@ -132,6 +132,8 @@ export class Hud {
   }
 
   /* ---------------------------------------------------------------- title, pause, settings, help */
+  /** Tables to choose from, and how the barrio sees you. Set before title(). */
+  career: { at: number; fame: string; levels: { name: string; brief: string; best: number; open: boolean }[] } | null = null;
   title(): void {
     this.paused = false; this.el.removeAttribute('data-paused'); this.clearLines();
     this.setScreen('title'); this.titleMenu();
@@ -142,10 +144,21 @@ export class Hud {
     const nav = h('nav', 'eh-menu',
       this.menuItem('Jugar', () => this.cb.onPlay(false)),
       this.menuItem('Directo al fuego', () => this.cb.onPlay(true)),
+      ...(this.career ? [this.menuItem('Elegir asado', () => this.levelMenu())] : []),
       this.menuItem('Ajustes', () => this.settingsMenu(() => this.titleMenu())),
       this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())));
-    this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), nav);
+    const c = this.career, l = c?.levels[c.at];
+    this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), ...(c && l ? [h('p', 'eh-now', h('b', '', l.name), ` · ${c.fame}`)] : []), nav);
     this.focusFirst();
+  }
+  private levelMenu(): void {
+    const c = this.career!; this.menuBack = () => this.titleMenu();
+    const items = c.levels.map((l, i) => {
+      const b = this.btn('eh-item eh-level', l.open ? `${l.name}. ${l.brief}` : `Asado ${i + 1}, todavía no te llamaron`, () => { if (!l.open) return; this.cb.onLevel(i); this.titleMenu(); }, swoosh(i + 3), lettering(l.open ? l.name : 'Todavía no te llamaron', 15, i + 4), h('span', 'eh-brief', l.open ? l.brief : 'Primero que salga bien el anterior.'), ...(l.best ? [h('span', 'eh-best', (Math.round(l.best * 10) / 10).toString().replace('.', ','))] : []));
+      if (!l.open) b.setAttribute('aria-disabled', 'true'); if (i === c.at) b.setAttribute('aria-current', 'true'); return b;
+    });
+    this.side('eh-levels', h('h2', 'eh-h', lettering('¿Quiénes vienen?', 17, 3)), h('p', 'eh-motto', `En el barrio: ${c.fame.toLowerCase()}.`), h('nav', 'eh-menu', ...items, this.menuItem('Volver', () => this.titleMenu())));
+    (items[c.at] ?? items[0])?.focus({ preventScroll: true }); this.menuAt = performance.now();
   }
   private pauseMenu(): void {
     this.menuBack = () => this.togglePause(false);
@@ -341,9 +354,9 @@ export class Hud {
       return li;
     });
     const total = h('div', 'eh-total', ring(), lettering(nice(v.total), 17, 9)); total.setAttribute('aria-label', `Nota final: ${nice(v.total)} de 10`);
-    const again = this.btn('eh-item eh-again', 'Otro domingo', () => this.cb.onRestart(true), swoosh(8), lettering('Otro domingo', 16, 8));
+    const again = this.btn('eh-item eh-again', v.next ?? 'Otro domingo', () => this.cb.onRestart(true), swoosh(8), lettering(v.next ?? 'Otro domingo', 16, 8));
     const h2 = h('h2', 'eh-vh', lettering(v.title ?? 'El vacío del domingo', 15, 5));
-    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), again);
+    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.news ? [h('p', 'eh-news', v.news)] : []), again);
     paper.setAttribute('aria-label', 'Veredicto de la familia');
     this.stage.className = 'eh-stage eh-end';
     this.stage.append(paper);
