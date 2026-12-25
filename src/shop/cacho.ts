@@ -7,7 +7,7 @@ import { circle, rbox, sweep, v3 } from '../render/geo';
 import { fbm3, vnoise3 } from '../shared/rng';
 import { CACHO } from './plan';
 
-const SKIN: RGB = [0.43, 0.225, 0.145], HAIR: RGB = [0.16, 0.15, 0.14], SHIRT: RGB = [0.36, 0.45, 0.56], APRON: RGB = [0.70, 0.685, 0.64];
+const SKIN: RGB = [0.44, 0.255, 0.180], HAIR: RGB = [0.16, 0.15, 0.14], SHIRT: RGB = [0.36, 0.45, 0.56], APRON: RGB = [0.70, 0.685, 0.64];
 const UP = 0.285, FORE = 0.265;
 export class Cacho {
   readonly root = new THREE.Group(); private torso = new THREE.Group(); private head = new THREE.Group(); private arms: { up: THREE.Group; fore: THREE.Group; hand: THREE.Group; sh: THREE.Vector3; rest: THREE.Vector3; at: THREE.Vector3; side: number }[] = [];
@@ -33,8 +33,8 @@ export class Cacho {
     const face: Field = (x, y, z) => {
       let d = egg(x, y, z, 0, 0.125, -0.012, 0.081, 0.108, 0.098); d = smin(d, egg(x, y, z, 0, 0.058, 0.014, 0.068, 0.068, 0.078), 0.055); d = smin(d, egg(x, y, z, 0, 0.012, 0.044, 0.036, 0.024, 0.032), 0.035);                           // skull, jowls, chin
       d = smin(d, rod(x, y, z, 0, -0.10, -0.012, 0, 0.03, -0.012, 0.060, 0.058), 0.04); for (const s of [-1, 1]) { d = smin(d, egg(x, y, z, s * 0.041, 0.083, 0.060, 0.024, 0.020, 0.022), 0.022); d = smax(d, -egg(x, y, z, s * 0.0325, 0.1145, 0.0985, 0.0175, 0.0105, 0.0125), 0.012); }                        // cheeks, sockets
-      d = smin(d, rod(x, y, z, -0.040, 0.134, 0.073, 0.040, 0.134, 0.073, 0.0085), 0.018); d = smin(d, rod(x, y, z, 0, 0.122, 0.086, 0, 0.082, 0.110, 0.0085, 0.0145), 0.014); for (const s of [-1, 1]) d = smin(d, egg(x, y, z, s * 0.0135, 0.0775, 0.099, 0.0095, 0.0085, 0.0115), 0.008);                                       // brow, nose
-      for (const s of [-1, 1]) { d = smin(d, egg(x, y, z, s * 0.0325, 0.1195, 0.0815, 0.0170, 0.0082, 0.0100), 0.005); d = smin(d, egg(x, y, z, s * 0.0325, 0.1065, 0.0800, 0.0165, 0.0070, 0.0095), 0.005); d = smin(d, smax(egg(x, y, z, s * 0.086, 0.098, -0.012, 0.012, 0.033, 0.020), -egg(x, y, z, s * 0.096, 0.100, -0.006, 0.007, 0.021, 0.011), 0.005), 0.010); }              // lids, ears
+      d = smin(d, rod(x, y, z, -0.040, 0.134, 0.073, 0.040, 0.134, 0.073, 0.0085), 0.018); d = smin(d, rod(x, y, z, 0, 0.122, 0.088, 0, 0.080, 0.116, 0.0090, 0.0165), 0.014); for (const s of [-1, 1]) d = smin(d, egg(x, y, z, s * 0.0135, 0.0775, 0.099, 0.0095, 0.0085, 0.0115), 0.008);                                       // brow, nose
+      for (const s of [-1, 1]) { d = smin(d, egg(x, y, z, s * 0.0325, 0.1236, 0.0805, 0.0170, 0.0060, 0.0100), 0.004); d = smin(d, egg(x, y, z, s * 0.0325, 0.1024, 0.0795, 0.0165, 0.0048, 0.0095), 0.004); d = smin(d, smax(egg(x, y, z, s * 0.086, 0.098, -0.012, 0.012, 0.033, 0.020), -egg(x, y, z, s * 0.096, 0.100, -0.006, 0.007, 0.021, 0.011), 0.005), 0.010); }              // lids, ears
       d = smax(d, -rod(x, y, z, -0.022, 0.0425, 0.094, 0.022, 0.0425, 0.094, 0.0035), 0.006); for (const s of [-1, 1]) d = smax(d, -rod(x, y, z, s * 0.022, 0.075, 0.098, s * 0.039, 0.048, 0.080, 0.0015), 0.008);
       return d + (fbm3(x * 42, y * 42, z * 42, 3, 2) - 0.5) * 0.0016 + 0.00055 * Math.sin(y * 420 + x * 30) * Math.max(0, 1 - Math.abs(y - 0.165) * 45);
     };
