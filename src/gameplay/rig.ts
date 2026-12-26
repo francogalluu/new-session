@@ -7,7 +7,7 @@ import { BOARD, FIREBOX, GRILL } from '../config/layout';
 export const fitFov = (fov: number, aspect: number): number => aspect >= 16 / 9 ? fov : Math.min(72, 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (16 / 9) / aspect) * (180 / Math.PI));
 interface Shot { p: [number, number, number]; t: [number, number, number]; fov: number; bokeh: number; }
 /** First-person stations. The head leans between them; nothing teleports. */
-export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredicto' | 'camino' | 'mesa', Shot> = {
+export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredicto' | 'camino' | 'mesa' | 'libre', Shot> = {
   parrilla: { p: [0.065, 1.39, 0.55], t: [0.055, 1.045, 0.005], fov: 42, bokeh: 1.9 },
   brasas: { p: [-0.10, 1.19, 0.86], t: [-0.16, 0.86, 0.02], fov: 46, bokeh: 2.0 },
   brasero: { p: [-0.60, 1.42, 0.66], t: [-0.72, 0.965, -0.02], fov: 42, bokeh: 1.4 },
@@ -17,6 +17,8 @@ export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredict
   mesa: { p: [2.42, 1.50, -1.12], t: [3.30, 0.90, -2.50], fov: 46, bokeh: 1.4 },
   veredicto: { p: [1.14, 1.20, 0.43], t: [1.13, 0.985, 0.0], fov: 36, bokeh: 3.4 },
   corte: { p: [1.03, 1.20, 0.40], t: [1.03, 0.99, 0.0], fov: 33, bokeh: 3.4 },
+  /** Debug and capture only: asador.look(p, t, fov) puts the camera anywhere. */
+  libre: { p: [2.42, 1.50, -1.12], t: [3.30, 0.90, -2.50], fov: 40, bokeh: 0.6 },
 };
 export class CameraRig {
   private p = new THREE.Vector3(); private t = new THREE.Vector3(); private vp = new THREE.Vector3(); private vt = new THREE.Vector3(); private fov = 42; private vf = 0;

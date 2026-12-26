@@ -7,6 +7,7 @@ import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { sss } from 'three/addons/tsl/display/SSSNode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
+import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { tsl, type N } from './tsl';
 import type { NoiseSet } from './noise';
 import { FIREBOX, GRILL } from '../config/layout';
@@ -18,7 +19,7 @@ export interface PostOpts { quality: Quality; }
 export class Post {
   readonly pipeline: THREE.RenderPipeline;
   readonly focus: N = uniform(1.15); readonly focusRange: N = uniform(1.1); readonly bokeh: N = uniform(2.4);
-  readonly exposure: N = uniform(1.52); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); /** 0..1 grey drizzle light: a little darker, cooler and flatter. */ readonly gloom: N = uniform(0); readonly sharp: N = uniform(1.1);
+  readonly exposure: N = uniform(1.52); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); /** 0..1 grey drizzle light: a little darker, cooler and flatter. */ readonly gloom: N = uniform(0); readonly sharp: N = uniform(1.1); /** Motion-blur shutter (1 = the whole frame's motion). */ readonly blur: N = uniform(0.35);
   readonly sceneViewZ: N; readonly prePass: N;
   private scenePass: N; private vfxPass: N; private aoNode: N; /** Bounce light strength, high preset only. */ readonly gi: N = uniform(1);
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
@@ -47,7 +48,11 @@ export class Post {
     if (sun && this.q === 'media') { const c = sss(depth, camera, sun) as N; c.maxDistance.value = 0.05; c.thickness.value = 0.008; c.quality.value = 0.3; c.resolutionScale = 0.5; c.useTemporalFiltering = true; ctx = tsl.builtinShadowContext(c.getTextureNode().sample(screenUV).r, sun, ctx); }
     this.scenePass.contextNode = ctx;
     }
-    const beauty = this.scenePass.getTextureNode('output'), aa = traa(beauty, depth, vel, camera), aaTex = convertToTexture(aa);
+    const beauty = this.scenePass.getTextureNode('output');
+    const aa = traa(beauty, depth, vel, camera);
+    // a touch of blur along each pixel's motion: a quick swing of the tongs or a turn of the head smears a little, like a 1/60 s shutter
+    const mv = vel.sample(uv()).xy, mvl = mv.length(), mvc = mv.mul(mvl.min(0.012).div(mvl.max(1e-5))).mul(this.blur);
+    const aaTex = this.q === 'baja' ? convertToTexture(aa) : convertToTexture(motionBlur(convertToTexture(aa), mvc, tsl.int(this.q === 'alta' ? 10 : 6)));
     this.vfxPass = pass(vfx, camera, { depthBuffer: false }); this.vfxPass.setResolutionScale(this.q === 'alta' ? 0.75 : this.q === 'media' ? 0.66 : 0.5); const fx = this.vfxPass.getTextureNode('output');
     // heat haze: refraction proportional to the optical path through the hot column over the bed
     const cw = uniform(camera.matrixWorld), pi = uniform(camera.projectionMatrixInverse), cp = uniform(camera.position), U = uv();
