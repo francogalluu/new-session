@@ -171,7 +171,7 @@ export class Game {
     this.events.update(dt, S, true, !this.flaring && !this.queueFlip.length && this.cuts.every((c) => c.flipT < 0));
   }
   /** Chorizos that went to the table early, in bread: they still count in the verdict, and the family waits better. */
-  readonly choris: Cut[] = []; private fedAt = 0;
+  readonly choris: Cut[] = []; private fedAt = 0; /** Seconds since the table started applauding, -1 when it is not. */ private applauseT = -1;
   /** How hungry the table is, 0..1: it grows with the wait (faster for an impatient table) and a choripán takes most of it away. Shown on their faces, never as a bar. */
   get hunger(): number { return clamp(((this.realT - this.fedAt) * this.table.hurry - 150) / 600, 0, 1); }
   /** C on the board: a done chorizo becomes a choripán for the table, before the rest. */
@@ -278,10 +278,10 @@ export class Game {
     }
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
-    const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position);
+    const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; if (this.applauseT >= 0) this.applauseT += dt;
     const mood = S0 ? 0.6 : 0.62 - 0.5 * this.hunger; F.mood ??= {}; for (const id of Object.keys(NAMES) as CharacterId[]) if (id !== 'pancho') (F.mood as Record<string, number>)[id] = mood;
     if (this.service) { const S = this.service; S.walk = this.down || this.keys.has('w') || this.keys.has('arrowup'); if (!this.paused) S.update(dt, this.mx, this.my); if (S.state === 'listo' && this.finalT < 0 && !S.done) { S.done = true; this.finalT = 0; } }
-    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const v = withService(makeFeast([...this.cuts, ...this.choris], { target: this.table.target, hurry: this.table.hurry, realSeconds: Math.max(0, this.realT - Math.min(240, 130 * this.choris.length)), flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), this.service, this.gone.length); this.hud.verdict(this.onVerdict(v)); if (v.applause) this.audio?.play('aplauso'); } }
+    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const v = withService(makeFeast([...this.cuts, ...this.choris], { target: this.table.target, hurry: this.table.hurry, realSeconds: Math.max(0, this.realT - Math.min(240, 130 * this.choris.length)), flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), this.service, this.gone.length); this.hud.verdict(this.onVerdict(v)); if (v.applause) { this.audio?.play('aplauso'); this.applauseT = 0; } } }
   }
   private movePiece(c: Cut, dt: number, s: Snapshot): void {
     const S = this.service; if (S) { const f = S.fixed.get(c); if (f) return; const q = S.poseOf(c); if (q) { c.sx.to(c.pose.x, dt); c.sz.to(c.pose.z, dt); c.rest.to(c.base, dt); c.view.flex(0, 0, 0); c.view.place(q.y + BOARD.y + c.rest.x, 0, c.pose.flipped ? 1 : 0, c.yaw.x + q.yaw, q.x, q.z, q.tilt); return; } }

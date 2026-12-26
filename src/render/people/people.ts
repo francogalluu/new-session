@@ -9,7 +9,7 @@ import { BONES } from './figure';
 import { DogRig, PersonRig, type Scene } from './rig';
 const { attribute, texture, vec2, vec3, float, mix, smoothstep, normalWorld, positionGeometry, normalGeometry, abs, fract, sin, floor, max } = tsl;
 
-export interface PeopleState { speaking: PersonId | null; plates: Partial<Record<string, number>>; look?: THREE.Vector3; mood?: Partial<Record<PersonId, number>>; }
+export interface PeopleState { speaking: PersonId | null; plates: Partial<Record<string, number>>; look?: THREE.Vector3; mood?: Partial<Record<PersonId, number>>; /** 0..1: the table applauds the cook (those holding a glass raise it). */ clap?: number; }
 
 /** Colour of woven cloth from its pattern number and its own coordinates in metres. */
 function weave(m: Materials, a: N, b: N, d: N): N {
@@ -73,9 +73,9 @@ export class People {
   }
   /** Where the heads are and which way the bodies face, in world axes. */
   heads(): { id: string; at: THREE.Vector3; yaw: number }[] { this.root.updateMatrixWorld(); const o: { id: string; at: THREE.Vector3; yaw: number }[] = this.rigs.map((r) => ({ id: r.L.c.id, at: r.eyes.clone().applyMatrix4(this.root.matrixWorld), yaw: r.L.place[2] + TABLE.rot })); if (this.dog) o.push({ id: 'pancho', at: this.dog.eyes.clone().applyMatrix4(this.root.matrixWorld), yaw: this.dog.place[2] + TABLE.rot }); return o; }
-  private sc: Scene = { speaking: null, plates: {}, look: new THREE.Vector3(-2.3, 1.1, 2.6), mood: {}, heads: {} };
+  private sc: Scene = { speaking: null, plates: {}, look: new THREE.Vector3(-2.3, 1.1, 2.6), mood: {}, heads: {}, clap: 0 };
   update(dt: number, t: number, s: PeopleState): void {
-    const c = this.sc; c.speaking = s.speaking; c.plates = s.plates; c.mood = s.mood ?? {}; if (s.look) c.look.copy(s.look).applyMatrix4(this.table); for (const r of this.rigs) c.heads[r.L.c.id] = r.eyes;
+    const c = this.sc; c.speaking = s.speaking; c.plates = s.plates; c.mood = s.mood ?? {}; c.clap = s.clap ?? 0; if (s.look) c.look.copy(s.look).applyMatrix4(this.table); for (const r of this.rigs) c.heads[r.L.c.id] = r.eyes;
     const h = Math.min(dt, 0.1); for (const r of this.rigs) r.update(h, t, c); this.dog?.update(h, t, c);
   }
   dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const k of MATS) this.mats[k].dispose(); this.skeleton.dispose(); this.root.removeFromParent(); }

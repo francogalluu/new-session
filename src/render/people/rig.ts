@@ -8,7 +8,7 @@ import { D, DOG_P } from './dog';
 import type { V } from './sdf';
 
 /** What the guests can perceive, in table axes. */
-export interface Scene { speaking: string | null; plates: Partial<Record<string, number>>; look: THREE.Vector3; mood: Partial<Record<string, number>>; heads: Record<string, THREE.Vector3>; }
+export interface Scene { speaking: string | null; plates: Partial<Record<string, number>>; look: THREE.Vector3; mood: Partial<Record<string, number>>; heads: Record<string, THREE.Vector3>; clap?: number; }
 const Q = () => new THREE.Quaternion(), W3 = () => new THREE.Vector3(), clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x), ease = (x: number) => { const t = clamp(x, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 /** Slow wandering value in -1..1. */
@@ -35,7 +35,7 @@ const rot = (x: number, y: number, z: number, o: THREE.Quaternion): THREE.Quater
 /** One guest: breathes, shifts weight, looks at what matters, blinks, talks with a free hand, drinks. */
 export class PersonRig extends Rig {
   private seed: number; private next = 0; private aim = W3(); private aimId = ''; private gy = new Ease(); private gp = new Ease(-0.1); private ey = new Ease(); private ep = new Ease(); private roll = new Ease(); private lean = new Ease(); private twist = new Ease(); private side = new Ease(); private talk = new Ease(); private smile = new Ease(0.3); private brow = new Ease(); private lift = [new Ease(), new Ease()];
-  private post = [0, 0, 0]; private postAt = 0; private blink = 1; private blinkT = 0; private sipT = -1; private sipAt: number; private rs: () => number; private rest: [THREE.Vector3, THREE.Vector3]; private poles: [THREE.Vector3, THREE.Vector3]; private prop: THREE.Vector3; private first = true; private chew = new Ease();
+  private post = [0, 0, 0]; private postAt = 0; private blink = 1; private blinkT = 0; private sipT = -1; private sipAt: number; private rs: () => number; private rest: [THREE.Vector3, THREE.Vector3]; private poles: [THREE.Vector3, THREE.Vector3]; private prop: THREE.Vector3; private first = true; private chew = new Ease(); private clapE = new Ease();
   constructor(readonly L: Layout, bones: THREE.Bone[]) {
     super(bones, L.k.p.map(v3), L.place); this.seed = L.c.hair.seed; let s = this.seed * 7919; this.rs = () => ((s = Math.imul(s ^ (s >>> 13), 1597334677) + 12345) >>> 0) / 4294967296; for (let i = 0; i < 4; i++) this.rs();
     this.rest = [v3(L.k.W[0]), v3(L.k.W[1])]; this.poles = [0, 1].map((i) => v3(L.b.poles[i]!).normalize()) as [THREE.Vector3, THREE.Vector3]; this.prop = v3(L.k.p[B.prop]!).sub(this.rest[1]); this.sipAt = 3 + this.rs() * 16; this.blink = 1 + this.rs() * 3; void HOLD;
@@ -63,7 +63,7 @@ export class PersonRig extends Rig {
     // ---- head: half the turn in the neck, half in the skull; what the back leans the head takes back
     const gy = this.gy.x - this.twist.x * 0.92, gp = -this.gp.x - this.lean.x * 0.7; this.hang(B.neck, B.chest, rot(gp * 0.40 - 0.006 * br, gy * 0.42, this.roll.x * 0.4, _r)); this.hang(B.head, B.neck, rot(gp * 0.60 + (me ? 0.035 * Math.sin(t * 3.3 + sd) * this.talk.x : 0), gy * 0.58, this.roll.x * 0.7 - gy * 0.05, _r));
     // ---- face
-    this.talk.to(me ? 1 : 0, dt, 2); this.chew.to(eat && !me ? 1 : 0, dt, 0.8); const syl = Math.max(0, Math.sin(t * 17.3 + sd) * 0.45 + Math.sin(t * 11.1) * 0.35 + 0.35) * (0.55 + 0.45 * Math.max(0, drift(t * 2.2, sd + 21) + 0.5)), open = clamp(this.talk.x * syl * 1.15 + this.chew.x * 0.30 * Math.max(0, Math.sin(t * 7.5 + sd)) + laugh * 0.5 + sip * 0.12, 0, 1.4);
+    this.talk.to(me ? 1 : 0, dt, 2); this.clapE.to(s.clap ?? 0, dt, 1.1); this.chew.to(eat && !me ? 1 : 0, dt, 0.8); const syl = Math.max(0, Math.sin(t * 17.3 + sd) * 0.45 + Math.sin(t * 11.1) * 0.35 + 0.35) * (0.55 + 0.45 * Math.max(0, drift(t * 2.2, sd + 21) + 0.5)), open = clamp(this.talk.x * syl * 1.15 + this.chew.x * 0.30 * Math.max(0, Math.sin(t * 7.5 + sd)) + laugh * 0.5 + sip * 0.12, 0, 1.4);
     rot(open * 0.05, 0, 0, _r); this.hang(B.jaw, B.head, _r); x[B.jaw]!.add(_b.set(0, GAP * hs * (1.26 - open * 1.2), -0.0015 * open).applyQuaternion(q[B.head]!)); const sm = this.smile.to(0.15 + mood * 0.85 + (this.aimId && this.aimId !== '*' ? 0.12 : 0) - sip * 0.4, dt, 0.8) * (1 - 0.4 * open);
     for (const [b, i] of [[B.cornL, 1], [B.cornR, -1]] as const) { this.hang(b, B.head); x[b]!.add(_b.set(i * 0.0030 * sm, 0.0036 * sm - 0.0010 * open, -0.0022 * sm).multiplyScalar(hs).applyQuaternion(q[B.head]!)); }
     this.brow.to((me ? 0.55 * Math.max(0, drift(t * 1.2, sd + 25)) : 0) + Math.max(0, drift(t * 0.3, sd + 26) - 0.3) * 0.8, dt, 1.6); this.hang(B.brow, B.head); x[B.brow]!.add(_b.set(0, 0.0045 * this.brow.x * hs, 0).applyQuaternion(q[B.head]!));
@@ -74,6 +74,11 @@ export class PersonRig extends Rig {
       const sg = i ? -1 : 1, cl = B.clavL + i, free = !(i === 1 && c.holds !== 'nada') && !(id === 'vieja' && i === 1), g2 = this.lift[i]!.to(me && free && drift(t * 0.33, sd + 31 + i) > -0.35 ? 1 : 0, dt, 0.9), W0 = this.rest[i]!; rot(0, 0, sg * (0.012 * up + 0.05 * g2 + 0.03 * laugh), _r); this.hang(cl, B.chest, _r); this.hang(B.uarL + i, cl); const S = x[B.uarL + i]!, tgt = _c.copy(W0); const hq = q[B.hanL + i]!; hq.identity();
       if (!(this.L.c.hands[i]!.space === 'plato')) tgt.sub(P[B.chest]!).applyQuaternion(_q.identity().slerp(q[B.chest]!, id === 'vieja' ? 1 : 0.4)).add(_b.copy(x[B.chest]!).sub(P[B.chest]!).multiplyScalar(id === 'vieja' ? 1 : 0.4)).add(P[B.chest]!);
       if (g2 > 0.001) { const beat = Math.sin(t * 5.1 + sd) * 0.5 + drift(t * 1.4, sd + 33 + i), a = ease(g2); tgt.lerp(_b.set(sg * 0.17 * k.lu / 0.285, S.y - 0.17 + 0.045 * beat, S.z + 0.30 + 0.03 * drift(t * 1.1, sd + 35)), a); _q.setFromAxisAngle(Z, sg * -0.95 * a); hq.multiply(_q); _q.setFromAxisAngle(X, -0.45 * a + 0.12 * beat * a); hq.premultiply(_q); }
+      { // applause: free hands meet in front of the chest on a beat each person keeps; a hand with a glass raises it
+        const cg = this.clapE.x; if (cg > 0.001) { const a = ease(cg), holds = i === 1 && c.holds !== 'nada' && c.holds !== 'pan', hit = Math.max(0, Math.sin(t * (10.5 + (sd % 5) * 0.4) + sd)) ** 3;
+          if (holds) { tgt.lerp(_b.set(sg * 0.16, S.y + 0.06 + 0.02 * Math.sin(t * 2 + sd), S.z + 0.24), a); }
+          else { tgt.lerp(_b.set(sg * (0.012 + 0.045 * (1 - hit)), S.y - 0.10, S.z + 0.26), a); _q.setFromAxisAngle(Z, sg * -1.35 * a); hq.multiply(_q); _q.setFromAxisAngle(X, -0.55 * a); hq.premultiply(_q); } }
+      }
       if (i === 1 && sip > 0) { // to the mouth: a glass tips, a mate does not
         const m = c.holds === 'mate', pan = c.holds === 'pan', mouth = _a.set(k.head[0], k.head[1] - 0.064 * hs, k.head[2] + 0.106 * hs).sub(P[B.head]!).applyQuaternion(q[B.head]!).add(x[B.head]!); _q.setFromAxisAngle(X, (m ? -0.10 : pan ? -0.2 : -0.75 * ease((sip - 0.75) * 4) - 0.1) * sip).premultiply(_r.setFromAxisAngle(Y, 0.25 * sip)); hq.copy(_q); const off = _b.copy(this.prop); if (m) off.add(_d.set(0.026, 0.104, -0.036)); else if (!pan) off.add(_d.set(0, 0.050, -0.030)); off.applyQuaternion(hq); mouth.sub(off); const e = ease(sip); tgt.lerp(mouth, e); tgt.z += 0.06 * Math.sin(Math.PI * e); tgt.y += 0.02 * Math.sin(Math.PI * e);
       }
