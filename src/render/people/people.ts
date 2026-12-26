@@ -32,7 +32,7 @@ export function personMaterials(m: Materials): Record<MatId, THREE.Material> {
   const uv2 = vec2(d.x, d.y), wr = (k: number, o: number): N => texture(t, q.mul(k).add(o)).r, wx = wr(5.3, 0).sub(texture(t, q.mul(5.3).add(vec2(0.012, 0))).r), wy = wr(5.3, 0).sub(texture(t, q.mul(5.3).add(vec2(0, 0.012))).r), th = texture(fine, uv2.mul(9));
   const tela = m.make({ color: weave(m, ca, cb, d).mul(mix(float(0.80), 1.16, th.r)).mul(mix(float(0.90), 1.08, wr(2.3, 0.4))).mul(mix(float(0.42), 1, d.w)), rough: float(0.93), ao: d.w, normalW: normalWorld.add(bx.T.mul(wx.mul(1.5).add(th.r.sub(0.5).mul(0.22)))).add(bx.B.mul(wy.mul(1.5).add(th.g.sub(0.5).mul(0.22)))).normalize(), side: THREE.DoubleSide, embers: false });
   // a wet eye always holds a small bright window of sky: a catchlight, strongest on the cornea (coat 1)
-  const vw = tsl.cameraPosition.sub(tsl.positionWorld).normalize(), rw = tsl.reflect(vw.negate(), normalWorld), catchL = tsl.pow(tsl.max(tsl.dot(rw, vw.add(vec3(0.18, 0.42, 0)).normalize()), 0), 70).mul(d.y.mul(d.y)).mul(d.w).mul(1.8);
+  const vw = tsl.cameraPosition.sub(tsl.positionWorld).normalize(), rw = tsl.reflect(vw.negate(), normalWorld), catchL = tsl.pow(tsl.max(tsl.dot(rw, vw.add(vec3(0.18, 0.42, 0)).normalize()), 0), 36).mul(d.y.mul(d.y)).mul(d.w).mul(2.6);   /* broad enough to survive at table distance */
   const brillo = m.make({ color: ca.mul(mix(float(0.85), 1.1, texture(t, q.mul(11)).r)), rough: d.x.max(0.05), coat: d.y, coatRough: float(0.04), ao: d.w, emissive: vec3(catchL, catchL, catchL.mul(1.05)), side: THREE.DoubleSide, embers: false }); void max; void cb;
   return { piel, pelo, tela, brillo };
 }
