@@ -157,7 +157,7 @@ export class Avatar {
       // limbs: once the root joint is placed, solve both bones again for the avatar's lengths
       for (const i of [0, 1] as const) {
         const sd = i ? 'R' : 'L', ua = ix[`${sd} UpperArm` as Name], fa = ix[`${sd} Forearm` as Name], ha = ix[`${sd} Hand` as Name], th = ix[`${sd} Thigh` as Name], ca = ix[`${sd} Calf` as Name], ft = ix[`${sd} Foot` as Name];
-        if (j === ua) { const S = P[ua]!, t = this.tgt[i]!.copy(x[B.hanL + i]!), d = _d.copy(t).sub(S), m = (i === 1 && this.L!.c.holds !== 'nada' ? 0.97 : 0.86) * (this.len.ua[i]! + this.len.fa[i]!); if (d.length() > m) t.copy(S).addScaledVector(d.normalize(), m); this.limb(ua, fa, ha, t, _s.copy(x[B.farL + i]!).sub(x[B.uarL + i]!).add(_c.set(0, -0.25, 0)), this.len.ua[i]!, this.len.fa[i]!, Z); }   /* never at full stretch: the elbow keeps a bend */
+        if (j === ua) { const S = P[ua]!, t = this.tgt[i]!.copy(x[B.hanL + i]!), d = _d.copy(t).sub(S), m = 0.84 * (this.len.ua[i]! + this.len.fa[i]!);   /* out of reach: the hand stays at table height, nearer the body */ if (d.length() > m) { const dy = d.y, hz = Math.sqrt(Math.max(0, m * m - dy * dy)), hl = Math.hypot(d.x, d.z) || 1; if (Math.abs(dy) < m) t.set(S.x + d.x / hl * hz, t.y, S.z + d.z / hl * hz); else t.copy(S).addScaledVector(d.normalize(), m); } this.limb(ua, fa, ha, t, _s.copy(x[B.farL + i]!).sub(x[B.uarL + i]!).add(_c.set(0, -0.25, 0)), this.len.ua[i]!, this.len.fa[i]!, Z); }   /* never at full stretch: the elbow keeps a bend */
         if (j === th) this.limb(th, ca, ft, x[B.footL + i]!, _s.copy(x[B.shiL + i]!).sub(x[B.thiL + i]!).add(_d.set(0, 0, 0.3)), this.len.th[i]!, this.len.ca[i]!, _c.set(0, 0, -1));
       }
     }

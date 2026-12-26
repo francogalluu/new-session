@@ -33,7 +33,7 @@ export const CAST: Person[] = [
     hair: { style: 'melena', recede: 0, thick: 0.017, colour: [0.085, 0.034, 0.016], second: [0.215, 0.098, 0.042], mix: 0.42, strands: 520, strandL: 0.045, seed: 3 },
     top: { grow: 0.010, sleeve: 1.28, hem: -0.10, folds: 1.0, neck: 0.462, neckV: 0.075, seed: 5 }, topCloth: { a: [0.52, 0.50, 0.44], b: [0.12, 0.20, 0.30], pat: 'liso', patB: 'delantal' }, over: 'delantal',
     bottom: { kind: 'pollera', end: 1.7, grow: 0.012, folds: 1, seed: 6 }, bottomCloth: { a: [0.030, 0.038, 0.062], b: [0.62, 0.57, 0.47], pat: 'liso', patB: 'delantal' }, shoe: [0.045, 0.025, 0.018],
-    hands: [rest(0.225, 0.075, -0.135, 1, { fingers: [-0.12, -0.45, 0.88], back: [0.35, 0.85, 0.35], pole: [0.75, -0.3, -0.6] }), { at: [-0.168, 0.985, 0.020], space: 'cuerpo', fingers: [0.18, -0.55, 0.80], back: [-0.92, 0.05, 0.25], shape: 'suelta', pole: [-0.92, 0.05, -0.40] }], holds: 'nada', energy: 1 },
+    hands: [rest(0.225, 0.075, -0.135, 1, { fingers: [-0.12, -0.45, 0.88], back: [0.35, 0.85, 0.35], pole: [0.75, -0.3, -0.6] }), { at: [-0.200, 0.975, -0.025], space: 'cuerpo', fingers: [0.18, -0.55, 0.80], back: [-0.92, 0.05, 0.25], shape: 'suelta', pole: [-0.92, 0.05, -0.40] }], holds: 'nada', energy: 1 },
   // El viejo: 64, says nothing and says it often. Beret, grey moustache, checked shirt, gaucho trousers, the mate always his.
   { id: 'viejo', back: 0.40, turn: -0.10, headScale: 0.965, skin: [0.340, 0.190, 0.125], iris: [0.075, 0.045, 0.025],
     build: { scale: 1.0, rows: MAN, sit: true, lean: -0.02, stoop: 0.020, shoulder: 0.176, arm: 0.98, leg: 0.98, hand: 1.02, belly: 0.35 },
