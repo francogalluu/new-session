@@ -55,7 +55,7 @@ export class Game {
   private off = new AbortController();
   /** Drizzle level 0..1 everywhere it shows: streaks, cloud, grade, sound and the coals. */
   private setRain(k: number): void { this.v.vfx.rain = k; (this.v.overcast as unknown as { value: number }).value = k; (this.v.post.gloom as unknown as { value: number }).value = k; if (Math.abs(k - this.rainSent) > 0.03 || (k === 0 && this.rainSent !== 0)) { this.rainSent = k; this.audio?.setRain(k); this.sim.send({ t: 'rain', k }); } }
-  dispose(): void { this.rainSent = 1; this.setRain(0); this.off.abort(); this.service?.dispose(); for (const c of this.gone) c.view.group.visible = true; const b = this.v.scene.getObjectByName('pelota'); if (b) b.visible = false; }
+  dispose(): void { this.rainSent = 1; this.setRain(0); (this.v.yard.wet as unknown as { value: number }).value = 0; this.off.abort(); this.service?.dispose(); for (const c of this.gone) c.view.group.visible = true; const b = this.v.scene.getObjectByName('pelota'); if (b) b.visible = false; }
   bind(el: HTMLElement): void {
     const signal = this.off.signal, O = { signal };
     window.addEventListener('pointermove', (e) => this.pointer(e, el), O); // also over the HUD, or the view would freeze next to the tools
@@ -284,6 +284,7 @@ export class Game {
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
     const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; if (this.applauseT >= 0) this.applauseT += dt;
+    { const w = V.yard.wet as unknown as { value: number }; w.value += (this.rainSent - w.value) * Math.min(1, dt / (this.rainSent > w.value ? 25 : 150)); }   // paving wets in half a minute and dries over minutes
     V.yard.setFernet(1 - clamp(this.realT / 1800));   // the cook's own glass: the afternoon, without a clock
     // the picada goes as they wait: most of it inside the first few minutes, the last cube sits there
     { const pk = this.picada === undefined ? (this.picada = V.scene.getObjectByName('picada') ?? null) : this.picada, left = 1 - clamp((this.realT * this.table.hurry) / 420) * 0.92; if (pk) for (const o of pk.children) if (o instanceof THREE.InstancedMesh) o.count = Math.max(1, Math.ceil((o.userData.n as number) * left)); }

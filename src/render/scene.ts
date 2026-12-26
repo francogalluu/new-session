@@ -154,6 +154,8 @@ export class Backyard {
     this.root.add(this.sticks);
   }
   /** Where flame stands on each log of the picture. One entry per slot, always the same objects. */
+  /** How wet the paving is after a drizzle, 0..1: darker tiles, puddles shining in the hollows. */
+  readonly wet = uniform(0);
   readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];
   /** The basket as the sim has it: each log keeps its place until it has burnt away. */
   setFire(f: FireSnap): void {
@@ -267,7 +269,7 @@ export class Backyard {
     const lum = dot(cl.color, vec3(0.45, 0.45, 0.1)).mul(4.2), tint = mix(mix(vec3(0.300, 0.118, 0.062), vec3(0.385, 0.185, 0.105), h1), mix(vec3(0.235, 0.088, 0.055), vec3(0.42, 0.245, 0.150), h2), smoothstep(0.65, 0.95, h3)), worn = smoothstep(0.40, 0.62, n1);
     let c = tint.mul(mix(float(0.62), 1.30, lum.clamp(0, 1))).mul(mix(float(0.80), 1.12, n3)); c = mix(c, vec3(0.40, 0.33, 0.25), smoothstep(0.46, 0.72, n1.mul(0.55).add(n3.mul(0.30)).add(smoothstep(0.05, 0.0, edge).mul(0.16))).mul(0.42)); c = mix(c, c.mul(vec3(0.42, 0.40, 0.42)), smoothstep(0.54, 0.70, texture(t, w.mul(1.7).add(0.21)).r).mul(0.55));
     c = mix(c, vec3(0.44, 0.215, 0.125).mul(mix(float(0.6), 1.2, n3)), chip.mul(0.85)).mul(crack.mul(0.82).oneMinus()).mul(smoothstep(-0.006, 0.0, positionGeometry.y).mul(0.65).add(0.35)); const moss = this.moss(w, n3); c = mix(c, moss.c, moss.k.mul(smoothstep(0.022, 0.0, edge.add(n2.sub(0.5).mul(0.03)))).mul(0.85));
-    g.add(inst(tile, m.make({ color: c, rough: mix(float(0.86), 0.58, worn.mul(chip.oneMinus())).add(n3.sub(0.5).mul(0.16)), normalW: m.perturb(normalWorld, vec3(1, 0, 0), vec3(0, 0, 1), cl.nxy, 0.55), embers: false }), L, false));
+    const pool = smoothstep(0.50, 0.62, n1.mul(0.7).add(n3.mul(0.3)).add(this.wet.mul(0.12))).mul(this.wet).toVar(); c = c.mul(this.wet.mul(0.38).oneMinus()); g.add(inst(tile, m.make({ color: c, rough: mix(mix(float(0.86), 0.58, worn.mul(chip.oneMinus())).add(n3.sub(0.5).mul(0.16)), mix(float(0.42), 0.06, pool), this.wet.mul(0.8)), coat: pool.mul(0.9), coatRough: float(0.03), normalW: m.perturb(normalWorld, vec3(1, 0, 0), vec3(0, 0, 1), cl.nxy, 0.55), embers: false }), L, false));
     // bed: sandy lime, sunk between the tiles, green where the lawn's damp reaches it
     const bw = nx * S + 0.02, bd = nz * S + 0.02, cx = x0 + (nx * S) / 2, cz = z0 + (nz * S) / 2, sand = mix(vec3(0.105, 0.088, 0.070), vec3(0.265, 0.232, 0.190), n3.mul(0.7).add(n1.mul(0.3)));
     g.add(mesh(new THREE.BoxGeometry(bw, 0.04, bd), m.make({ color: mix(sand, moss.c, moss.k), rough: float(0.97), embers: false, spec: false }), cx, -0.0005, cz, false));
