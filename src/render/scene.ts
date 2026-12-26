@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import { BOARD, BRASERO, FIREBOX, GRILL, TABLE, TRAY } from '../config/layout';
 import type { FireSnap } from '../shared/protocol';
-import { hedge, layTable } from './table'; import { prop, propPart } from './props'; import { CHAIRS } from './people/cast';
+import { hedge, layTable } from './table'; import { prop } from './props'; import { CHAIRS } from './people/cast';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft } from './geo';
 import type { Materials } from './materials';
 import { Firewood } from './wood';
@@ -161,7 +161,7 @@ export class Backyard {
   async dress(): Promise<void> {
     await Promise.all([
       prop('plastic_monobloc_chair_01').then((ch) => { for (const c of this.chairs) { for (const k of [...c.children]) k.visible = false; const o = ch.clone(true); o.rotation.y = Math.PI; c.add(o); } }),
-      propPart('wine_bottles_01', 'wine_bottles_01_bordeaux').then((b) => { const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
+      prop('wine_bordeaux.glb').then((g) => { const b = g.getObjectByName('wine_bottles_01_bordeaux')?.clone(true) ?? g.clone(true); b.position.set(0, 0, 0); const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
     ].map((p) => p.catch((e) => console.warn('prop', e))));
   }
   readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];

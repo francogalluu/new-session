@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const cache = new Map<string, Promise<THREE.Group>>();
 export function prop(id: string): Promise<THREE.Group> {
   let p = cache.get(id);
-  if (!p) { p = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/props/${id}/${id}.gltf`).then((g) => { g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshPhysicalMaterial[]) if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = 0.78; mt.roughness = Math.min(mt.roughness, 0.08); mt.depthWrite = false; } }); return g.scene; }); cache.set(id, p); }
+  if (!p) { p = new GLTFLoader().loadAsync(id.endsWith('.glb') ? `${import.meta.env.BASE_URL}models/props/${id}` : `${import.meta.env.BASE_URL}models/props/${id}/${id}.gltf`).then((g) => { g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshPhysicalMaterial[]) if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = 0.78; mt.roughness = Math.min(mt.roughness, 0.08); mt.depthWrite = false; } }); return g.scene; }); cache.set(id, p); }
   return p;
 }
 /** One named node of a prop, detached and centred on its own footprint. */
