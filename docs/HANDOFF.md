@@ -40,7 +40,7 @@ Its work was rebuilt from its transcript, edit by edit, merged the way it was pl
 1. Flames read as ribbons: rebuild `vfx/tongues.ts` toward rooted, turbulent, translucent tongues; logs share one lava texture.
 2. Ember sparkle between frames (~1.7% of pixels jump more than 30 levels), edge crawl on low (TRAA jitter).
 3. Faces still doll-like (viejo's lumpy cheeks, flat grey side hair on Cacho, black nostrils); cut face reads ham-like, slice sides bark; cooked crust uniform.
-4. Drizzle: not yet seen as a whole event in play; wet sheen on grill and paving would sell it. Mumble levels set by the harness only, never heard.
+4. Drizzle: not yet seen as a whole event in play (paving now wets and dries; the grill does not). Mumble levels set by the harness only, never heard.
 5. A fresh independent critique of a normal game from start to verdict, then QA by someone who did not write the code.
 6. Older open items: shovel hand out of frame, order strip in narrow windows, sausages browning fast on a strong fire.
 
