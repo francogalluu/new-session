@@ -13,7 +13,7 @@ import type { PersonRig } from './rig';
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _n = new THREE.Matrix4();
 /** three's loader turns spaces in node names into underscores. */
-const nm = (n: string): string => n.replace(/_/g, ' ');
+const nm = (n: string): string => n.replace(/_/g, ' ').replace(/^Bip0\d /, 'Bip01 ');
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
 /** Rotation taking direction d0 (with reference n0 fixing the twist) onto d1 (reference n1). */

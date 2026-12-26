@@ -83,5 +83,5 @@ export class View {
 }
 
 /** Scanned avatars over the sculpted guests (docs/ASSETS.md); a guest whose file fails keeps the sculpted body. */
-export async function wearAvatars(pe: People): Promise<void> { for (const id of AVATARS) await pe.wear(id, `${import.meta.env.BASE_URL}models/people/${id}.glb`).catch((e) => console.error('avatar', id, e)); }
-const AVATARS = ['viejo'] as const;
+export async function wearAvatars(pe: People): Promise<void> { await Promise.all(AVATARS.map((id) => pe.wear(id, `${import.meta.env.BASE_URL}models/people/${id}.glb`).catch((e) => console.error('avatar', id, e)))); }
+const AVATARS = ['vieja', 'viejo', 'ruben', 'abuela', 'tincho', 'caro', 'primo'] as const;
