@@ -134,9 +134,9 @@ export class Materials {
     c = mix(c, vec3(0.345, 0.150, 0.082).mul(mi.z.mul(0.55).add(1)).mul(mix(float(0.75), 1.2, r1)), spall.mul(0.62)).mul(lipS.mul(smoothstep(-0.02, 0.05, sp0.sub(scale(vec2(0, 0.006))))).mul(0.55).oneMinus());
     const lime = smoothstep(0.55, 0.74, texture(t, f.q.mul(1.3).add(r2)).r.mul(0.6).add(texture(t, f.q.mul(6).add(r1)).r.mul(0.4))).mul(smoothstep(0.35, 0.95, r3)); c = mix(c, vec3(0.46, 0.41, 0.35).mul(mi.z.mul(0.2).add(1)), lime.mul(0.42));
     const lick = texture(t, vec2(p.x.mul(0.55), p.y.mul(0.22))).r, fine = texture(t, f.q.mul(1.7)).r;
-    const zone = smoothstep(-0.30, 0.10, p.y.sub(0.96)).mul(smoothstep(1.05, 0.2, abs(p.x.add(0.25)))).mul(smoothstep(0.42, 0.0, p.z));
-    const so = smoothstep(0.34, 0.80, lick.sub(0.5).mul(2.1).add(fine.sub(0.5).mul(0.9)).add(zone.mul(1.0)).sub(0.12)).mul(soot);
-    const burnt = smoothstep(0.35, 0.0, p.y.sub(0.80)).mul(zone.add(0.4)).mul(0.6);       // near the coals soot burns off, clay goes pale/orange
+    const zone = smoothstep(-0.08, 0.12, p.y.sub(0.90)).mul(smoothstep(1.05, 0.2, abs(p.x.add(0.25)).min(abs(p.x.add(0.78)).mul(0.55)))).mul(smoothstep(0.42, 0.0, p.z));   // over the grill, and heaviest over the brasero, where the wood fire smokes all afternoon
+    const so = smoothstep(0.34, 0.80, lick.sub(0.5).mul(2.1).add(fine.sub(0.5).mul(0.9)).add(zone.mul(1.1)).add(0.05)).mul(soot);
+    const burnt = smoothstep(0.12, 0.0, p.y.sub(0.80)).mul(zone.add(0.4)).mul(0.6);       // near the coals soot burns off, clay goes pale/orange
     const col = mix(mix(c, vec3(0.017, 0.0135, 0.0115), so.mul(burnt.oneMinus()).mul(0.93)), vec3(0.44, 0.36, 0.30).mul(fine.add(0.4)), burnt.mul(0.45));
     return this.make({ color: col, rough: mix(s.rough, 0.95, so), normalW: n, spec: false });
   }
