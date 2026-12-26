@@ -17,7 +17,7 @@ export class Cacho {
   }
   private body(): void {
     const f: Field = (x, y, z) => {
-      let d = egg(x, y, z, 0, 1.10, 0.035, 0.225, 0.26, 0.185); d = smin(d, egg(x, y, z, 0, 1.33, -0.01, 0.215, 0.19, 0.130), 0.14); d = smin(d, rod(x, y, z, -0.165, 1.425, -0.015, 0.165, 1.425, -0.015, 0.062), 0.10); d = smin(d, rod(x, y, z, 0, 1.43, -0.01, 0, 1.52, 0.005, 0.062, 0.058), 0.05); d = smin(d, egg(x, y, z, 0, 0.88, 0, 0.205, 0.22, 0.16), 0.12);
+      let d = egg(x, y, z, 0, 1.10, 0.035, 0.225, 0.26, 0.185); d = smin(d, egg(x, y, z, 0, 1.33, -0.01, 0.215, 0.19, 0.130), 0.14); d = smin(d, rod(x, y, z, -0.165, 1.425, -0.015, 0.165, 1.425, -0.015, 0.062), 0.10); d = smin(d, rod(x, y, z, 0, 1.43, -0.01, 0, 1.45, 0.0, 0.066, 0.064), 0.05);   /* an open collar: the neck itself is skin, on the head */ d = smin(d, egg(x, y, z, 0, 0.88, 0, 0.205, 0.22, 0.16), 0.12);
       const fold = 0.006 * Math.sin(y * 38 + x * 14 + fbm3(x * 5, y * 5, z * 5, 2, 3) * 9) * (0.3 + Math.abs(x) * 3) + (fbm3(x * 9, y * 6, z * 9, 3, 7) - 0.5) * 0.020; return d + fold;
     };
     const P = new Props(); P.add(sdf(f, [-0.27, 0.70, -0.22], [0.27, 1.535, 0.27], 0.0115), { c: SHIRT, k: K.tela, r: 0.88, tint: (x, y, z, o) => { if (Math.abs(Math.sin(x * 105)) < 0.16) { o[0] *= 0.60; o[1] *= 0.70; o[2] *= 0.86; } } });
@@ -49,7 +49,7 @@ export class Cacho {
     const mo = this.jaw = new THREE.Group(); mo.add(M.build(this.mat)); this.brows = new THREE.Group(); this.brows.add(B.build(this.mat)); this.head.add(mo, this.brows);
     // white butcher's cap: a soft crown over a band
     const C = new Props(), cap: Field = (x, y, z) => { const top = 0.232 + 0.010 * Math.sin(x * 20) - 0.10 * z * 0.6; let d = Math.max(Math.hypot(x / 0.0905, (z + 0.012) / 0.1065) - 1, 0) * 0.09; const r = (Math.hypot(x / 0.0905, (z + 0.012) / 0.1065) - 1) * 0.095 - Math.max(0, y - 0.195) * 0.16; d = smax(smax(r, y - top, 0.018), 0.160 - y + z * 0.10, 0.004); return d + (fbm3(x * 26, y * 26, z * 26, 3, 5) - 0.5) * 0.007 * Math.min(1, Math.max(0, (y - 0.185) * 30)); }; C.add(sdf(cap, [-0.12, 0.13, -0.15], [0.12, 0.27, 0.13], 0.0044), { c: [0.80, 0.79, 0.76], k: K.tela, r: 0.88, tint: (_x, y, z, o) => { const e = y + -z * 0.10; if (e > 0.188 && e < 0.1905) { o[0] *= 0.7; o[1] *= 0.7; o[2] *= 0.7; } } }); this.head.add(C.build(this.mat));
-    this.head.position.set(0, 1.555, 0.012); this.torso.add(this.head);
+    this.head.position.set(0, 1.578, 0.004); this.torso.add(this.head);   // head carried a little high, so the neck shows between chin and collar
   }
   private arm(side: number): void {
     const up = new THREE.Group(), fore = new THREE.Group(), hand = new THREE.Group(), P = new Props(), Q = new Props(), H = new Props();

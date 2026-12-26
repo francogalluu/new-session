@@ -1,6 +1,7 @@
 /** Don Cacho's head, sculpted by the same face builder as the family (eyes, lids, skin, hair strands), so he stops
  *  looking like a toy beside them. The whole man is built once and only what moves with the head is kept. */
 import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
 import { buildPerson, layout, MATS, type MatId, type Parts } from '../render/people/build';
 import { B } from '../render/people/figure';
 import { CAST, type Person } from '../render/people/cast';
@@ -27,17 +28,20 @@ export function cachoHead(S: ShopMats): CachoHead {
   const proxy = Object.assign(Object.create(Object.getPrototypeOf(S.m)), S.m, { make: (o: Parameters<ShopMats['make']>[0]) => S.make(o) });
   const mats = personMaterials(proxy), head = new THREE.Group(), jaw = new THREE.Group();
   for (const id of MATS) { const p = parts[id]; for (const want of [false, true]) { const g = pick(p, id, H, off, want); if (!g) continue; const m = new THREE.Mesh(g, mats[id]); m.castShadow = m.receiveShadow = true; (want ? jaw : head).add(m); } }
+  // a plain neck from inside the collar up behind the jaw: the sculpted one stops at the chin
+  { const sk = c.skin, nk = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.058, 0.13, 28, 1, true), S.make({ color: TSL.vec3(sk[0] * 0.82, sk[1] * 0.78, sk[2] * 0.76), rough: TSL.float(0.55), wrap: TSL.float(0.3) })); nk.position.set(0, -0.04, -0.016); nk.castShadow = nk.receiveShadow = true; head.add(nk); }
   return { head, jaw };
 }
 
 /** Triangles whose corners all ride on the head; `jaw` picks those the jaw carries. */
 function pick(p: Parts[MatId], id: MatId, H: number[], off: THREE.Vector3, jaw: boolean): THREE.BufferGeometry | null {
   const nv = p.pos.length / 3, on = new Uint8Array(nv), isJaw = new Uint8Array(nv);
-  for (let v = 0; v < nv; v++) { let h = 0, j = 0; for (let k = 0; k < 4; k++) { const b = p.si[v * 4 + k]!, w = p.sw[v * 4 + k]!; if (HEAD.has(b)) h += w; if (b === B.jaw) j += w; } on[v] = h > 0.30 ? 1 : 0; isJaw[v] = j > 0.5 ? 1 : 0; }
+  for (let v = 0; v < nv; v++) { let h = 0, j = 0; for (let k = 0; k < 4; k++) { const b = p.si[v * 4 + k]!, w = p.sw[v * 4 + k]!; if (HEAD.has(b) || (b === B.neck && id === 'piel')) h += w; if (b === B.jaw) j += w; } on[v] = h > 0.30 ? 1 : 0; isJaw[v] = j > 0.5 ? 1 : 0; }
   const map = new Int32Array(nv).fill(-1), idx: number[] = [], keep: number[] = [];
   for (let i = 0; i < p.idx.length; i += 3) {
     const a = p.idx[i]!, b = p.idx[i + 1]!, d = p.idx[i + 2]!; if (!on[a] || !on[b] || !on[d]) continue;
     if (id === 'pelo' && [a, b, d].some((v) => p.pos[v * 3 + 1]! - H[1]! + off.y > 0.146 + 0.10 * (p.pos[v * 3 + 2]! - H[2]! + off.z))) continue;   // the cap hides the crown
+    if ([a, b, d].some((v) => p.pos[v * 3 + 1]! - H[1]! + off.y < -0.03)) continue;   // the neck down into the collar, not the shoulders
     if ((isJaw[a]! + isJaw[b]! + isJaw[d]! >= 2) !== jaw) continue;
     for (const v of [a, b, d]) { if (map[v]! < 0) { map[v] = keep.length; keep.push(v); } idx.push(map[v]!); }
   }

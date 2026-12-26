@@ -7,7 +7,7 @@ import { MATS, buildPerson, layout, type Layout, type MatId, type Parts } from '
 import { DOG_BONES, DOG_P, buildDog } from './dog';
 import { BONES } from './figure';
 import { DogRig, PersonRig, type Scene } from './rig';
-const { attribute, texture, vec2, vec3, float, mix, smoothstep, normalWorld, positionGeometry, normalGeometry, abs, fract, sin, floor, max } = tsl;
+const { attribute, texture, vec2, vec3, float, mix, smoothstep, normalWorld, positionGeometry, normalGeometry, abs, fract, sin, floor, max, faceDirection } = tsl;
 
 export interface PeopleState { speaking: PersonId | null; plates: Partial<Record<string, number>>; look?: THREE.Vector3; mood?: Partial<Record<PersonId, number>>; /** 0..1: the table applauds the cook (those holding a glass raise it). */ clap?: number; }
 
@@ -24,7 +24,7 @@ export function personMaterials(m: Materials): Record<MatId, THREE.Material> {
   const ca = attribute('ca', 'vec3'), cb = attribute('cb', 'vec3'), d = attribute('dat', 'vec4'), t = m.noise.tile, fine = m.noise.fine, bx = m.box(positionGeometry, normalGeometry), q = bx.q, e = 0.003;
   // skin: blotches, freckles, pores; tight highlight only where it is damp
   const n1 = texture(t, q.mul(3.1)).r, n2 = texture(t, q.mul(17)), po = texture(fine, q.mul(4)), skin = ca.mul(mix(float(0.90), 1.09, n1)).mul(mix(float(0.90), 1.07, n2.r)).mul(mix(vec3(1, 0.97, 0.96), vec3(1, 1.03, 1.03), po.g)), bump = vec3(n2.r.sub(texture(t, q.mul(17).add(vec2(e, 0))).r), n2.r.sub(texture(t, q.mul(17).add(vec2(0, e))).r), po.r.sub(0.5));
-  const piel = m.make({ color: skin.mul(mix(vec3(0.50, 0.36, 0.33), vec3(1), d.w)), rough: mix(float(0.52).add(po.r.sub(0.5).mul(0.14)), 0.24, d.x), specTint: vec3(0.70, 0.68, 0.66), ao: d.w, normalW: normalWorld.add(bump.mul(0.35)).normalize(), side: THREE.DoubleSide, embers: false });
+  const piel = m.make({ color: skin.mul(mix(vec3(0.50, 0.36, 0.33), vec3(1), d.w)).mul(faceDirection.mul(0.42).add(0.58)),   /* the inside of an ear or a nostril seen through a gap is in shadow */ rough: mix(float(0.52).add(po.r.sub(0.5).mul(0.14)), 0.24, d.x), specTint: vec3(0.70, 0.68, 0.66), ao: d.w, normalW: normalWorld.add(bump.mul(0.35)).normalize(), side: THREE.DoubleSide, embers: false });
   // hair: thousands of fibres drawn along the way it was combed; the light slides across them
   const s1 = texture(t, vec2(d.x.mul(29), d.y.mul(1.3))).r, s2 = texture(t, vec2(d.x.mul(83), d.y.mul(2.1))).r, s1b = texture(t, vec2(d.x.mul(29).add(0.012), d.y.mul(1.3))).r, s2b = texture(t, vec2(d.x.mul(83).add(0.03), d.y.mul(2.1))).r, side = tsl.cross(normalWorld, tsl.tangentWorld).normalize(), slope = s1b.sub(s1).mul(3.2).add(s2b.sub(s2).mul(2.0));
   const pelo = m.make({ color: ca.mul(mix(float(0.30), 1.75, smoothstep(0.22, 0.78, s1.mul(0.55).add(s2.mul(0.45))))).mul(mix(float(0.42), 1, d.w)), rough: float(0.46).add(s2.sub(0.5).mul(0.2)), specTint: vec3(0.75, 0.68, 0.60), ao: d.w, normalW: normalWorld.add(side.mul(slope)).normalize(), side: THREE.DoubleSide, embers: false });
