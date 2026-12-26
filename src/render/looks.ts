@@ -20,8 +20,8 @@ const beef = {
 } satisfies Look;
 export const LOOKS: Record<CutKind, Look> = {
   vacio: beef,
-  tira: { ...beef, rawM0: [0.120, 0.006, 0.008], rawM1: [0.33, 0.036, 0.032], bone: 1, relief: 0.45 },
-  matambre: { ...beef, rawM0: [0.16, 0.016, 0.017], rawM1: [0.40, 0.080, 0.066], relief: 0.5 },
+  tira: { ...beef, rawM0: [0.100, 0.005, 0.008], rawM1: [0.275, 0.028, 0.030], bone: 1, relief: 0.45 },
+  matambre: { ...beef, rawM0: [0.115, 0.011, 0.013], rawM1: [0.300, 0.045, 0.043], relief: 0.5 },
   // fresh criollo pork-and-beef sausage: pink-orange mince, white fat, translucent casing
   chorizo: {
     ...beef, rawM0: [0.125, 0.020, 0.012], rawM1: [0.300, 0.078, 0.040], rawF0: [0.55, 0.30, 0.19], rawF1: [0.74, 0.52, 0.37],
