@@ -29,6 +29,7 @@ abstract class Rig {
   protected hang(b: number, a: number, l?: THREE.Quaternion): void { this.q[b]!.copy(this.q[a]!); if (l) this.q[b]!.multiply(l); this.x[b]!.copy(this.p[b]!).sub(this.p[a]!).applyQuaternion(this.q[a]!).add(this.x[a]!); }
   /** A scanned avatar drives this body instead: the sculpted one folds to nothing, except what the hand holds. */
   hidden = false; keep: number[] = [];
+  boneAt(i: number): THREE.Bone { return this.bones[i]!; }
   /** The solved pose, in the guest's own axes, and where the guest sits. */
   get pose(): { x: readonly THREE.Vector3[]; q: readonly THREE.Quaternion[]; G: THREE.Matrix4 } { return { x: this.x, q: this.q, G: this.G }; }
   protected flush(): void { this.G.compose(_a.set(this.place[0], 0, this.place[1]), _q.setFromAxisAngle(Y, this.place[2]), _one); for (let i = 0; i < this.bones.length; i++) this.bones[i]!.matrixWorld.compose(this.x[i]!, this.q[i]!, this.hidden && !this.keep.includes(i) ? _zero : _one).premultiply(this.G); }

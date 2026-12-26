@@ -4,12 +4,12 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 
 | File | What | Source | Licence |
 |---|---|---|---|
-| `public/models/people/viejo.glb` | El viejo | Microsoft Rocketbox, `Assets/Avatars/Adults/Male_Adult_03` | MIT |
-| `public/models/people/vieja.glb` | La vieja | Microsoft Rocketbox, `Adults/Female_Adult_02` | MIT |
-| `public/models/people/ruben.glb` | El tío Rubén | Microsoft Rocketbox, `Adults/Male_Adult_14` | MIT |
-| `public/models/people/abuela.glb` | La abuela (hair recoloured grey) | Microsoft Rocketbox, `Adults/Female_Adult_01` | MIT |
+| `public/models/people/viejo.glb` | El viejo (boina modelled here) | Microsoft Rocketbox, `Assets/Avatars/Adults/Male_Adult_03` | MIT |
+| `public/models/people/vieja.glb` | La vieja (striped apron painted on) | Microsoft Rocketbox, `Adults/Female_Adult_02` | MIT |
+| `public/models/people/ruben.glb` | El tío Rubén (shirt recoloured in stripes) | Microsoft Rocketbox, `Adults/Male_Adult_14` | MIT |
+| `public/models/people/abuela.glb` | La abuela (hair greyed, skin aged: `tools/blender/abuela_tex.py`) | Microsoft Rocketbox, `Adults/Female_Adult_01` | MIT |
 | `public/models/people/tincho.glb` | El Tincho | Microsoft Rocketbox, `Adults/Male_Adult_04` | MIT |
-| `public/models/people/caro.glb` | La Caro | Microsoft Rocketbox, `Adults/Female_Adult_09` | MIT |
+| `public/models/people/caro.glb` | La Caro (cardigan recoloured red) | Microsoft Rocketbox, `Adults/Female_Adult_09` | MIT |
 | `public/models/people/primo.glb` | El primo | Microsoft Rocketbox, `Children/Male_Child_01` | MIT |
 | scanned PBR textures used by the materials | ground, wood, brick and the like | Poly Haven | CC0 |
 

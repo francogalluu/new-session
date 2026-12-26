@@ -36,7 +36,7 @@ export class Avatar {
   readonly mesh: THREE.SkinnedMesh[] = []; private bones: THREE.Bone[] = []; private rest: Rest[] = []; private ix = {} as Record<Name, number>;
   private D: THREE.Quaternion[] = []; private P: THREE.Vector3[] = []; private done: Uint8Array; private fixed: Uint8Array; private s = 1;
   private A = new Map<number, THREE.Quaternion>(); private fingers: { i: number; axis: THREE.Vector3; ang: number }[] = []; private order: number[] = [];
-  private len = { ua: [0, 0], fa: [0, 0], th: [0, 0], ca: [0, 0] };
+  private len = { ua: [0, 0], fa: [0, 0], th: [0, 0], ca: [0, 0] }; private tgt = [new THREE.Vector3(), new THREE.Vector3()];
 
   private constructor(private L: Layout, scene: THREE.Group) {
     scene.updateMatrixWorld(true); let src: THREE.SkinnedMesh[] = []; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) src.push(o as THREE.SkinnedMesh); }); src = src.filter((m) => m.skeleton === src[0]!.skeleton);
@@ -76,11 +76,20 @@ export class Avatar {
       for (const mt of mats) { mt.envMapIntensity = 0.6; if (mt.transparent || mt.alphaMap || mt.name.includes('opacity')) { mt.transparent = false; mt.alphaTest = 0.4; mt.side = THREE.DoubleSide; mt.depthWrite = true; } if (mt.name.includes('head')) { mt.roughness = 0.52; } }
       const o = new THREE.SkinnedMesh(g, m.material); o.bindMode = THREE.DetachedBindMode; o.bind(skel, new THREE.Matrix4()); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.mesh.push(o);
     }
+    { let t = -1e9; for (const o of this.mesh) { const p = o.geometry.attributes.position!; for (let i = 0; i < p.count; i++) t = Math.max(t, p.getY(i)); } this.top = t; }
     this.done = new Uint8Array(joints.length); this.fixed = new Uint8Array(joints.length);
     // parents before children
     const seen = new Set<number>(), visit = (j: number): void => { if (seen.has(j)) return; const p = this.rest[j]!.parent; if (p >= 0) visit(p); seen.add(j); this.order.push(j); }; for (let j = 0; j < joints.length; j++) visit(j);
   }
 
+  private hat: { o: THREE.Mesh; at: THREE.Vector3 } | null = null; private top = 0;
+  /** A boina on the crown, tipped a little back and to one side; it follows the head bone. */
+  addHat(color: readonly number[]): THREE.Mesh {
+    const g = new THREE.SphereGeometry(0.112, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5); g.scale(1, 0.30, 1.04); const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.014, 8); stem.translate(0, 0.036, 0);
+    const band = new THREE.TorusGeometry(0.098, 0.006, 6, 36); band.rotateX(Math.PI / 2); const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.96 });
+    const o = new THREE.Mesh(g, m); for (const x of [stem, band]) { const c = new THREE.Mesh(x, m); c.castShadow = true; o.add(c); } o.matrixAutoUpdate = false; o.castShadow = true; o.frustumCulled = false;
+    const h = this.rest[this.ix.Head]!; this.hat = { o, at: new THREE.Vector3(0, this.top - 0.042 - h.p.y, 0.012) }; return o;
+  }
   static async load(url: string, L: Layout): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(L, g.scene); }
 
   /** Copy the rig's pose onto the avatar. Matrices are in the people group's frame, like the rig's bones. */
@@ -107,11 +116,14 @@ export class Avatar {
       // limbs: once the root joint is placed, solve both bones again for the avatar's lengths
       for (const i of [0, 1] as const) {
         const sd = i ? 'R' : 'L', ua = ix[`${sd} UpperArm` as Name], fa = ix[`${sd} Forearm` as Name], ha = ix[`${sd} Hand` as Name], th = ix[`${sd} Thigh` as Name], ca = ix[`${sd} Calf` as Name], ft = ix[`${sd} Foot` as Name];
-        if (j === ua) this.limb(ua, fa, ha, x[B.hanL + i]!, _s.copy(x[B.farL + i]!).sub(x[B.uarL + i]!), this.len.ua[i]!, this.len.fa[i]!, Z);
+        if (j === ua) { const S = P[ua]!, t = this.tgt[i]!.copy(x[B.hanL + i]!), d = _d.copy(t).sub(S), m = (i === 1 && this.L.c.holds !== 'nada' ? 0.97 : 0.86) * (this.len.ua[i]! + this.len.fa[i]!); if (d.length() > m) t.copy(S).addScaledVector(d.normalize(), m); this.limb(ua, fa, ha, t, _s.copy(x[B.farL + i]!).sub(x[B.uarL + i]!).add(_c.set(0, -0.25, 0)), this.len.ua[i]!, this.len.fa[i]!, Z); }   /* never at full stretch: the elbow keeps a bend */
         if (j === th) this.limb(th, ca, ft, x[B.footL + i]!, _s.copy(x[B.shiL + i]!).sub(x[B.thiL + i]!).add(_d.set(0, 0, 0.3)), this.len.th[i]!, this.len.ca[i]!, _c.set(0, 0, -1));
       }
     }
     for (const f of this.fingers) { const p = rs[f.i]!.parent; D[f.i]!.copy(D[p]!).multiply(_r.setFromAxisAngle(f.axis, f.ang)); local(f.i); }
+    // what the right hand holds moves with the avatar's hand, which sits where the avatar's arm could reach
+    { const dv = _a.copy(P[ix['R Hand']]!).sub(x[B.hanR]!), M = _m.copy(G).multiply(_n.makeTranslation(dv.x, dv.y, dv.z)).multiply(new THREE.Matrix4().copy(G).invert()); for (const b of [B.prop, B.fork]) rig.boneAt(b).matrixWorld.premultiply(M); }
+    if (this.hat) { const j = ix.Head, at = _b.copy(this.hat.at).multiplyScalar(s).applyQuaternion(_q.copy(q[B.head]!).multiply(this.A.get(j)!)).add(P[j]!); this.hat.o.matrix.compose(at, _r.copy(q[B.head]!).multiply(this.A.get(j)!).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0.10))), _s.set(s, s, s)).premultiply(G); }
     for (let j = 0; j < this.bones.length; j++) this.bones[j]!.matrixWorld.compose(P[j]!, _q.copy(D[j]!).multiply(rs[j]!.q), _s.copy(rs[j]!.s).multiplyScalar(s)).premultiply(G);
     void k;
   }
