@@ -166,9 +166,9 @@ export class Backyard {
   private counter(): void {
     const m = this.mats, x0 = FIREBOX.x1 + 0.115, stone = m.world(m.tex.stone, 0.8);
     this.root.add(mesh(rbox(1.0, 0.06, 0.78, 0.008, 3), stone, x0 + 0.5, 0.925, 0.03)); this.root.add(mesh(new THREE.BoxGeometry(0.96, 0.9, 0.70), m.world(m.tex.plaster, 1.4), x0 + 0.5, 0.445, 0.0));
-    const q = positionGeometry.xz.div(vec2(BOARD.w + 0.04, BOARD.d + 0.03)).add(0.5), w = m.sample(m.tex.wood, vec2(q.x.mul(0.34).add(0.06), q.y)), f = m.box(positionWorld, normalWorld), wn = m.perturb(normalWorld, vec3(1, 0, 0), vec3(0, 0, 1), w.nxy, smoothstep(0.5, 0.9, normalWorld.y)); void f;
+    const q = positionGeometry.xz.div(vec2(BOARD.w + 0.04, BOARD.d + 0.03)).add(0.5), w = m.sample(m.tex.wood, vec2(q.x.mul(0.62).add(0.06), q.y.mul(1.35))), f = m.box(positionWorld, normalWorld), wn = m.perturb(normalWorld, vec3(1, 0, 0), vec3(0, 0, 1), w.nxy, smoothstep(0.5, 0.9, normalWorld.y)); void f;
     const jx = positionGeometry.x.div(BOARD.w / 2), jz = positionGeometry.z.div(BOARD.d / 2), gr = smoothstep(0.012, 0.004, abs(tsl.max(abs(jx).sub(0.93).mul(BOARD.w / 2), abs(jz).sub(0.90).mul(BOARD.d / 2)))).mul(step01(normalWorld.y));
-    this.root.add(mesh(rbox(BOARD.w, 0.03, BOARD.d, 0.006, 4), m.make({ color: w.color.mul(mix(float(1), 0.38, gr)), rough: w.rough, normalW: wn }), BOARD.x, BOARD.y - 0.015, BOARD.z));
+    this.root.add(mesh(rbox(BOARD.w, 0.03, BOARD.d, 0.006, 4), m.make({ color: w.color.mul(mix(float(1), 0.38, gr)), rough: w.rough.mul(0.35).add(0.58), normalW: wn })   /* oiled end-use wood, not varnish: no mirror */, BOARD.x, BOARD.y - 0.015, BOARD.z));
     this.board = this.root.children[this.root.children.length - 1] as THREE.Mesh;
     // salt bowl: turned wood, coarse salt heap
     const pr: THREE.Vector2[] = [[0, 0], [0.030, 0], [0.040, 0.006], [0.049, 0.020], [0.052, 0.034], [0.0505, 0.0375], [0.0475, 0.035], [0.043, 0.020], [0.030, 0.010], [0, 0.008]].map(([x, y]) => new THREE.Vector2(x, y));
