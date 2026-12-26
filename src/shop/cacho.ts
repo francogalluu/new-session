@@ -1,4 +1,5 @@
 /** Don Cacho. Solid-modelled torso, head and hands; arms solved from the shoulder to wherever the work is. */
+import { Avatar } from '../render/people/avatar';
 import * as THREE from 'three/webgpu';
 import { K } from './mats';
 import { Props, type RGB } from './props';
@@ -64,6 +65,9 @@ export class Cacho {
   useHead(h: { head: THREE.Group; jaw: THREE.Group }): void {
     this.face.removeFromParent(); this.jaw.clear(); this.brows.clear(); this.head.add(h.head); this.jaw.add(h.jaw);
   }
+  private avatar: Avatar | null = null; private G = new THREE.Matrix4();
+  /** A scanned avatar (docs/ASSETS.md) takes over from the solid-modelled body; this class still decides where he looks and reaches. */
+  useAvatar(a: Avatar): void { this.avatar = a; this.torso.visible = false; for (const m of a.mesh) for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) mt.color?.multiplyScalar(1.3);   /* the shop's lamps are softer than the yard's sun */ for (const m of a.mesh) this.root.add(m); this.root.add(a.addHat([1.6, 1.6, 1.56], 'gorro')); }
   /** Moves the mouth and nods while he says something. */
   speak(sec: number): void { this.talk = sec; this.nod = 1; }
   /** `work`: shop-local point the right hand goes to, or null. */
@@ -71,6 +75,7 @@ export class Cacho {
     const k = 1 - Math.exp(-dt * 9), breathe = Math.sin(t * 1.45) * 0.0035, want = work ? Math.max(-0.2, Math.min(0.85, work.x * 0.62)) : 0; this.x += (want - this.x) * (1 - Math.exp(-dt * 5)); this.root.position.x = CACHO.x + this.x; this.torso.position.y = breathe; this.torso.rotation.set(0.03 + breathe, 0, Math.sin(t * 0.6) * 0.006); this.talk = Math.max(0, this.talk - dt); this.nod *= Math.exp(-dt * 2.2);
     const tx = work ? work.x : lookX, tz = work ? work.z : 1.1, ty = work ? work.y : 1.62, dx = tx - this.root.position.x, dz = tz - CACHO.z, yaw = Math.max(-0.75, Math.min(0.75, Math.atan2(dx, dz) * 0.8)), pit = Math.max(-0.25, Math.min(0.42, -Math.atan2(ty - 1.68, Math.hypot(dx, dz)) * 0.75)); this.head.rotation.y += (yaw - this.head.rotation.y) * k * 0.7; this.head.rotation.x += (pit + this.nod * 0.10 * Math.sin(t * 9) - this.head.rotation.x) * k; this.head.rotation.z = 0.03 * Math.sin(t * 0.7);
     const sp = this.talk > 0 ? Math.abs(Math.sin(t * 11)) * (0.6 + 0.4 * Math.sin(t * 4.7)) : 0; this.jaw.position.y = -0.0022 * sp; this.jaw.scale.y = 1 + 0.05 * sp; this.brows.position.y = 0.0024 * sp + 0.0015 * Math.max(0, Math.sin(t * 0.35));
+    if (this.avatar) { const h = (A: Cacho['arms'][number]) => A.at.clone().add(this.a.set(0, 0.025, -0.045)); this.avatar.driveStanding(this.G, this.head.rotation.y, this.head.rotation.x, sp, [h(this.arms.find((A) => A.side > 0)!), h(this.arms.find((A) => A.side < 0)!)], 0.04 + this.torso.rotation.x); }
     for (const A of this.arms) { this.c.copy(A.rest); if (work && A.side > 0) { this.c.copy(work).sub(this.root.position); this.c.y += 0.045; } else if (work) { this.c.copy(work).sub(this.root.position); this.c.x -= 0.16; this.c.y += 0.015; if (this.c.distanceTo(A.sh) > UP + FORE + 0.1) this.c.copy(A.rest); } A.at.lerp(this.c, k); this.solve(A); }
   }
   private solve(A: Cacho['arms'][number]): void {

@@ -1,4 +1,5 @@
 /** Everything visible in the shop. No rules in here: the game says what happens, the view acts it out. */
+import { Avatar } from '../render/people/avatar';
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from '../render/tsl';
 import type { Materials } from '../render/materials';
@@ -57,7 +58,7 @@ export class ShopView implements Stage {
     if (flank) { const o = new THREE.Mesh(flank.geo, S.make(rawMeatInputs(flank))); o.position.set(FLANK.x - 0.013, RACK_RAIL.y - FLANK.hookLen + 0.01 - 0.42, RACK_RAIL.z + 0.05); o.rotation.set(0.03, 0.25, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); }   // the whole flank, baked in tools/blender/vacio.py
     await p(0.5);
     const g = buildGoods(v.L, v.props); v.spots = g.spots; v.world.add(g.mesh); await p(0.58);
-    v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); if (!noModels) try { v.cacho.useHead(cachoHead(S)); } catch (e) { console.warn('cacho head', e); } v.bag(); await p(0.66);
+    v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); if (!noModels) try { v.cacho.useHead(cachoHead(S)); } catch (e) { console.warn('cacho head', e); } if (!noModels) await Avatar.standing(`${import.meta.env.BASE_URL}models/people/cacho.glb`, 1.74).then((a) => { v.cacho.useAvatar(a); }).catch((e) => console.warn('cacho avatar', e)); v.bag(); await p(0.66);
     v.stockUp(makeStock(opts.seed)); await p(0.82);
     v.post = new Post(renderer, v.scene, v.camera, quality); v.post.build(new THREE.Scene(), v.camera, mats.noise, v.time); v.post.haze.value = 0; v.post.exposure.value = 1.36; v.post.focus.value = 1.95; v.post.focusRange.value = 2.6; v.post.bokeh.value = 1.5; if (v.post.gi) v.post.gi.value = 0.6;
     v.pose(0); await v.post.compile(); await p(1); return v;

@@ -38,7 +38,7 @@ export class Avatar {
   private A = new Map<number, THREE.Quaternion>(); private fingers: { i: number; axis: THREE.Vector3; ang: number }[] = []; private order: number[] = [];
   private len = { ua: [0, 0], fa: [0, 0], th: [0, 0], ca: [0, 0] }; private tgt = [new THREE.Vector3(), new THREE.Vector3()];
 
-  private constructor(private L: Layout, scene: THREE.Group) {
+  private constructor(private L: Layout | null, scene: THREE.Group, height = 1.75) {
     scene.updateMatrixWorld(true); let src: THREE.SkinnedMesh[] = []; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) src.push(o as THREE.SkinnedMesh); }); src = src.filter((m) => m.skeleton === src[0]!.skeleton);
     const sk = src[0]!.skeleton, joints = sk.bones, bm = src[0]!.bindMatrix.clone();
     // bind pose of every joint, in the avatar's own frame; then turn it so it faces +z with +x to its left, like the rig
@@ -51,19 +51,19 @@ export class Avatar {
     const miss = NAMES.filter((n) => this.ix[n] < 0); if (miss.length) console.error("avatar: missing", miss.join(","), joints.slice(0, 12).map((b) => b.name).join("|"));
     const R = (n: Name) => this.rest[this.ix[n]]!.p;
     // size: the trunk, pelvis to head, matches the rig's
-    const k = L.k.p, kv = (b: number) => new THREE.Vector3(...(k[b] as [number, number, number]));
-    this.s = kv(B.head).distanceTo(kv(B.pelvis)) / R('Head').distanceTo(R('Pelvis'));
+    const k = L?.k.p ?? [], kv = (b: number) => new THREE.Vector3(...(k[b] as [number, number, number]));
+    this.s = L ? kv(B.head).distanceTo(kv(B.pelvis)) / R('Head').distanceTo(R('Pelvis')) : height / (this.topRest(src, F) || 1.75);
     for (const i of [0, 1]) { const sd = i ? 'R' : 'L'; this.len.ua[i] = R(`${sd} UpperArm` as Name).distanceTo(R(`${sd} Forearm` as Name)) * this.s; this.len.fa[i] = R(`${sd} Forearm` as Name).distanceTo(R(`${sd} Hand` as Name)) * this.s; this.len.th[i] = R(`${sd} Thigh` as Name).distanceTo(R(`${sd} Calf` as Name)) * this.s; this.len.ca[i] = R(`${sd} Calf` as Name).distanceTo(R(`${sd} Foot` as Name)) * this.s; }
     // trunk and head: each avatar segment laid along the rig's resting segment, twist kept by the side axis
-    const seg = (n: Name, to: Name, b: number, bt: number) => this.A.set(this.ix[n], turn(_c.copy(R(to)).sub(R(n)), X, _d.copy(kv(bt)).sub(kv(b)), X, new THREE.Quaternion()));
+    const seg = (n: Name, to: Name, b: number, bt: number) => L && this.A.set(this.ix[n], turn(_c.copy(R(to)).sub(R(n)), X, _d.copy(kv(bt)).sub(kv(b)), X, new THREE.Quaternion()));
     seg('Pelvis', 'Spine1', B.pelvis, B.chest); seg('Spine', 'Spine2', B.spine, B.chest); seg('Spine1', 'Neck', B.spine, B.neck); seg('Spine2', 'Neck', B.chest, B.neck); seg('Neck', 'Head', B.neck, B.head);
-    this.A.set(this.ix.Head, this.A.get(this.ix.Neck)!.clone());
+    this.A.set(this.ix.Head, (this.A.get(this.ix.Neck) ?? new THREE.Quaternion()).clone());
     for (const i of [0, 1] as const) { const sd = i ? 'R' : 'L'; seg(`${sd} Clavicle` as Name, `${sd} UpperArm` as Name, B.clavL + i, B.uarL + i); }
     // hands: the avatar's resting hand (fingers out, back up) onto the rig's resting hand frame
     for (const i of [0, 1] as const) {
       const sd = i ? 'R' : 'L', h = this.ix[`${sd} Hand` as Name], fi = (n: number) => this.rest[joints.findIndex((b) => nm(b.name) === `Bip01 ${sd} Finger${n}`)]!.p;
       const fing = _c.copy(fi(2)).sub(this.rest[h]!.p).normalize(), across = _d.copy(fi(1)).sub(fi(3)).normalize(), back = new THREE.Vector3().crossVectors(across, fing).multiplyScalar(i ? -1 : 1).normalize();
-      const fr = L.hand[i]!, ourF = new THREE.Vector3(...fr.Z).negate(), ourB = new THREE.Vector3(...fr.Y);
+      const fr = L?.hand[i], ourF = fr ? new THREE.Vector3(...fr.Z).negate() : new THREE.Vector3(0, -0.35, 1).normalize(), ourB = fr ? new THREE.Vector3(...fr.Y) : new THREE.Vector3(0, 1, 0.35).normalize();
       this.A.set(h, turn(fing.clone(), back, ourF, ourB, new THREE.Quaternion()));
       // a hand at rest is never flat: each finger joint bends a little toward the palm, the thumb less
       for (let f = 0; f < 5; f++) for (let jn = 0; jn < 3; jn++) { const j = joints.findIndex((b) => nm(b.name) === `Bip01 ${sd} Finger${f}${jn ? jn : ''}`); if (j >= 0) this.fingers.push({ i: j, axis: new THREE.Vector3().crossVectors(back, fing).normalize(), ang: f === 0 ? 0.12 + 0.10 * jn : 0.22 + 0.16 * jn + 0.05 * f }); }
@@ -84,17 +84,47 @@ export class Avatar {
 
   private hat: { o: THREE.Mesh; at: THREE.Vector3 } | null = null; private top = 0;
   /** A boina on the crown, tipped a little back and to one side; it follows the head bone. */
-  addHat(color: readonly number[]): THREE.Mesh {
-    const g = new THREE.SphereGeometry(0.112, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5); g.scale(1, 0.30, 1.04); const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.014, 8); stem.translate(0, 0.036, 0);
-    const band = new THREE.TorusGeometry(0.098, 0.006, 6, 36); band.rotateX(Math.PI / 2); const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.96 });
+  addHat(color: readonly number[], kind: 'boina' | 'gorro' = 'boina'): THREE.Mesh {
+    const g = kind === 'gorro' ? new THREE.CylinderGeometry(0.106, 0.100, 0.085, 28, 1, false) : new THREE.SphereGeometry(0.112, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5); if (kind === 'gorro') g.translate(0, 0.030, 0); else g.scale(1, 0.30, 1.04); const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.014, 8); stem.translate(0, 0.036, 0);
+    const band = new THREE.TorusGeometry(0.098, 0.006, 6, 36); band.rotateX(Math.PI / 2); const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.96 }); if (kind === 'gorro') { stem.scale(0, 0, 0); band.scale(0.97, 0.97, 1.6); band.translate(0, -0.008, 0); }
     const o = new THREE.Mesh(g, m); for (const x of [stem, band]) { const c = new THREE.Mesh(x, m); c.castShadow = true; o.add(c); } o.matrixAutoUpdate = false; o.castShadow = true; o.frustumCulled = false;
-    const h = this.rest[this.ix.Head]!; this.hat = { o, at: new THREE.Vector3(0, this.top - 0.042 - h.p.y, 0.012) }; return o;
+    const h = this.rest[this.ix.Head]!; this.hat = { o, at: new THREE.Vector3(0, this.top - (kind === 'gorro' ? 0.095 : 0.042) - h.p.y, kind === 'gorro' ? -0.004 : 0.012) }; return o;
   }
   static async load(url: string, L: Layout): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(L, g.scene); }
+  /** An avatar with no rig behind it (Don Cacho), scaled to `height` metres; drive it with driveStanding. */
+  static async standing(url: string, height: number): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(null, g.scene, height); }
+  private topRest(src: THREE.SkinnedMesh[], F: THREE.Matrix4): number { let t = -1e9; const v = new THREE.Vector3(); for (const m of src) { const p = m.geometry.attributes.position!; for (let i = 0; i < p.count; i += 7) { v.fromBufferAttribute(p, i).applyMatrix4(m.bindMatrix).applyMatrix4(F); t = Math.max(t, v.y); } } return t; }
+  /**
+   * Standing, facing +z in its own frame: the head turns by `yaw` and `pitch` (radians), the jaw opens by `open` (0..1),
+   * each hand reaches for its point (frame of `G`, metres) or hangs at the side when null.
+   */
+  driveStanding(G: THREE.Matrix4, yaw: number, pitch: number, open: number, hands: [THREE.Vector3 | null, THREE.Vector3 | null], lean = 0): void {
+    const ix = this.ix, D = this.D, P = this.P, rs = this.rest, s = this.s; this.done.fill(0); this.fixed.fill(0);
+    const local = (j: number) => { const p = rs[j]!.parent; if (p < 0 || !this.done[p]) { P[j]!.copy(rs[j]!.p).multiplyScalar(s); return; } P[j]!.copy(rs[j]!.p).sub(rs[p]!.p).multiplyScalar(s).applyQuaternion(D[p]!).add(P[p]!); };
+    const neck = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * 0.4, yaw * 0.45, 0, 'YXZ')), head = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+    for (const j of this.order) {
+      if (this.fixed[j]) { this.done[j] = 1; continue; }
+      const p = rs[j]!.parent; D[j]!.copy(p >= 0 && this.done[p] ? D[p]! : _r.identity()); local(j);
+      if (j === ix.Spine) D[j]!.setFromAxisAngle(X, lean * 0.5); else if (j === ix.Spine2) D[j]!.setFromAxisAngle(X, lean);
+      else if (j === ix.Neck) D[j]!.copy(neck); else if (j === ix.Head || j === ix.LEye || j === ix.REye) D[j]!.copy(head);
+      else if (j === ix.MJaw) D[j]!.copy(head).multiply(_r.setFromAxisAngle(X, 0.16 * open));
+      else if (j === ix['L Hand'] || j === ix['R Hand']) D[j]!.copy(this.A.get(j)!);
+      else if (j === ix['L Clavicle'] || j === ix['R Clavicle']) D[j]!.setFromAxisAngle(Z, (j === ix['L Clavicle'] ? -1 : 1) * 0.06);
+      this.done[j] = 1;
+      for (const i of [0, 1] as const) {
+        const sd = i ? 'R' : 'L', ua = ix[`${sd} UpperArm` as Name], sg = i ? -1 : 1;
+        if (j !== ua) continue; const S = P[ua]!, t = this.tgt[i]!; if (hands[i]) t.copy(hands[i]!); else t.copy(S).add(_c.set(sg * 0.06, -0.50 * s, 0.10)); const d = _d.copy(t).sub(S), m = 0.97 * (this.len.ua[i]! + this.len.fa[i]!); if (d.length() > m) t.copy(S).addScaledVector(d.normalize(), m);
+        this.limb(ua, ix[`${sd} Forearm` as Name], ix[`${sd} Hand` as Name], t, _s.set(sg * 0.7, -0.7, -0.4), this.len.ua[i]!, this.len.fa[i]!, Z);
+      }
+    }
+    for (const f of this.fingers) { const p = rs[f.i]!.parent; D[f.i]!.copy(D[p]!).multiply(_r.setFromAxisAngle(f.axis, f.ang)); local(f.i); }
+    if (this.hat) { const at = _b.copy(this.hat.at).multiplyScalar(s).applyQuaternion(D[ix.Head]!).add(P[ix.Head]!); this.hat.o.matrix.compose(at, _r.copy(D[ix.Head]!).multiply(_c.set(0, 0, 0).length() ? _q : _q.setFromEuler(new THREE.Euler(-0.06, 0, 0))), _s.set(s, s, s)).premultiply(G); }
+    for (let j = 0; j < this.bones.length; j++) this.bones[j]!.matrixWorld.compose(P[j]!, _q.copy(D[j]!).multiply(rs[j]!.q), _s.copy(rs[j]!.s).multiplyScalar(s)).premultiply(G);
+  }
 
   /** Copy the rig's pose onto the avatar. Matrices are in the people group's frame, like the rig's bones. */
   drive(rig: PersonRig): void {
-    const { x, q, G } = rig.pose, k = this.L.k.p, ix = this.ix, D = this.D, P = this.P, rs = this.rest, s = this.s; this.done.fill(0);
+    const { x, q, G } = rig.pose, k = this.L!.k.p, ix = this.ix, D = this.D, P = this.P, rs = this.rest, s = this.s; this.done.fill(0);
     const set = (j: number, d: THREE.Quaternion) => { D[j]!.copy(d); };
     const local = (j: number) => { const p = rs[j]!.parent; if (p < 0 || !this.done[p]) { P[j]!.copy(rs[j]!.p).multiplyScalar(s); return; } P[j]!.copy(rs[j]!.p).sub(rs[p]!.p).multiplyScalar(s).applyQuaternion(D[p]!).add(P[p]!); };
     const rigQ = (b: number, j: number) => _q.copy(q[b]!).multiply(this.A.get(j) ?? _r.identity());
@@ -116,7 +146,7 @@ export class Avatar {
       // limbs: once the root joint is placed, solve both bones again for the avatar's lengths
       for (const i of [0, 1] as const) {
         const sd = i ? 'R' : 'L', ua = ix[`${sd} UpperArm` as Name], fa = ix[`${sd} Forearm` as Name], ha = ix[`${sd} Hand` as Name], th = ix[`${sd} Thigh` as Name], ca = ix[`${sd} Calf` as Name], ft = ix[`${sd} Foot` as Name];
-        if (j === ua) { const S = P[ua]!, t = this.tgt[i]!.copy(x[B.hanL + i]!), d = _d.copy(t).sub(S), m = (i === 1 && this.L.c.holds !== 'nada' ? 0.97 : 0.86) * (this.len.ua[i]! + this.len.fa[i]!); if (d.length() > m) t.copy(S).addScaledVector(d.normalize(), m); this.limb(ua, fa, ha, t, _s.copy(x[B.farL + i]!).sub(x[B.uarL + i]!).add(_c.set(0, -0.25, 0)), this.len.ua[i]!, this.len.fa[i]!, Z); }   /* never at full stretch: the elbow keeps a bend */
+        if (j === ua) { const S = P[ua]!, t = this.tgt[i]!.copy(x[B.hanL + i]!), d = _d.copy(t).sub(S), m = (i === 1 && this.L!.c.holds !== 'nada' ? 0.97 : 0.86) * (this.len.ua[i]! + this.len.fa[i]!); if (d.length() > m) t.copy(S).addScaledVector(d.normalize(), m); this.limb(ua, fa, ha, t, _s.copy(x[B.farL + i]!).sub(x[B.uarL + i]!).add(_c.set(0, -0.25, 0)), this.len.ua[i]!, this.len.fa[i]!, Z); }   /* never at full stretch: the elbow keeps a bend */
         if (j === th) this.limb(th, ca, ft, x[B.footL + i]!, _s.copy(x[B.shiL + i]!).sub(x[B.thiL + i]!).add(_d.set(0, 0, 0.3)), this.len.th[i]!, this.len.ca[i]!, _c.set(0, 0, -1));
       }
     }
@@ -124,6 +154,7 @@ export class Avatar {
     // what the right hand holds moves with the avatar's hand, which sits where the avatar's arm could reach
     { const dv = _a.copy(P[ix['R Hand']]!).sub(x[B.hanR]!), M = _m.copy(G).multiply(_n.makeTranslation(dv.x, dv.y, dv.z)).multiply(new THREE.Matrix4().copy(G).invert()); for (const b of [B.prop, B.fork]) rig.boneAt(b).matrixWorld.premultiply(M); }
     if (this.hat) { const j = ix.Head, at = _b.copy(this.hat.at).multiplyScalar(s).applyQuaternion(_q.copy(q[B.head]!).multiply(this.A.get(j)!)).add(P[j]!); this.hat.o.matrix.compose(at, _r.copy(q[B.head]!).multiply(this.A.get(j)!).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0.10))), _s.set(s, s, s)).premultiply(G); }
+
     for (let j = 0; j < this.bones.length; j++) this.bones[j]!.matrixWorld.compose(P[j]!, _q.copy(D[j]!).multiply(rs[j]!.q), _s.copy(rs[j]!.s).multiplyScalar(s)).premultiply(G);
     void k;
   }
