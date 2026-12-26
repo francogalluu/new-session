@@ -233,7 +233,7 @@ export class MeatView {
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.36, 0.96, bn));
     const dryS = smoothstep(0.45, 0.95, brown);
     const brM = lad(cooked, mix(b1M, b1F, fat), mix(b2M, b2F, fat));
-    const mk = smoothstep(0.40, 0.72, mark.add(n3.r.sub(0.5).mul(0.35)).add(n2.r.sub(0.5).mul(0.45)).add(n1.sub(0.5).mul(1.0)).sub(0.02).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
+    const mk = smoothstep(0.57, 0.69, mark.add(n3.r.sub(0.5).mul(0.20)).add(n2.r.sub(0.5).mul(0.25)).add(n1.sub(0.5).mul(0.45)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
     // the crust blisters: 3-5 mm bubbles, dark in the creases between them
     const bpB = Q.mul(vec2(0.44, 0.25)), bl0 = this.bubbles(bpB.mul(265).add(1.7), 3), bl1 = this.bubbles(bpB.mul(470).add(5.1), 4), blOn = smoothstep(0.30, 0.75, bn).mul(smoothstep(0.42, 0.60, n1.mul(0.5).add(n2.r.mul(0.5)))).toVar();
     const blist = vec4(bl0.xy.mul(bl0.z).add(bl1.xy.mul(bl1.z).mul(0.7)).mul(blOn), 0, mix(float(1), bl0.z.max(bl1.z), blOn.mul(0.75))).toVar();
@@ -247,7 +247,7 @@ export class MeatView {
     let col = mix(mix(mix(mix(raw, seared, den), boneC, boneK), mix(U.in3.mul(mix(float(0.45), 1.15, n2.g.mul(1.6).add(n3.r.sub(0.5)).clamp(0, 1))), U.inF, smoothstep(0.60, 0.74, n2.r)), smoothstep(0.45, 0.75, crk)).mul(lipK.mul(0.55).oneMinus()), mix(mix(vec3(0.0022, 0.0019, 0.0018), vec3(0.0075, 0.0062, 0.0056), n3.r), vec3(0.085, 0.080, 0.076), smoothstep(0.56, 0.72, n2.r.mul(0.7).add(n3.r.mul(0.3))).mul(smoothstep(0.35, 0.95, rim).mul(0.55).add(0.05))), ch.mul(chCrack.mul(0.75).oneMinus()));
     col = col.mul(mix(float(1), 0.72, oil.mul(0.6).add(wet.mul(0.25)).clamp(0, 1).mul(ch.oneMinus())));        // wet surfaces are darker
     // what melted and ran down the flank: darker, tacky, shining streaks
-    const cooked1 = runs.mul(den).mul(smoothstep(0.05, 0.40, A.b.max(B.r))).toVar(); col = mix(col, col.mul(vec3(0.62, 0.40, 0.24)), cooked1.mul(0.75));
+    const cooked1 = runs.mul(den).mul(smoothstep(0.05, 0.40, A.b.max(B.r))).toVar(); col = mix(col, col.mul(vec3(0.62, 0.40, 0.24)), cooked1.mul(0.40));
     // -------- wet film: juice beads, liquid fat, bubbles --------
     const pool = smoothstep(0.40, 0.66, n1.mul(0.45).add(n2.r.mul(0.35)).add(hgt.oneMinus().mul(0.35)).add(oil.mul(0.35)).sub(0.12)).toVar();
     const bp = Q.mul(vec2(0.44, 0.25)), cellA = this.bubbles(bp.mul(210), 0), cellB = this.bubbles(bp.mul(380).add(7.3), 1), act = bub.mul(den);

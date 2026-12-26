@@ -113,10 +113,10 @@ export class Hands {
   constructor(mats: Materials) {
     const { texture, vec2, vec3, float, mix, smoothstep, positionGeometry, normalWorld, positionWorld, attribute, uv, sin } = tsl, t = mats.noise.tile, f = mats.box(positionGeometry, tsl.normalGeometry);
     const skin = (tone: N): THREE.Material => {
-      const n1 = texture(t, f.q.mul(5)).r, n2 = texture(t, f.q.mul(23)), pore = texture(t, f.q.mul(62)), e = 0.0035, ph = pore.r.add(n2.g.mul(0.8)), red = tone.x, nail = smoothstep(0.35, 0.65, tone.y), line = tone.z;
+      const n1 = texture(t, f.q.mul(5)).r, n2 = texture(t, f.q.mul(23)), pore = texture(t, f.q.mul(380)), e = 0.0035, ph = pore.r.add(n2.g.mul(0.25))   /* pores are a fraction of a millimetre; the old 62 per metre read as scales */, red = tone.x, nail = smoothstep(0.35, 0.65, tone.y), line = tone.z;
       const vein = smoothstep(0.035, 0.0, texture(t, f.q.mul(2.1).add(0.2)).b).mul(red.oneMinus()).mul(0.35), wr = line.mul(smoothstep(0.42, 0.62, texture(t, f.q.mul(vec2(9, 31))).r));
       let c: N = mix(vec3(0.345, 0.196, 0.130), vec3(0.440, 0.270, 0.190), smoothstep(0.3, 0.7, n1)).mul(mix(float(0.86), 1.10, n2.r)); c = mix(c, vec3(0.42, 0.135, 0.085), red.mul(0.45)); c = mix(c, vec3(0.20, 0.125, 0.095), vein); c = c.mul(wr.mul(0.40).oneMinus()); c = mix(c, vec3(0.52, 0.315, 0.235), nail);
-      const bump = vec2(ph.sub(texture(t, f.q.mul(62).add(vec2(e, 0))).r.add(texture(t, f.q.mul(23).add(vec2(e, 0))).g.mul(0.8))), ph.sub(texture(t, f.q.mul(62).add(vec2(0, e))).r.add(texture(t, f.q.mul(23).add(vec2(0, e))).g.mul(0.8)))).mul(nail.oneMinus().mul(1.3)), w = mats.box(positionWorld, normalWorld);
+      const bump = vec2(ph.sub(texture(t, f.q.mul(380).add(vec2(e, 0))).r.add(texture(t, f.q.mul(23).add(vec2(e, 0))).g.mul(0.25))), ph.sub(texture(t, f.q.mul(380).add(vec2(0, e))).r.add(texture(t, f.q.mul(23).add(vec2(0, e))).g.mul(0.25)))).mul(nail.oneMinus().mul(0.45)), w = mats.box(positionWorld, normalWorld);
       return mats.make({ color: c, rough: mix(float(0.50).add(n2.r.sub(0.5).mul(0.20)), 0.26, nail), normalW: mats.perturb(normalWorld, w.T, w.B, bump), specTint: vec3(0.72, 0.70, 0.68) });
     };
     const hm = skin(attribute('tone', 'vec3')); for (const [n, p] of Object.entries(POSES) as [PoseName, HandPose][]) { const h = new THREE.Mesh(handGeometry(p), hm); h.castShadow = h.receiveShadow = true; h.frustumCulled = false; h.visible = false; this.hands.set(n, h); this.root.add(h); }
