@@ -44,7 +44,7 @@ export class MeatView {
   private cutX = val(10); private melt = val(0); private burst = val(0); private toast = val(0); private time!: N;
   readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = [];
   private detail: [Baked, Baked]; private flank: Baked; readonly thickness: number;
-  cutAmount = 0; private cutAt: number | null = null; readonly kit: MeatKit; private cutSide!: N;
+  cutAmount = 0; private cutAt: number | null = null; readonly kit: MeatKit; private cutSide!: N; private sliceLo!: N; private sliceHi!: N; private slices: THREE.Group[] = [];
 
   constructor(renderer: THREE.WebGPURenderer, private mats: Materials, time: N, readonly spec: CutSpec = VACIO, kit?: MeatKit) {
     this.time = time; const { sw, sh, vx, vy, vz } = spec.res, look = LOOKS[spec.kind], yellow = spec.kind === 'vacio' || spec.kind === 'tira' || spec.kind === 'matambre' ? spec.fatHue : 0.35;
@@ -72,7 +72,7 @@ export class MeatView {
     for (const k of ['shrink', 'plump', 'curl', 'flipSign', 'rug', 'glow', 'spillK', 'spillX', 'hang', 'gripX', 'down', 'squash', 'cutX', 'melt', 'burst', 'toast']) W[k] = live(self[k]!.value, (v) => (v as unknown as Record<string, Val>)[k]!.value);
     const U: Record<string, N> = {}; for (const k of Object.keys(this.U)) U[k] = live(this.U[k].value, (v) => v.U[k].value);
     const slot = (raw: (t: N) => N, get: Slot['get']): Slot => { const base = raw(get(this)); base.mergeable = false; return { base, get }; }, face = (i: 0 | 1) => ({ a: slot(rawTexture, (v) => v.detail[i].a), n: slot(rawTexture, (v) => v.detail[i].n) });
-    Object.assign(W, { U, mats: this.mats, time: this.time, spec: this.spec, detail: [face(0), face(1)], flank: { a: slot(rawTexture, (v) => v.flank.a), n: slot(rawTexture, (v) => v.flank.n) }, skinA: slot(rawTexture, (v) => v.skinA), skinB: slot(rawTexture, (v) => v.skinB), vox: slot(rawTexture3D, (v) => v.vox), cutSide: (uniform(1) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.half as number | undefined) ?? 1) });
+    Object.assign(W, { U, mats: this.mats, time: this.time, spec: this.spec, detail: [face(0), face(1)], flank: { a: slot(rawTexture, (v) => v.flank.a), n: slot(rawTexture, (v) => v.flank.n) }, skinA: slot(rawTexture, (v) => v.skinA), skinB: slot(rawTexture, (v) => v.skinB), vox: slot(rawTexture3D, (v) => v.vox), cutSide: (uniform(1) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.half as number | undefined) ?? 1), sliceLo: (uniform(-10) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.lo as number | undefined) ?? -10), sliceHi: (uniform(10) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.hi as number | undefined) ?? 10) });
     const [knot, string] = T.knotMats(), k = { skin: T.material(), section: T.section(), puddle: T.puddleMat(), knot, string, dish: T.dishMat() }; return { ...k, all: Object.values(k) };
   }
 
@@ -269,7 +269,7 @@ export class MeatView {
     const m = this.mats.make({ color: col, rough, normalW: nd, coat: film.max(wax.mul(mix(float(0.42), 0.20, dry))), wrap: mix(float(0.14), 0.42, wax), specTint: mix(vec3(1, 1, 1), vec3(0.42, 0.28, 0.17), den.mul(dry.max(0.55))).mul(ch.mul(0.80).oneMinus()), emissive: vec3(3.2, 0.36, 0.02).mul(smoothstep(0.35, 0.95, chCrack).mul(smoothstep(0.6, 0.95, ch))).mul(this.glow).mul(smoothstep(0.58, 0.72, n1.mul(0.75).add(n2.r.mul(0.25)))).mul(smoothstep(0.10, 0.70, rim)), coatRough: mix(mix(mix(float(0.17), 0.21, U.casing), 0.13, oil.max(dryB.mul(0.6))), 0.34, wax.mul(film.oneMinus()).mul(0.8)).add(n2.r.sub(0.5).mul(0.14)).add(n3.r.sub(0.5).mul(0.10)), coatNormalW: nc,
       ao: mix(float(0.62), 1, smoothstep(0.15, 0.65, hgt.add(fat.mul(0.2)))) }) as N;
     m.positionNode = this.deform();
-    m.maskNode = positionGeometry.x.sub(this.cutX).mul(this.cutSide).lessThan(0);
+    m.maskNode = positionGeometry.x.sub(this.cutX).mul(this.cutSide).lessThan(0).and(positionGeometry.x.greaterThan(this.sliceLo)).and(positionGeometry.x.lessThan(this.sliceHi));
     return m as THREE.Material;
   }
   /** One jittered cell layer: xy = slope inside the dome, z = dome mask, w = random. Radius breathes with time for bubbles. */
@@ -323,7 +323,18 @@ export class MeatView {
     if (x === this.cutAt) return; this.cutAt = x;
     for (const c of this.caps) { c.removeFromParent(); c.geometry.dispose(); } this.caps = [];
     this.half.visible = x !== null; this.cutX.value = x ?? 10;
-    if (x !== null) { for (const d of [1, -1] as const) { const m = this.part(sectionGeometry(this.spec, x, d), this.kit.section); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; (d > 0 ? this.mesh : this.half).add(m); this.caps.push(m); } }
+    for (const g of this.slices) g.removeFromParent(); this.slices = []; delete this.half.userData.lo;
+    if (x !== null) {
+      // the cut that shows the inside, then a few strips across the grain laid over like shingles, the way a vacío is served
+      const L = this.spec.length, w = 0.019, flat = !this.spec.bones && !this.U.casing.value && this.spec.kind !== 'provoleta' && L > 0.25, n = flat ? Math.max(0, Math.min(4, Math.floor((L / 2 - 0.05 - x) / w))) : 0;
+      this.half.userData.lo = x + n * w;
+      const cap = (at: number, d: 1 | -1, to: THREE.Object3D): void => { const m = this.part(sectionGeometry(this.spec, at, d), this.kit.section); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; to.add(m); this.caps.push(m); };
+      cap(x, 1, this.mesh); cap(x + n * w, -1, this.half);
+      for (let i = 0; i < n; i++) {
+        const lo = x + i * w, hi = lo + w, g = new THREE.Group(), body = this.part(this.mesh.geometry, this.kit.skin); body.userData.half = -1; body.userData.lo = lo; body.userData.hi = hi; body.castShadow = body.receiveShadow = true; body.frustumCulled = false;
+        g.add(body); cap(lo, -1, g); cap(hi, 1, g); g.userData.lo = lo; g.userData.hi = hi; g.userData.i = i; this.mesh.add(g); this.slices.push(g);
+      }
+    }
     this.setOpen(0);
   }
   /** Opens the two halves like a book so the cross-section faces the player. */
@@ -332,6 +343,9 @@ export class MeatView {
 // hinge on the far edge of the cut; the body may be upside down, which mirrors local z
     const f = this.flipSign.value as number, hz = -0.42 * this.spec.width * s * f, turn = (o: THREE.Object3D, a: number, dx: number) => { const c = Math.cos(a), n = Math.sin(a); o.rotation.set(0, a, 0); o.position.set(x - (x * c + hz * n) + dx * k, 0, hz - (-x * n + hz * c) + 0.035 * k * f); };
     turn(this.mesh, -0.80 * k * f, -0.012); turn(this.half, 0.80 * k * f, 0.012);
+    // each strip tips over onto the next, pivoting on its bottom edge, in front of the open cut
+    const n = this.slices.length, th = this.thickness * (this.plump.value as number), lean = 1.18 * k;
+    for (const g of this.slices) { const i = g.userData.i as number, hi = (g.userData.hi as number) * s, px = hi + (i * 0.010 + 0.004) * k; const a = -lean * f, c = Math.cos(a), sn = Math.sin(a), py = f < 0 ? th : 0; g.rotation.set(0, 0, a); g.position.set(px - (hi * c - py * sn), py - (hi * sn + py * c), 0); }   // the pivot is the edge on the board: local top when the piece lies flipped
   }
   /** pose -> transform. `lift` raises it (tongs), `roll` 0..1 is the animated flip around the long axis. */
   place(base: number, lift: number, roll: number, yaw: number, x: number, z: number, tilt = 0): void {
