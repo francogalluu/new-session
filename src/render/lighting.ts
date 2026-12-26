@@ -37,8 +37,8 @@ export class EmberLight {
       this.data[k]!.set(FIREBOX.x0 + ((cx + 0.5) / HEAT_W) * (FIREBOX.x1 - FIREBOX.x0), FIREBOX.floorY + 0.035, FIREBOX.z0 + ((cz + 0.5) / HEAT_H) * (FIREBOX.z1 - FIREBOX.z0), L);
       void sx; void sz;
     }
-    const fl = 2.2 * flame * (0.8 + 0.13 * Math.sin(time * 9.1) + 0.1 * Math.sin(time * 15.7 + 1) + 0.07 * Math.sin(time * 27.3));
-    this.data[PATCHES]!.set(-0.78 + 0.02 * Math.sin(time * 5), 1.06 + 0.02 * Math.sin(time * 8), -0.02, fl);
+    const fl = 3.0 * flame * (0.74 + 0.16 * Math.sin(time * 9.1) + 0.1 * Math.sin(time * 15.7 + 1) + 0.07 * Math.sin(time * 27.3));
+    this.data[PATCHES]!.set(-0.78 + 0.02 * Math.sin(time * 5), 1.17 + 0.03 * Math.sin(time * 8), -0.02, fl);
     let fx = 0, fz = 0, fs = 0;
     for (const f of flares) { fx += f.x * f.s; fz += f.z * f.s; fs += f.s; }
     this.data[PATCHES + 1]!.set(fs ? fx / fs : 0, 0.93 + 0.20 * Math.min(1, fs), fs ? fz / fs : 0, 1.7 * Math.min(fs, 1.6) * (0.75 + 0.25 * Math.sin(time * 21.3) + 0.15 * Math.sin(time * 34.1)));
