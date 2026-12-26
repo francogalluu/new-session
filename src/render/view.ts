@@ -79,5 +79,5 @@ export class View {
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.post.haze.value = Math.min(1, (s.bed.massUnderGrill + 0.35 * s.bed.massTotal) / 3 + 0.5 * s.bed.flame); this.yard.setFire(s.fire); this.embers.update(s.embers, s.emberCount); const heat = s.flares.reduce((a, f) => a + f.s, 0); for (const m of s.meats) this.meats.get(m.id)?.update(m, heat); }
-  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5), s.flares, t); this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
+  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5, Math.min(1, this.yard.hearths.reduce((m, h) => m + h.level * h.size, 0) * 0.5)), s.flares, t); /* burning logs light the corner too */ this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
 }
