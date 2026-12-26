@@ -112,8 +112,11 @@ export interface MeatGeo { geo: THREE.BufferGeometry; maxT: number; }
 /** Half sizes of the sawn rack in metres. The solver keeps its rounder outline; only the picture has true saw cuts. */
 const rackHalf = (c: CutSpec) => ({ l: c.length * 0.485, w: c.width * 0.468 });
 /** Bottom and top of a cut at (u,v), as drawn. A rack hangs its membrane between the ribs and keeps its full height right up to the saw cut. */
+/** Render-only profile of flat cuts: the same thickness map, but the slab keeps most of its height out to the edge and drops
+ *  steeply there, like a real flank, instead of doming like a pillow. The heat solver keeps the plain map. */
+export const shapeT = (c: CutSpec, t: number, o: number): number => (c.kind === 'vacio' || c.kind === 'matambre') && t > 0 ? Math.max(c.thickness * Math.pow(Math.min(1.25, t / c.thickness), 0.6), c.thickness * 0.5 * smooth(0.0, 0.010, o)) : t;
 function skinY(c: CutSpec, u: number, v: number): [number, number] {
-  if (!c.bones) { const lo = lowerAt(c, u, v); return [lo, lo + thicknessAt(c, u, v)]; }
+  if (!c.bones) { const lo = lowerAt(c, u, v); return [lo, lo + shapeT(c, thicknessAt(c, u, v), Math.max(0, outline(c, u, v)))]; }
   const d = Math.abs(ribAxis(c, u).d), lo = 0.0042 * smooth(0.004, 0.019, d) + 0.0012 * fbm3(u * 14, v * 6, 2.2, 3, c.seed + 71);
   const T = thicknessAt(c, clamp(u, 0.08, 0.92), clamp(v, 0.14, 0.86)) - 0.10 * c.thickness * smooth(0.006, 0.020, Math.abs(ribAxis(c, clamp(u, 0.08, 0.92)).d)); return [lo, Math.max(lo + 0.012, T + 0.004 + 0.0016 * (fbm3(u * 26, v * 11, 3.3, 3, c.seed + 72) - 0.5))];
 }
@@ -161,7 +164,7 @@ export function meatGeometry(c: CutSpec = VACIO, rings = 64, segs = 240): MeatGe
     const t = j / rings, s = 1 - Math.pow(1 - t, 2.1);
     for (let i = 0; i <= segs; i++) {
       const k = i % segs, a = (k / segs) * Math.PI * 2, u = 0.5 + Math.cos(a) * 0.5 * s * R[k]!, v = 0.5 + Math.sin(a) * 0.5 * s * R[k]!;
-      const o = Math.max(0, outline(c, u, v)), th = j === rings ? 0 : thicknessAt(c, u, v), e = Math.pow(Math.min(1, o / 0.13), 0.46);
+      const o = Math.max(0, outline(c, u, v)), th = j === rings ? 0 : shapeT(c, thicknessAt(c, u, v), o), e = Math.pow(Math.min(1, o / 0.13), 0.46);
       const yb = lowerAt(c, u, v), y = f ? yb + th : yb;
       maxT = Math.max(maxT, y);
       pos.push((u - 0.5) * c.length, y, (v - 0.5) * c.width); uv.push(u, v); face.push(f); rim.push(1 - e); side.push(S[i]! / per, clamp(y / Math.max(0.004, top[k]!)), 0);
