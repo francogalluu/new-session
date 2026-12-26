@@ -110,9 +110,9 @@ export function browMask(f: Face, x: number, y: number, z: number): number {
 
 /** One eyelid: a spherical patch with an almond edge. dir +1 upper, -1 lower. Returns rim flag in uv.x (1 at the wet edge). */
 export function lid(f: Face, dir: 1 | -1, side: 1 | -1, q: number): Net & { rim: number[] } {
-  const nA = Math.max(12, Math.round(22 / q)), rows = [0, 0.06, 0.16, 0.34, 0.6, 1.0], g: Net & { rim: number[] } = { pos: [], nor: [], idx: [], n: 0, rim: [] };
+  const nA = Math.max(12, Math.round(30 / q)), rows = [0, 0.06, 0.16, 0.34, 0.6, 1.0, 1.3], g: Net & { rim: number[] } = { pos: [], nor: [], idx: [], n: 0, rim: [] };
   for (let r = -1; r < rows.length; r++) for (let i = 0; i <= nA; i++) {
-    const a = -1.46 + 2.86 * (i / nA), e0 = lidEdge(f, dir, a), t = r < 0 ? 0 : rows[r]!, el = lerp(e0, dir * 1.35, t), R = r < 0 ? EYE_R - 0.0002 : LID_R + 0.0006 * Math.exp(-((t - 0.05) ** 2) / 0.004), n: V = [Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)];
+    const a = -2.05 + 4.0 * (i / nA), e0 = lidEdge(f, dir, a), t = r < 0 ? 0 : rows[r]!, el = lerp(e0, dir * 1.35, t), R = r < 0 ? EYE_R - 0.0002 : LID_R + 0.0006 * Math.exp(-((t - 0.05) ** 2) / 0.004), n: V = [Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)];
     g.pos.push(side * (EYE[0] * f.wide + n[0] * R), n[1] * R, EYE[2] + n[2] * R); const m = r < 0 ? norm([n[0] * 0.5, -dir * 0.9, n[2] * 0.5]) : r === 0 ? norm([n[0], n[1] - dir * 0.45, n[2]]) : n; g.nor.push(side * m[0], m[1], m[2]); g.rim.push(r < 0 ? 1 : r === 0 ? 0.65 : r === 1 ? 0.22 : 0); g.n++;
   }
   const w = nA + 1; for (let r = 0; r < rows.length; r++) for (let i = 0; i < nA; i++) { const a = r * w + i, b = a + 1, c = a + w, d = c + 1; if (dir * side > 0) g.idx.push(a, b, c, b, d, c); else g.idx.push(a, c, b, b, c, d); }
