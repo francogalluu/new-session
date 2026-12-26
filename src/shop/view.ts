@@ -93,6 +93,8 @@ export class ShopView implements Stage {
     const m = new MeatView(this.renderer, this.mats, this.time, o.spec, this.meatKit), pivot = new THREE.Group(); if (!this.meatKit) { this.meatKit = m.kit; for (const k of m.kit.all) this.S.indoor(k, true, this.S.sceneLights); } for (const x of m.group.children.slice(1)) if ((x as THREE.Mesh).isMesh) x.visible = false;
     m.group.traverse((x) => { const q = x as THREE.Mesh; if (!q.isMesh) return; q.geometry.computeBoundingSphere(); q.geometry.boundingSphere!.radius += 0.02; q.frustumCulled = true; });
     const red = (o.spec.kind === 'vacio' || o.spec.kind === 'matambre') && o.id % 3 !== 0; m.place(0, 0, red ? 1 : 0, 0, 0, 0); // a butcher shows the red side
+    // sausages are stuffed by hand: no two lie the same, none is quite straight
+    if (m.kit && (o.spec.kind === 'chorizo' || o.spec.kind === 'morcilla')) { const h = (k: number) => { const x = Math.sin(o.id * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; yaw += (h(1) - 0.5) * 0.30; m.group.scale.set(0.93 + 0.13 * h(2), 0.95 + 0.10 * h(3), 0.95 + 0.10 * h(3)); (m as unknown as { curl: { value: number } }).curl.value = (h(4) - 0.5) * 0.05; }
     pivot.add(m.group); pivot.position.copy(home); pivot.rotation.set(Math.atan2(CASE.deckB - CASE.deckF, CASE.zf - 0.06 - CASE.zb), yaw, 0); this.world.add(pivot);
     const it: Item = { offer: o, m, pivot, home, from: home.clone(), yaw, lift: 0, state: 'bandeja' }; this.items.set(o.id, it); return it;
   }
