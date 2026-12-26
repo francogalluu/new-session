@@ -219,7 +219,7 @@ export class MeatView {
     // the flank belongs half to each face: what the solver knows about both is blended by height
     const other = at.add(vec2(0, isF.select(float(-0.5), float(0.5)))), share = isF.select(smoothstep(0.80, 0.20, hSide), smoothstep(0.20, 0.80, hSide)).mul(wall), A = mix(sm(this.skinA, at), texture(this.skinA, other), share).toVar(), B = mix(sm(this.skinB, at), texture(this.skinB, other), share).toVar(), low = mix(hSide.oneMinus(), hSide, this.flipSign.mul(0.5).add(0.5)), runs = sa.a.mul(wall).mul(U.bone.mul(boneMask).oneMinus()).toVar(), mark = texture(this.skinB, mq.add(vec2(U.cell.x.mul(1.6), 0))).b.add(texture(this.skinB, mq.sub(vec2(U.cell.x.mul(1.6), 0))).b).add(texture(this.skinB, mq).b).div(3).toVar(), cA = texture(this.skinA, mq);
     const tMax = A.r.mul(510), n1 = texture(t, Q.mul(vec2(3.1, 1.9))).r, n2 = texture(t, Q.mul(vec2(13, 8))), n3 = texture(t, Q.mul(vec2(41, 25)));
-    const wet = A.g.toVar(), brown = mix(A.b, cA.b, 0.5).max(sm(this.skinA, mix(at, vec2(0.5, lowF.add(0.5).mul(0.5)), 0.16)).b.mul(0.85).mul(smoothstep(0.05, 0.45, rim))).max(texture(this.skinA, other).b.max(A.b).mul(mix(float(0.62), 0.92, smoothstep(0.75, 0.0, low.add(n1.sub(0.5).mul(0.35))))).mul(wall)).toVar(), char = mix(A.a, cA.a, 0.6).toVar(), oil = B.r, bub = B.g, salt = B.a;
+    const wet = A.g.toVar(), brown = mix(A.b, cA.b, 0.5).max(sm(this.skinA, mix(at, vec2(0.5, lowF.add(0.5).mul(0.5)), 0.16)).b.mul(0.85).mul(smoothstep(0.05, 0.45, rim))).max(texture(this.skinA, other).b.max(A.b).mul(mix(float(0.62), 0.92, smoothstep(0.75, 0.0, low.add(n1.sub(0.5).mul(0.35))))).mul(wall)).max(texture(this.skinA, at).b.max(texture(this.skinA, other).b).mul(0.88).mul(wall)).toVar(), char = mix(A.a, cA.a, 0.6).toVar(), oil = B.r, bub = B.g, salt = B.a;
     // -------- colour ladder --------
     const rawM = mix(U.rawM0, U.rawM1, fib.mul(0.85).add(n1.mul(0.35))), rawF = mix(U.rawF0, U.rawF1, lobe.mul(0.9).add(n1.mul(0.4))).mul(mix(vec3(1, 1, 1), vec3(0.80, 0.47, 0.38), U.casing)).mul(mix(mix(vec3(0.80, 0.36, 0.30), vec3(1, 1, 1), U.casing.max(U.cheese)), vec3(1, 1, 1), smoothstep(0.40, 1.05, fat.mul(0.72).add(n2.r.mul(0.30)).add(lobe.mul(0.18)))));
     const silC = U.sil;
@@ -228,12 +228,12 @@ export class MeatView {
     const greyM = mix(U.greyM0, U.greyM1, fib), greyF = mix(U.greyF0, U.greyF1, lobe);
     const cooked = mix(mix(greyM, mix(vec3(0.37, 0.25, 0.17), U.sil, U.cheese), sil.mul(U.cheese.mul(0.4).add(0.6)).mul(U.casing.mul(0.8).oneMinus())), greyF, fat);
     // browning is patchy: ridges, dry spots and thin fat colour first
-    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(1.0)).add(fib.sub(0.4).mul(0.45)).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
+    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(mix(float(1.0), 0.15, wall))).add(fib.sub(0.4).mul(mix(float(0.45), 0.10, wall))).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
     const { b1M, b2M, b1F, b2F } = U;
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.36, 0.96, bn));
     const dryS = smoothstep(0.45, 0.95, brown);
     const brM = lad(cooked, mix(b1M, b1F, fat), mix(b2M, b2F, fat));
-    const mk = smoothstep(0.47, 0.61, mark.add(n3.r.sub(0.5).mul(0.20)).add(n2.r.sub(0.5).mul(0.25)).add(n1.sub(0.5).mul(0.45)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
+    const mk = smoothstep(0.47, 0.61, mark.add(n3.r.sub(0.5).mul(0.20)).add(n2.r.sub(0.5).mul(0.25)).add(n1.sub(0.5).mul(0.45)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(wall.oneMinus()).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
     // the crust blisters: 3-5 mm bubbles, dark in the creases between them
     const bpB = Q.mul(vec2(0.44, 0.25)), bl0 = this.bubbles(bpB.mul(265).add(1.7), 3), bl1 = this.bubbles(bpB.mul(470).add(5.1), 4), blOn = smoothstep(0.30, 0.75, bn).mul(smoothstep(0.42, 0.60, n1.mul(0.5).add(n2.r.mul(0.5)))).toVar();
     const blist = vec4(bl0.xy.mul(bl0.z).add(bl1.xy.mul(bl1.z).mul(0.7)).mul(blOn), 0, mix(float(1), bl0.z.max(bl1.z), blOn.mul(0.75))).toVar();
