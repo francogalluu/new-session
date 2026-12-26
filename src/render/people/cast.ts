@@ -46,7 +46,7 @@ export const CAST: Person[] = [
   { id: 'ruben', back: 0.45, turn: 0.10, headScale: 1.035, skin: [0.410, 0.215, 0.140], iris: [0.060, 0.034, 0.018],
     build: { scale: 1.02, rows: MAN, sit: true, lean: -0.10, stoop: 0.014, shoulder: 0.186, arm: 1.16, leg: 1.12, hand: 1.08, belly: 1.05 },
     face: F({ wide: 1.055, long: 0.985, jaw: 0.006, chin: -0.001, fat: 0.92, age: 0.62, noseL: 1.04, noseW: 1.28, hump: 0.1, lips: 0.95, mouthW: 0.0262, brow: 1.0, browArch: 0.35, browThick: 1.35, smile: 0.60, neck: 0.064, ears: 1.05, open: 0.86, tilt: 0.0 }),
-    hair: { style: 'herradura', recede: 0.04, thick: 0.007, colour: [0.030, 0.024, 0.020], second: [0.20, 0.185, 0.165], mix: 0.28, moustache: 1.28, strands: 240, strandL: 0.014, seed: 23 },
+    hair: { style: 'herradura', recede: 0.04, thick: 0.0045, colour: [0.045, 0.038, 0.033], second: [0.26, 0.245, 0.225], mix: 0.50, moustache: 1.28, strands: 240, strandL: 0.014, seed: 23 },
     top: { grow: 0.013, sleeve: 0.86, hem: -0.06, folds: 0.95, neck: 0.482, neckV: 0.030, seed: 25 }, topCloth: { a: [0.012, 0.115, 0.125], b: [0.60, 0.34, 0.055], pat: 'camiseta' },
     bottom: { kind: 'pantalon', end: 0.92, grow: 0.012, folds: 1, seed: 26 }, bottomCloth: { a: [0.21, 0.18, 0.13], b: [0.1, 0.1, 0.1], pat: 'liso' }, shoe: [0.10, 0.055, 0.030],
     hands: [rest(0.215, 0.030, -0.060, 1), glass(-0.215, -0.050)], holds: 'vino', energy: 1.25 },
