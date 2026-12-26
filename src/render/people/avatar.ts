@@ -93,12 +93,14 @@ export class Avatar {
   /** A butcher's apron hanging from the chest past the knees, in the avatar's resting frame scaled to its height. */
   addApron(color: readonly number[]): THREE.Group {
     const s = this.s, R = (n: Name) => this.rest[this.ix[n]]!.p, top = R('Neck').y * s - 0.015, waist = R('Spine').y * s + 0.02, knee = R('L Calf').y * s + 0.02, hip = R('L Thigh').distanceTo(R('R Thigh')) * s;
-    const rows = 26, cols = 14, pos: number[] = [], idx: number[] = [], uvs: number[] = [];
+    const rows = 26, cols = 14, pos: number[] = [], idx: number[] = [], uvs: number[] = [], col: number[] = [];
     for (let r = 0; r <= rows; r++) { const y = knee + (top - knee) * (r / rows), bib = Math.min(1, Math.max(0, (y - waist) / 0.05)), half = (1 - bib) * hip * 1.35 + bib * 0.118, rad = 0.17 + (1 - bib) * 0.06 + 0.04 * Math.sin(Math.PI * Math.min(1, Math.max(0, (y - knee) / (top - knee)))), cz = -0.03 - bib * 0.02;
-      for (let c = 0; c <= cols; c++) { const a = (c / cols - 0.5) * 2 * (half / rad); pos.push(rad * Math.sin(a), y, cz + rad * Math.cos(a) + 0.006 * Math.sin(y * 37 + c)); uvs.push(c / cols, r / rows); } }
+      for (let c = 0; c <= cols; c++) { const a = (c / cols - 0.5) * 2 * (half / rad); const fold = 0.006 * Math.sin(y * 37 + c) + (1 - bib) * 0.010 * Math.sin(c * 1.9 + y * 3); pos.push(rad * Math.sin(a), y, cz + rad * Math.cos(a) + fold); uvs.push(c / cols, r / rows); const sh = (0.72 + 0.28 * Math.cos(a * 1.3)) * (0.86 + 0.14 * Math.min(1, (y - knee) / 0.3)) * (1 - 0.10 * (1 - bib) * (0.5 + 0.5 * Math.sin(c * 1.9 + y * 3))); col.push(sh, sh * 0.99, sh * 0.97); } }
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = r * (cols + 1) + c, b = a + 1, d = a + cols + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.92, side: THREE.DoubleSide }), o = new THREE.Group(), a = new THREE.Mesh(g, m); a.castShadow = a.receiveShadow = true; o.add(a);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.92, side: THREE.DoubleSide, vertexColors: true }), o = new THREE.Group(), a = new THREE.Mesh(g, m); a.castShadow = a.receiveShadow = true; o.add(a);
+    // neck strap: from the bib's top corners up and round behind the neck
+    const nk = R('Neck').y * s, tz = -0.03 - 0.02 + 0.17 + 0.04 * 0.0; for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 6), m), p0 = new THREE.Vector3(sd * 0.105, top, tz + 0.01), p1 = new THREE.Vector3(sd * 0.055, nk + 0.05, -0.02), mid = p0.clone().add(p1).multiplyScalar(0.5); st.position.copy(mid); st.scale.y = p0.distanceTo(p1); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); o.add(st); }
     return o;
   }
   static async load(url: string, L: Layout): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(L, g.scene); }
