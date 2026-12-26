@@ -85,10 +85,21 @@ export class Avatar {
   private hat: { o: THREE.Mesh; at: THREE.Vector3 } | null = null; private top = 0;
   /** A boina on the crown, tipped a little back and to one side; it follows the head bone. */
   addHat(color: readonly number[], kind: 'boina' | 'gorro' = 'boina'): THREE.Mesh {
-    const g = kind === 'gorro' ? new THREE.CylinderGeometry(0.106, 0.100, 0.085, 28, 1, false) : new THREE.SphereGeometry(0.112, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5); if (kind === 'gorro') g.translate(0, 0.030, 0); else g.scale(1, 0.30, 1.04); const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.014, 8); stem.translate(0, 0.036, 0);
-    const band = new THREE.TorusGeometry(0.098, 0.006, 6, 36); band.rotateX(Math.PI / 2); const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.96 }); if (kind === 'gorro') { stem.scale(0, 0, 0); band.scale(0.97, 0.97, 1.6); band.translate(0, -0.008, 0); }
+    const g = kind === 'gorro' ? new THREE.SphereGeometry(0.118, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.62) : new THREE.SphereGeometry(0.112, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5); if (kind === 'gorro') { g.scale(1, 0.62, 1.05); g.translate(0, 0.012, 0); } else g.scale(1, 0.30, 1.04); const stem = new THREE.CylinderGeometry(0.004, 0.006, 0.014, 8); stem.translate(0, 0.036, 0);
+    const band = new THREE.TorusGeometry(0.098, 0.006, 6, 36); band.rotateX(Math.PI / 2); const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.96 }); if (kind === 'gorro') { stem.scale(0, 0, 0); band.scale(0.97, 0.97, 4.5); band.translate(0, -0.012, 0); }
     const o = new THREE.Mesh(g, m); for (const x of [stem, band]) { const c = new THREE.Mesh(x, m); c.castShadow = true; o.add(c); } o.matrixAutoUpdate = false; o.castShadow = true; o.frustumCulled = false;
-    const h = this.rest[this.ix.Head]!; this.hat = { o, at: new THREE.Vector3(0, this.top - (kind === 'gorro' ? 0.095 : 0.042) - h.p.y, kind === 'gorro' ? -0.004 : 0.012) }; return o;
+    const h = this.rest[this.ix.Head]!; this.hat = { o, at: new THREE.Vector3(0, this.top - (kind === 'gorro' ? 0.072 : 0.042) - h.p.y, kind === 'gorro' ? -0.004 : 0.012) }; return o;
+  }
+  /** A butcher's apron hanging from the chest past the knees, in the avatar's resting frame scaled to its height. */
+  addApron(color: readonly number[]): THREE.Group {
+    const s = this.s, R = (n: Name) => this.rest[this.ix[n]]!.p, top = R('Neck').y * s - 0.015, waist = R('Spine').y * s + 0.02, knee = R('L Calf').y * s + 0.02, hip = R('L Thigh').distanceTo(R('R Thigh')) * s;
+    const rows = 26, cols = 14, pos: number[] = [], idx: number[] = [], uvs: number[] = [];
+    for (let r = 0; r <= rows; r++) { const y = knee + (top - knee) * (r / rows), bib = Math.min(1, Math.max(0, (y - waist) / 0.05)), half = (1 - bib) * hip * 1.35 + bib * 0.118, rad = 0.17 + (1 - bib) * 0.06 + 0.04 * Math.sin(Math.PI * Math.min(1, Math.max(0, (y - knee) / (top - knee)))), cz = -0.03 - bib * 0.02;
+      for (let c = 0; c <= cols; c++) { const a = (c / cols - 0.5) * 2 * (half / rad); pos.push(rad * Math.sin(a), y, cz + rad * Math.cos(a) + 0.006 * Math.sin(y * 37 + c)); uvs.push(c / cols, r / rows); } }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = r * (cols + 1) + c, b = a + 1, d = a + cols + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color[0], color[1], color[2]), roughness: 0.92, side: THREE.DoubleSide }), o = new THREE.Group(), a = new THREE.Mesh(g, m); a.castShadow = a.receiveShadow = true; o.add(a);
+    return o;
   }
   static async load(url: string, L: Layout): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(L, g.scene); }
   /** An avatar with no rig behind it (Don Cacho), scaled to `height` metres; drive it with driveStanding. */
@@ -117,7 +128,7 @@ export class Avatar {
         this.limb(ua, ix[`${sd} Forearm` as Name], ix[`${sd} Hand` as Name], t, _s.set(sg * 0.7, -0.7, -0.4), this.len.ua[i]!, this.len.fa[i]!, Z);
       }
     }
-    for (const f of this.fingers) { const p = rs[f.i]!.parent; D[f.i]!.copy(D[p]!).multiply(_r.setFromAxisAngle(f.axis, f.ang)); local(f.i); }
+    for (const f of this.fingers) { const p = rs[f.i]!.parent; D[f.i]!.copy(D[p]!).multiply(_r.setFromAxisAngle(f.axis, f.ang * 2.1)); local(f.i); }
     if (this.hat) { const at = _b.copy(this.hat.at).multiplyScalar(s).applyQuaternion(D[ix.Head]!).add(P[ix.Head]!); this.hat.o.matrix.compose(at, _r.copy(D[ix.Head]!).multiply(_c.set(0, 0, 0).length() ? _q : _q.setFromEuler(new THREE.Euler(-0.06, 0, 0))), _s.set(s, s, s)).premultiply(G); }
     for (let j = 0; j < this.bones.length; j++) this.bones[j]!.matrixWorld.compose(P[j]!, _q.copy(D[j]!).multiply(rs[j]!.q), _s.copy(rs[j]!.s).multiplyScalar(s)).premultiply(G);
   }
