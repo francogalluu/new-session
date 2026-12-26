@@ -41,7 +41,8 @@ export function finish(c: Career, level: number, total: number): Outcome {
   const L = LEVELS[level]!, passed = total >= L.pass, first = passed && level === c.open && level < LEVELS.length - 1, record = total > c.best[level]!, worth = clamp(total * 10 * (0.8 + 0.05 * level), 0, 100);
   const n: Career = { at: first ? level + 1 : level, open: first ? level + 1 : c.open, best: c.best.map((b, i) => (i === level ? Math.max(b, total) : b)), runs: c.runs + 1, fame: Math.round((c.fame + (worth - c.fame) * 0.25) * 10) / 10 }, opened = first ? LEVELS[level + 1]! : null;
   const news = opened ? `Se corrió la bola. Lo que sigue: ${opened.name}.` : passed ? (level === LEVELS.length - 1 ? 'Treinta platos vacíos. En el barrio ya no te dicen por el nombre: te dicen el asador.' : record ? 'Tu mejor marca en esta mesa.' : 'Cumpliste. La próxima, superate.') : `Con ${dec(L.pass)} te llaman para otro asado. Esta vez, llaman a la pizzería.`;
-  return { career: n, passed, opened, record, news };
+  const was = title(c.fame), now = title(n.fame), word = now === was ? '' : ` En el barrio ya sos: ${now}.`;
+  return { career: n, passed, opened, record, news: news + word };
 }
 const dec = (x: number): string => (Math.round(x * 10) / 10).toString().replace('.', ',');
 export const TITLES: readonly [number, string][] = [[75, 'Leyenda del barrio'], [60, 'Asador oficial'], [45, 'Buena mano'], [28, 'Promete'], [10, 'Prende el fuego'], [0, 'Nadie te conoce']];

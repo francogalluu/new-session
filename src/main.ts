@@ -63,7 +63,7 @@ async function boot(): Promise<void> {
   const visit = async (): Promise<Purchase | null> => {
     if (visiting || !game) return null; visiting = true; game.paused = true; audio?.setMuted(true); if (!fixed && !capture) seed = 1 + Math.floor(Math.random() * 9999);
     try {
-      const why = 'Don Cacho está levantando la persiana...', memory = remembered(); hud.loading(0, why); await new Promise((r) => setTimeout(r, 30));
+      const why = 'Don Cacho está levantando la persiana...', memory = { ...remembered(), fame: career.fame }; hud.loading(0, why); await new Promise((r) => setTimeout(r, 30));
       if (shopView) shopView.restock(seed); else shopView = await ShopView.create(view.renderer, view.mats, quality, { seed, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests, onProgress: (p) => hud.loading(p, why) });
       resize(); hud.hidden(true); audio?.setMuted(false);
       shop = new ShopGame(shopView, ui, (n, x, y, z, g) => { const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests }); shop.bind(canvas);

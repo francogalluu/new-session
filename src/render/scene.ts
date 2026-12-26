@@ -198,16 +198,19 @@ export class Backyard {
     const m = this.mats, g = new THREE.Group(), Rb = 0.029, Rt = 0.036, H = 0.145, prof = (t: number) => Rb + (Rt - Rb) * t;
     const lv = 0.72, liq = new THREE.LatheGeometry([new THREE.Vector2(0, 0.012), new THREE.Vector2(prof(0.08) - 0.003, 0.012), new THREE.Vector2(prof(lv) - 0.0022, H * lv), new THREE.Vector2(0, H * lv)], 48);
     const bw = positionLocal, dews = texture(m.noise.tile, vec2(uv().x.mul(3), uv().y.mul(2.4))), drops = smoothstep(0.20, 0.08, dews.g), runs = smoothstep(0.60, 0.70, texture(m.noise.tile, vec2(uv().x.mul(9), uv().y.mul(0.35))).r);
-    g.add(mesh(liq, m.make({ color: mix(vec3(0.014, 0.0032, 0.0012), vec3(0.20, 0.048, 0.010), pow(float(1).sub(abs(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()))), 1.6)), rough: float(0.25), coat: float(1), coatRough: mix(float(0.22), 0.05, drops) })));
+    const liqM = mesh(liq, m.make({ color: mix(vec3(0.014, 0.0032, 0.0012), vec3(0.20, 0.048, 0.010), pow(float(1).sub(abs(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()))), 1.6)), rough: float(0.25), coat: float(1), coatRough: mix(float(0.22), 0.05, drops) })); g.add(liqM);
     const fo = new THREE.LatheGeometry([new THREE.Vector2(prof(lv) - 0.0022, H * lv - 0.001), new THREE.Vector2(prof(0.9) - 0.0018, H * 0.90), new THREE.Vector2(prof(0.9) - 0.006, H * 0.925), new THREE.Vector2(0, H * 0.93)], 48), fn = tsl.texture3D(m.noise.vol, positionGeometry.mul(26));
-    g.add(mesh(fo, m.make({ color: mix(vec3(0.44, 0.27, 0.13), vec3(0.72, 0.55, 0.36), smoothstep(0.05, 0.35, fn.g)), rough: float(0.75) })));
-    const ice = m.make({ color: mix(vec3(0.52, 0.46, 0.38), vec3(0.86, 0.84, 0.80), smoothstep(0.35, 0.65, tsl.texture3D(m.noise.vol, positionGeometry.mul(22)).r)), rough: float(0.10), coat: float(1), coatRough: float(0.04) }); for (const [ix, iz, ry, rz] of [[0.010, 0.008, 0.4, 0.3], [-0.012, -0.006, 1.2, -0.35]] as const) { const c = mesh(rbox(0.022, 0.022, 0.022, 0.004, 3), ice, ix, H * 0.905, iz); c.rotation.set(0.3, ry, rz); g.add(c); }
+    const top = new THREE.Group(); g.add(top); top.add(mesh(fo, m.make({ color: mix(vec3(0.44, 0.27, 0.13), vec3(0.72, 0.55, 0.36), smoothstep(0.05, 0.35, fn.g)), rough: float(0.75) })));
+    const ice = m.make({ color: mix(vec3(0.52, 0.46, 0.38), vec3(0.86, 0.84, 0.80), smoothstep(0.35, 0.65, tsl.texture3D(m.noise.vol, positionGeometry.mul(22)).r)), rough: float(0.10), coat: float(1), coatRough: float(0.04) }); for (const [ix, iz, ry, rz] of [[0.010, 0.008, 0.4, 0.3], [-0.012, -0.006, 1.2, -0.35]] as const) { const c = mesh(rbox(0.022, 0.022, 0.022, 0.004, 3), ice, ix, H * 0.905, iz); c.rotation.set(0.3, ry, rz); top.add(c); }
     // glass shell with condensation: opaque where droplets sit, near invisible elsewhere
     const v = cameraPosition.sub(positionWorld).normalize(), fres = pow(float(1).sub(abs(dot(normalWorld, v))), 3), shell = new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(Rb, 0), new THREE.Vector2(Rb + 0.001, 0.004), new THREE.Vector2(Rt + 0.0005, H - 0.001), new THREE.Vector2(Rt - 0.0006, H), new THREE.Vector2(Rt - 0.0018, H - 0.002)], 64);
     const cold = smoothstep(H * 0.95, H * 0.55, positionGeometry.y), op = fres.mul(0.55).add(0.05).add(cold.mul(0.05)).add(drops.mul(cold).mul(0.16)).add(runs.mul(cold).mul(0.03)).clamp(0, 0.85);
     const gm = m.make({ color: vec3(0.75, 0.78, 0.80).mul(0.8), rough: float(0.06), opacity: op, coat: float(1), coatRough: float(0.03), embers: false }); gm.transparent = true; gm.depthWrite = false; const sh = mesh(shell, gm, 0, 0, 0, false); g.add(sh);
-    g.position.set(x, y, z); this.root.add(g);
+    g.position.set(x, y, z); this.root.add(g); this.fernetParts = { liq: liqM, top, H, lv };
   }
+  private fernetParts: { liq: THREE.Object3D; top: THREE.Object3D; H: number; lv: number } | null = null;
+  /** The cook's fernet goes down as the afternoon does: 1 = just poured, 0 = the last sip. Foam and ice ride on the surface; the ice melts. */
+  setFernet(k: number): void { const F = this.fernetParts; if (!F) return; const f = 0.16 + (F.lv - 0.16) * Math.min(1, Math.max(0, k)); F.liq.scale.y = f / F.lv; F.top.position.y = F.H * (f - F.lv); const s = 0.55 + 0.45 * k; for (const c of F.top.children.slice(1)) c.scale.setScalar(s); F.top.children[0]!.scale.set(1, 0.4 + 0.6 * k, 1); }
 
   // ---------------------------------------------------------------- tools
   private tools(): void {

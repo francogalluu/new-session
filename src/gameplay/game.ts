@@ -282,6 +282,7 @@ export class Game {
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
     const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; if (this.applauseT >= 0) this.applauseT += dt;
+    V.yard.setFernet(1 - clamp(this.realT / 1800));   // the cook's own glass: the afternoon, without a clock
     // the picada goes as they wait: most of it inside the first few minutes, the last cube sits there
     { const pk = (this.picada ??= V.scene.getObjectByName('picada') ?? null), left = 1 - clamp((this.realT * this.table.hurry) / 420) * 0.92; if (pk) for (const o of pk.children) if (o instanceof THREE.InstancedMesh) o.count = Math.max(1, Math.ceil((o.userData.n as number) * left)); }
     const mood = S0 ? 0.6 : 0.62 - 0.5 * this.hunger; F.mood ??= {}; for (const id of Object.keys(NAMES) as CharacterId[]) if (id !== 'pancho') (F.mood as Record<string, number>)[id] = mood;

@@ -8,6 +8,8 @@ export const SAY = {
   saludo_vuelta: ['¡Mirá quién volvió! ¿Y? ¿Quedó alguien vivo?', 'Volviste. O salió bien, o venís a reclamar. Decime que salió bien.', '¡El asador! Ya te estaba afilando la cuchilla.', 'Otra vez vos. A este ritmo te pongo un banquito.'],
   recuerdo: ['La vez pasada llevaste {corte}. ¿Repetimos o cambiamos de vida?', 'Me acuerdo: {corte}. Yo no me olvido de una carne.', '¿Y {corte} del otro domingo, cómo salió? No me mientas, que te leo la cara.'],
   olvido_previo: ['El otro domingo te fuiste sin {cosa}. Lo sabe todo el barrio.', 'Hoy acordate: {cosa}. Yo no digo nada, pero la fila se ríe.'],
+  fama_alta: ['En el barrio ya se habla de tus asados. No me hagas quedar mal, que yo te vendo la carne.', 'Me dijeron que el domingo aplaudieron. Acá también se aplaude, pero con plata.', 'El asador del barrio en mi carnicería. Me peino y todo.'],
+  fama_baja: ['Me contaron cómo te fue. No digo nada. Pero llevá carbón de más.', 'Tranquilo, a todos nos salió un asado como el tuyo. A mí no, pero a todos.'],
   deuda: ['Tengo acá en el cuaderno {plata}. Está con lápiz, pero está.', 'Antes que nada: {plata} de la otra vez. Te lo sumo sin mirarte.'],
   charla: ['Decime, ¿qué te preparo?', '¿Qué andás necesitando?', 'A ver, contame.', 'Vos dirás.', 'Soy todo oídos. Y un poco de panza.', '¿Seguimos?', 'Acá estoy, firme como la heladera.', '¿Otra cosita?', 'Mandá nomás.'],
   corte: ['¿Qué corte? Señalá sin vergüenza.', 'Elegí. Es como elegir un hijo, pero con más grasa.', 'Buenísimo. ¿De qué parte de la vaca estamos hablando?'],

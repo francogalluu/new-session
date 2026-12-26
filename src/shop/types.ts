@@ -8,7 +8,7 @@ export type GoodId = FuelGood | ExtraGood;
 /** What walks out of the door. `pieces` are the very specs that lay in the counter. */
 export interface Purchase { pieces: Piece[]; fuel: FuelLoad; extras: Record<string, number>; spent: number; left: number; fiado: number; }
 /** What Cacho remembers from one Sunday to the next. Save shop.memory() and pass it back in ShopOpts. */
-export interface ShopMemory { visits: number; last: CutKind[]; forgot: ('sal' | 'pan' | 'fuego')[]; debt: number; }
+export interface ShopMemory { visits: number; last: CutKind[]; forgot: ('sal' | 'pan' | 'fuego')[]; debt: number; /** What the barrio thinks of the cook, 0..100 (career fame); the butcher has heard. */ fame?: number; }
 export type ShopQuality = 'alta' | 'media' | 'baja';
 export interface ShopOpts { seed: number; budget?: number; guests?: number; quality: ShopQuality; memory?: ShopMemory; }
 export const NO_MEMORY: ShopMemory = { visits: 0, last: [], forgot: [], debt: 0 };

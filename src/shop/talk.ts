@@ -48,6 +48,7 @@ export class ShopCore {
   greet(): Said[] {
     const m = this.mem, out: Said[] = [this.line(m.visits ? 'saludo_vuelta' : 'saludo')];
     if (m.debt > 0) out.push(this.line('deuda', { plata: pesos(m.debt) })); else if (m.forgot.length) out.push(this.line('olvido_previo', { cosa: m.forgot[0] === 'fuego' ? 'leña' : m.forgot[0]! })); else if (m.last.length) out.push(this.line('recuerdo', { corte: CUTS[m.last[0]!].one }));
+    if (m.visits && (m.fame ?? 0) >= 45) out.push(this.line('fama_alta')); else if (m.visits > 1 && m.fame !== undefined && m.fame < 10) out.push(this.line('fama_baja'));
     return out;
   }
   nextGossip(): Said[] { const i = this.gossip.pop(); if (i === undefined) return [this.line('espera')]; const [who, a, b] = GOSSIP[i]!; return [this.push({ who, text: a }), this.push({ who: 'Don Cacho', text: b })]; }
