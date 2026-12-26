@@ -347,8 +347,8 @@ export class MeatView {
     const f = this.flipSign.value as number, hz = -0.42 * this.spec.width * s * f, turn = (o: THREE.Object3D, a: number, dx: number) => { const c = Math.cos(a), n = Math.sin(a); o.rotation.set(0, a, 0); o.position.set(x - (x * c + hz * n) + dx * k, 0, hz - (-x * n + hz * c) + 0.035 * k * f); };
     turn(this.mesh, -0.80 * k * f, -0.012); turn(this.half, 0.80 * k * f, 0.012);
     // each strip tips over onto the next, pivoting on its bottom edge, in front of the open cut
-    const n = this.slices.length, th = this.thickness * (this.plump.value as number), lean = 1.18 * k;
-    for (const g of this.slices) { const i = g.userData.i as number, hi = (g.userData.hi as number) * s, px = hi + (i * 0.010 + 0.004) * k; const a = -lean * f, c = Math.cos(a), sn = Math.sin(a), py = f < 0 ? th : 0; g.rotation.set(0, 0, a); g.position.set(px - (hi * c - py * sn), py - (hi * sn + py * c), 0); }   // the pivot is the edge on the board: local top when the piece lies flipped
+    const n = this.slices.length, th = this.thickness * (this.plump.value as number), lean = 1.42 * k;   // nearly flat, cut face up, the way slices are served
+    for (const g of this.slices) { const i = g.userData.i as number, hi = (g.userData.hi as number) * s, px = hi + (i * 0.016 + 0.006) * k; const a = -lean * f, c = Math.cos(a), sn = Math.sin(a), py = f < 0 ? th : 0; g.rotation.set(0, 0, a); g.position.set(px - (hi * c - py * sn), py - (hi * sn + py * c), 0); }   // the pivot is the edge on the board: local top when the piece lies flipped
   }
   /** pose -> transform. `lift` raises it (tongs), `roll` 0..1 is the animated flip around the long axis. */
   place(base: number, lift: number, roll: number, yaw: number, x: number, z: number, tilt = 0): void {
