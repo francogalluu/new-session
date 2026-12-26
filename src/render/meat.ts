@@ -228,7 +228,7 @@ export class MeatView {
     const greyM = mix(U.greyM0, U.greyM1, fib), greyF = mix(U.greyF0, U.greyF1, lobe);
     const cooked = mix(mix(greyM, mix(vec3(0.37, 0.25, 0.17), U.sil, U.cheese), sil.mul(U.cheese.mul(0.4).add(0.6)).mul(U.casing.mul(0.8).oneMinus())), greyF, fat);
     // browning is patchy: ridges, dry spots and thin fat colour first
-    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(mix(float(1.0), 0.15, wall))).add(fib.sub(0.4).mul(mix(float(0.45), 0.10, wall))).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
+    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(mix(float(1.0), 0.15, wall))).add(fib.sub(0.4).mul(0.12)).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
     const { b1M, b2M, b1F, b2F } = U;
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.36, 0.96, bn));
     const dryS = smoothstep(0.45, 0.95, brown);
@@ -294,17 +294,17 @@ export class MeatView {
     const th = texture(t, vec2(q.x.mul(1.3), 0.7)).r, seam = smoothstep(0.022, 0.008, wav(0.34, 0.13)).mul(smoothstep(0.42, 0.56, th)).max(smoothstep(0.018, 0.006, wav(0.66, 0.57)).mul(smoothstep(0.56, 0.44, th))).max(smoothstep(0.010, 0.004, wav(0.50, 0.81)).mul(0.6));
     const raw = U.in0, rare = U.in1, med = U.in2, pink = U.in3, grey = U.in4, crust = vec3(0.085, 0.028, 0.012);
     let c = mix(raw, rare, smoothstep(38, 50, T)); c = mix(c, med, smoothstep(50, 58, T)); c = mix(c, pink, smoothstep(60, 72, T)); c = mix(c, grey, smoothstep(71, 86, T)); c = mix(c, vec3(0.19, 0.105, 0.062), smoothstep(84, 100, T)); c = mix(c, crust, smoothstep(112, 165, T));   // beef stays rosy to about 68 °C and turns grey toward the crust (the colour runs a little behind the peak temperature)
-    c = c.mul(mix(float(0.92), 1.06, smoothstep(0.34, 0.66, bundle))).mul(mix(float(0.95), 1.04, smoothstep(0.34, 0.66, strand))).mul(mix(float(0.93), 1.06, smoothstep(0.38, 0.62, n2.r))).mul(gap.mul(0.12).oneMinus());
+    c = c.mul(mix(float(0.95), 1.04, smoothstep(0.34, 0.66, bundle))).mul(mix(float(0.98), 1.02, smoothstep(0.34, 0.66, strand))).mul(mix(float(0.97), 1.03, smoothstep(0.38, 0.62, n2.r))).mul(gap.mul(0.05).oneMinus());
     // the seared line at both skins comes from the browning the solver stored there
     const skinAt = (fc: number) => texture(this.skinA, vec2(u, q.x.clamp(0.004, 0.996).add(fc).mul(0.5))), line = (d: N, a: N) => smoothstep(float(0.060).add(n.r.sub(0.5).mul(0.07)).add(a.b.mul(0.055)), float(0.012), d).mul(smoothstep(0.08, 0.55, a.b.max(a.a)));
     const sear = line(q.y.oneMinus(), skinAt(1)).max(line(q.y, skinAt(0))).toVar();
     // under each seared skin a few millimetres of grey-brown, thicker the harder that side was cooked; the voxels are too coarse to draw it
-    const gband = (d: N, a: N) => smoothstep(float(0.17).add(n.r.sub(0.5).mul(0.06)).add(a.b.mul(0.06)), float(0.05), d).mul(smoothstep(0.10, 0.50, a.b));
+    const gband = (d: N, a: N) => smoothstep(float(0.11).add(n.r.sub(0.5).mul(0.04)).add(a.b.mul(0.05)), float(0.03), d).mul(smoothstep(0.10, 0.50, a.b));
     c = mix(c, grey.mul(mix(float(0.92), 1.05, bundle)), gband(q.y.oneMinus(), skinAt(1)).max(gband(q.y, skinAt(0))).mul(0.8));
     const F = smoothstep(0.50, 0.85, fat.add(n2.r.sub(0.5).mul(0.18))).mul(0.85).max(seam.mul(strand.mul(0.9).add(0.28)).clamp(0, 0.78)); c = mix(c, mix(U.inF, U.inF.mul(vec3(0.81, 0.60, 0.29)), smoothstep(60, 130, T)), F); c = mix(c, mix(vec3(0.060, 0.021, 0.009), vec3(0.17, 0.062, 0.018), F), sear.mul(0.92));
     const bon = smoothstep(0.40, 0.60, V.a.add(n2.r.sub(0.5).mul(0.25))).toVar(), sp = smoothstep(0.66, 0.92, V.a); c = mix(c, mix(vec3(0.60, 0.48, 0.34), mix(vec3(0.10, 0.032, 0.020), vec3(0.34, 0.17, 0.10), smoothstep(0.35, 0.60, n2.r)), sp), bon);
-    const f = this.mats.box(positionWorld, tsl.normalWorld), bump = vec2(bundle.sub(0.5).mul(0.9).add(strand.sub(0.5).mul(0.9)).add(n2.r.sub(0.5).mul(0.5)), bundle.sub(0.5).mul(-0.85).add(strand.sub(0.5).mul(-0.55))).mul(0.45), nW = this.mats.perturb(tsl.normalWorld, f.T, f.B, bump);
-    const m = this.mats.make({ color: c, rough: float(0.62).sub(juice.mul(0.16)), normalW: nW, coat: smoothstep(0.10, 0.6, juice).mul(mix(float(0.15), 0.5, smoothstep(0.44, 0.56, bundle))).mul(sear.mul(0.7).oneMinus()), coatRough: float(0.18), coatNormalW: tsl.normalWorld }) as N;   // the juice is a smooth film over the fibres: one broad sheen, no glitter
+    const f = this.mats.box(positionWorld, tsl.normalWorld), bump = vec2(bundle.sub(0.5).mul(0.9).add(strand.sub(0.5).mul(0.9)).add(n2.r.sub(0.5).mul(0.5)), bundle.sub(0.5).mul(-0.85).add(strand.sub(0.5).mul(-0.55))).mul(0.18), nW = this.mats.perturb(tsl.normalWorld, f.T, f.B, bump);
+    const m = this.mats.make({ color: c, rough: float(0.52).sub(juice.mul(0.16)), normalW: nW, coat: smoothstep(0.10, 0.6, juice).mul(mix(float(0.35), 0.65, smoothstep(0.44, 0.56, bundle))).mul(sear.mul(0.7).oneMinus()), coatRough: float(0.18), coatNormalW: tsl.normalWorld }) as N;   // the juice is a smooth film over the fibres: one broad sheen, no glitter
     const p = this.lumpy(positionGeometry).toVar(); m.positionNode = vec3(p.x.mul(this.shrink), p.y.mul(this.plump), p.z.mul(this.shrink));
     return m as THREE.Material;
   }
