@@ -35,7 +35,7 @@ export class Tongues {
       // forks and holes bitten out of it from above
       const bite = texture(t, vec2(mx.mul(6.5).add(sd.mul(5.3)), my.mul(1.7).sub(T.mul(2.5)))).level(0.5).r.sub(0.5), silk = texture(t, vec2(mx.mul(26).add(bite.mul(0.9)).add(sd), my.mul(1.5).sub(T.mul(2.1)))).level(1).r;
       const d = wd.sub(abs(x).mul(0.92)).add(bite.mul(y.mul(3.6).add(0.55))).sub(y.mul(0.12)).mul(smoothstep(0.0, 0.05, wd)).toVar();
-      const body = smoothstep(0.0, mix(float(0.10), 0.20, y), d), skin = smoothstep(0.55, 0.08, d), die = smoothstep(1.0, 0.74, age).mul(smoothstep(0, 0.12, age)), rag = my.add(bite.mul(0.045)), foot = smoothstep(0.004, 0.042, rag.max(tear.mul(0.2)));
+      const body = smoothstep(-0.04, mix(float(0.20), 0.36, y), d).mul(smoothstep(-0.04, 0.10, d).mul(0.55).add(0.45))   /* soft gas edge, not a cut-out sheet */, skin = smoothstep(0.55, 0.08, d), die = smoothstep(1.0, 0.74, age).mul(smoothstep(0, 0.12, age)), rag = my.add(bite.mul(0.045)), foot = smoothstep(0.004, 0.042, rag.max(tear.mul(0.2)));
       // blue and nearly clear where the gas leaves the wood, then a bright rim round a clearer inside, red where it thins out
       const heat = d.mul(0.85).add(0.66).sub(k.mul(0.66)).add(silk.sub(0.5).mul(0.5)).clamp(0, 1);
       const hot = mix(vec3(0.62, 0.060, 0.002), mix(vec3(1.20, 0.290, 0.010), vec3(2.1, 0.88, 0.090), smoothstep(0.55, 1.0, heat)), smoothstep(0.10, 0.55, heat));
