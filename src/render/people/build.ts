@@ -51,6 +51,7 @@ export function buildPerson(c: Person, q: number, base: number): Parts {
   const tone = (h: V, n: V): V => {
     const [x, y, z] = h, ax = Math.abs(x); let col: V = c.skin; const g = (cx: number, cy: number, cz: number, r: number) => Math.exp(-((ax - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (2 * r * r));
     const blood = clamp(0.55 * g(0.044, -0.030, 0.066, 0.016) + 0.75 * g(0, -0.036, 0.108, 0.011) + 0.25 * g(0, -0.100, 0.085, 0.014) + 0.30 * g(0, 0.03, 0.09, 0.02)) * (0.8 + 0.5 * f.fat); col = mix3(col, [c.skin[0] * 1.02, c.skin[1] * 0.66, c.skin[2] * 0.62], blood * 0.75);
+    { const m = fbm3(x * 55, y * 55, z * 55, 3, c.hair.seed + 17) - 0.5, r = fbm3(x * 140, y * 140, z * 140, 2, c.hair.seed + 19) - 0.5; col = [col[0] * (1 + 0.10 * m + 0.05 * r), col[1] * (1 + 0.13 * m - 0.03 * r), col[2] * (1 + 0.14 * m - 0.03 * r)]; }   // skin is never one flat tone: blotches and small red patches
     col = mix3(col, mul(c.skin, 0.52), 0.55 * g(0.030, -0.002, 0.078, 0.0105) + (0.18 + 0.22 * f.age) * g(0.028, -0.0135, 0.082, 0.006));
     if (z > 0.02 && man) col = mix3(col, [0.13, 0.105, 0.095], ss(-0.002, 0.010, beardMask(f, x, y, z)) * (c.hair.beard ? 0.75 : f.age > 0.5 ? 0.24 : 0.18));
     col = mix3(col, lipC, lipMask(f, x, y, z) * 0.85); const sl = z > 0.06 && ax < f.mouthW ? seam(f, ax) : 1; if (sl < 1 && z < 0.091 && y < sl + 0.004 && y > sl - 0.0125 && n[2] < 0.75) col = mix3(col, [0.055, 0.012, 0.010], ss(0.092, 0.087, z));
