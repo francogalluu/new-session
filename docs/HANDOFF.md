@@ -33,7 +33,7 @@ Its work was rebuilt from its transcript, edit by edit, merged the way it was pl
 | Tongs: darker, glossier steel | `render/scene.ts` | Seen in low: now grey steel with highlights |
 
 ## Test results
-- `npx tsc` clean. `npm test`: 216 of 216 (26 Dec; about 3 min under load).
+- `npx tsc` clean. `npm test`: 77 of 77 (26 Dec). Earlier counts of 216 included stale copies in `.claude/worktrees`, now excluded by `vitest.config.ts`.
 - Bot full run (25 Dec, `SIN_FOTOS=1`, "Directo al fuego"): 6.7/10 in 624 s of play. Chorizos 9 ("con la piel dorada", were "hervidos"), morcilla 10, molleja 9, vacío 8, tira 6 (pale: the bot flips it late), provoleta 6. It still ignores events (lost a morcilla and a chorizo).
 - NOT tested: real GPU speed, WebGPU, sound by ear, medium and high quality with the new graphics and the family.
 
