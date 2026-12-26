@@ -116,7 +116,7 @@ const rackHalf = (c: CutSpec) => ({ l: c.length * 0.485, w: c.width * 0.468 });
  *  steeply there, like a real flank, instead of doming like a pillow. The heat solver keeps the plain map. */
 export const shapeT = (c: CutSpec, t: number, o: number, u = 0.5, v = 0.5): number => {
   if (t <= 0) return t;
-  if (c.kind === 'vacio' || c.kind === 'matambre') return Math.max(c.thickness * Math.pow(Math.min(1.25, t / c.thickness), 0.6), c.thickness * 0.5 * smooth(0.0, 0.010, o)) * (0.58 + 0.42 * smooth(0.0, 0.10, o));   // the flank thins toward its edges instead of ending in a wall
+  if (c.kind === 'vacio' || c.kind === 'matambre') return Math.max(c.thickness * Math.pow(Math.min(1.25, t / c.thickness), 0.6), c.thickness * 0.5 * smooth(0.0, 0.010, o)) * (0.42 + 0.58 * smooth(0.0, 0.14, o));   // the flank thins toward its edges instead of ending in a wall
   // a sweetbread is a bunch of small lobules: creased between them, swollen in the middle of each
   if (c.kind === 'molleja') { const n = fbm3(u * 19, v * 13, 2.1, 3, c.seed + 31), m = fbm3(u * 41, v * 29, 5.7, 2, c.seed + 37); return t * (0.80 + 0.30 * (1 - Math.abs(2 * n - 1)) + 0.10 * m); }
   return t;
