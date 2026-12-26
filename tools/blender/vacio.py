@@ -31,7 +31,7 @@ def shape(u, v, side, detail):
     x = u * W * hw * wob + 0.035 * math.sin(v * 3.1) * W
     z = v * H
     # the sheet sags and folds a little under its own weight
-    y = 0.035 * (2 * u) ** 2 * W + 0.010 * noise.noise(Vector((z * 3.5, 2.2, 0.1))) + 0.006 * noise.noise(Vector((x * 9, z * 4, 8.0)))
+    y = 0.05 * (2 * u) ** 2 * W + 0.018 * noise.noise(Vector((z * 3.0, 2.2, 0.1))) + 0.010 * noise.noise(Vector((x * 4, z * 5, 1.7))) + 0.006 * noise.noise(Vector((x * 9, z * 4, 8.0)))
     edge = max(0.0, 1 - max(abs(2 * u), abs(2 * v) ** 1.6) ** 5)
     h = 0.5 * T * edge ** 0.6 * (0.75 + 0.25 * sm(0.4, -0.3, v)) + 0.0025
     lump = noise.noise(Vector((x * 8, z * 5, 3.1))) * 0.0035 + noise.noise(Vector((x * 20, z * 12, 7.7))) * 0.0014
@@ -42,15 +42,17 @@ def shape(u, v, side, detail):
         g = noise.noise(Vector((x * 70, z * 5, 2.4))) * 0.5 + noise.noise(Vector((x * 170, z * 11, 6.0))) * 0.25
         meat = mix((0.46, 0.068, 0.058), (0.56, 0.095, 0.075), 0.5 + g)
         meat = mix(meat, (0.30, 0.050, 0.045), 0.55 * (1 - edge) ** 1.5)            # the thin edges dry and darken first
-        # fat: a lip that wraps round from the cap along one side, and long veins between the muscles
-        lip = sm(0.38, 0.49, u + 0.05 * noise.noise(Vector((z * 6, 0.5, 3.0))))
-        vein = sm(0.62, 0.85, noise.noise(Vector((x * 9, z * 2.6, 6.2))) + 0.45) * 0.85
-        fat = max(lip, vein * (1 - lip))
-        c = mix(meat, (0.82, 0.70, 0.56), fat)
+        # fat: a rim of it all round the edge (wider on the cap side), a thin film in patches that lets the red through,
+        # and a few seams between the muscles
+        rimfat = sm(0.62, 0.95, (1 - edge) + 0.18 * noise.noise(Vector((x * 11, z * 7, 3.0))) + 0.10 * u)
+        film = sm(0.40, 0.80, noise.noise(Vector((x * 22, z * 3.0, 6.2))) + 0.08 * noise.noise(Vector((x * 70, z * 12, 1.0)))) * 0.38   # thin membrane streaks along the grain
+        seam = sm(0.62, 0.90, noise.noise(Vector((x * 13, z * 2.5, 8.8))) + 0.5) * 0.6
+        fat = max(rimfat, film, seam * (1 - film))
+        c = mix(meat, (0.84, 0.72, 0.58), fat)
         # silver skin: thin pearly streaks along the grain
         sil = sm(0.25, 0.55, noise.noise(Vector((x * 16, z * 2.2, 9.0))))
-        c = mix(c, (0.70, 0.58, 0.58), 0.55 * sil * (1 - fat))
-        d = h + lump * 0.6 + fib + 0.0015 * fat
+        c = mix(c, (0.70, 0.58, 0.58), 0.45 * sil * (1 - fat))
+        d = h + lump * 0.8 + fib + 0.0035 * fat + 0.003 * rimfat
     else:
         fatk = max(0.0, min(1.0, 0.75 + noise.noise(Vector((x * 6, z * 4, 4.4))) * 1.6))
         c = mix((0.45, 0.07, 0.058), (0.82, 0.70, 0.54), fatk)
