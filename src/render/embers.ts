@@ -41,7 +41,7 @@ export class EmberBed {
     const p = positionGeometry.mul(0.17).add(vec3(seed.mul(3.1), seed.mul(7.7), seed.mul(1.3)));
     const a = texture3D(vol, p), b = texture3D(vol, p.mul(vec3(1.3, 3.4, 3.4)).add(0.37)), c = texture3D(vol, p.mul(4.1)), d = texture3D(vol, p.mul(vec3(5, 11, 11)).add(0.71));
     // cracks: borders of worley cells, mostly along the grain, on some faces only
-    const up = normalWorld.y, crack = smoothstep(0.11, 0.014, b.b.add(c.r.sub(0.5).mul(0.10))).mul(smoothstep(0.30, 0.52, a.a)).mul(mix(float(1), 0.3, smoothstep(0.35, 0.9, up))).toVar();   // the ash skin on top hides most cracks; they open on the flanks
+    const up = normalWorld.y, cq = b.b.add(c.r.sub(0.5).mul(0.10)), fw = cq.fwidth(), crack = mix(float(0.10), smoothstep(float(0.11).add(fw), float(0.014), cq), smoothstep(0.12, 0.035, fw)).mul(smoothstep(0.30, 0.52, a.a)).mul(mix(float(1), 0.3, smoothstep(0.35, 0.9, up))).toVar();   // the ash skin on top hides most cracks; they open on the flanks. Cracks finer than a pixel fade to their average glow, so the bed does not sparkle
     const flick = texture3D(vol, vec3(seed.mul(5), this.time.mul(0.10), seed)).r.sub(0.5).mul(0.22).add(texture3D(vol, vec3(positionWorld.x.mul(1.7), this.time.mul(0.23), positionWorld.z.mul(1.7))).a.sub(0.5).mul(0.24));
     // A coal glows where it faces other coals: down in the gaps, underneath and inside its cracks. What looks at the sky loses heat, greys over and goes dark.
     const depth = attribute('iTop', 'float').sub(positionWorld.y).div(0.024).clamp(0, 1.2), cavity = smoothstep(0.12, 0.90, depth.mul(0.62).add(up.negate().mul(0.5).add(0.5).pow(1.5).mul(0.50)).add(c.r.sub(0.5).mul(0.28))).toVar();
