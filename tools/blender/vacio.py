@@ -108,7 +108,7 @@ hi.data.materials.append(mat)
 # low poly: unwrap and give it images to bake into
 bpy.context.view_layer.objects.active = lo; lo.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01)
+bpy.ops.uv.smart_project(angle_limit=math.radians(85), island_margin=0.015)
 bpy.ops.object.mode_set(mode='OBJECT')
 S = 1024
 lm = bpy.data.materials.new('lo'); lm.use_nodes = True; lo.data.materials.append(lm)
@@ -125,7 +125,7 @@ def bake(kind, img, **kw):
     sc.render.bake.use_selected_to_active = True
     sc.render.bake.cage_extrusion = 0.02
     sc.render.bake.max_ray_distance = 0.04
-    sc.render.bake.margin = 8
+    sc.render.bake.margin = 16
     bpy.ops.object.bake(type=kind, **kw)
 bake('DIFFUSE', imgs['color'], pass_filter={'COLOR'})
 bake('NORMAL', imgs['normal'], normal_space='OBJECT')

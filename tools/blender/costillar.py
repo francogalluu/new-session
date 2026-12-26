@@ -19,18 +19,27 @@ RIBS = 9
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
+def sm(a, b, t):
+    t = max(0.0, min(1.0, (t - a) / (b - a))); return t * t * (3 - 2 * t)
+
+def mix(c0, c1, k):
+    return [c0[j] * (1 - k) + c1[j] * k for j in range(3)]
+
 def rib_z(i):                         # rib centres, top to bottom (Blender z is up)
     return 0.33 - i * (0.66 / (RIBS - 1))
 
 def shape(u, v, side, detail):
     """u,v in -0.5..0.5 across the width and height; side +1 bone side (toward viewer, Blender -y), -1 fat side.
     Returns (x, y, z) in Blender axes and a colour."""
-    taper = 1 - 0.22 * max(0.0, v)
-    # irregular outline: the flank edge wanders, the first and last ribs round the corners off (same on both faces)
-    wob = 1 + 0.07 * noise.noise(Vector((v * 5.0, 1.7, 0.3))) + 0.025 * noise.noise(Vector((v * 17.0, 4.1, 0.9)))
+    taper = 1 - 0.16 * max(0.0, v)
+    # outline: the left edge is where the butcher sawed through the ribs (straight, a little stepped); the right edge is the
+    # thin flank meat, ragged and uneven. Top and bottom follow the first and last rib.
+    rag = 0.10 * noise.noise(Vector((v * 3.5, 1.7, 0.3))) + 0.05 * noise.noise(Vector((v * 13.0, 4.1, 0.9))) + 0.025 * noise.noise(Vector((v * 40.0, 2.2, 7.0)))
+    saw = 0.012 * noise.noise(Vector((v * 6.0, 8.8, 0.2)))
     av = abs(v)
-    corner = math.sqrt(max(0.0, 1 - ((av - 0.40) / 0.105) ** 2)) if av > 0.40 else 1.0
-    x = u * W * taper * wob * (0.35 + 0.65 * corner) if u < 0 else u * W * taper * wob * (0.55 + 0.45 * corner)
+    top = 1 - sm(0.43, 0.5, av) * (0.25 + 0.75 * max(0.0, u + 0.5))   # the end ribs are shorter toward the flank side
+    wr = sm(-0.05, 0.5, u)                     # blend the two edges smoothly, so the sheet never folds where they meet
+    x = (u * W + rag * W * wr + saw * (1 - wr)) * taper * (1 - wr + wr * top)
     z = v * H
     bend = 0.55 * u * u * W                           # the rack curls round the ribs
     y = bend + 0.03 * math.cos(v * 2.6)
@@ -41,7 +50,7 @@ def shape(u, v, side, detail):
     near = 1.0
     for i in range(RIBS):
         dz = (z - rib_z(i) + 0.10 * (u + 0.2) ** 2 + 0.006 * noise.noise(Vector((x * 8, i * 3.3, 1.0)))) / 0.021   # flat bones about 3 cm wide, a little crooked
-        k = math.exp(-dz * dz)
+        k = sm(0.95, 0.50, abs(dz))   # flat bone with a rounded edge, not a soft bump
         rib = max(rib, k)
         near = min(near, abs(dz))
     lump = noise.noise(Vector((x * 9, z * 7, 3.1))) * 0.004 + noise.noise(Vector((x * 22, z * 18, 7.7))) * 0.0018
@@ -49,17 +58,19 @@ def shape(u, v, side, detail):
     if detail:
         fib = noise.noise(Vector((x * 160, z * 18, 1.3))) * 0.0006 + noise.noise(Vector((x * 420, z * 60, 5.5))) * 0.00025
     if side > 0:
-        d = h + rib * 0.009 * edge + lump * 0.6 + fib
-        # colour: silver membrane over bone, red meat between the ribs, pale sawn ends at the left edge
-        meat = (0.50, 0.075, 0.062)
-        bone_m = (0.80, 0.66, 0.58)
-        kb = (0.50 + 0.38 * noise.noise(Vector((x * 7, z * 3, 12.0)))) * rib ** 1.3   # the membrane and meat cover the bone in places                                   # the bone shows pale through the membrane
-        c = [meat[j] * (1 - kb) + bone_m[j] * kb for j in range(3)]
-        # seams of fat toward the thin flank side and in patches between the ribs
-        fat = max(0.0, min(1.0, (noise.noise(Vector((x * 14, z * 9, 6.2))) + 0.35 * (u + 0.1) - 0.15) * 3.0)) * (1 - kb)
-        c = [c[j] * (1 - fat) + (0.80, 0.66, 0.52)[j] * fat for j in range(3)]
-        sil = max(0.0, noise.noise(Vector((x * 30, z * 6, 9.0))))
-        c = [c[j] * (1 - 0.35 * sil) + (0.66, 0.50, 0.47)[j] * 0.35 * sil for j in range(3)]
+        d = h + rib * 0.006 * edge - (1 - rib) * 0.003 * edge + lump * 0.5 + fib
+        # colour: pearly membrane over the bone, dark red meat between the ribs with its grain running along them
+        grain = noise.noise(Vector((x * 14, z * 150, 1.1))) * 0.5 + noise.noise(Vector((x * 30, z * 380, 2.9))) * 0.3
+        meat = mix((0.40, 0.055, 0.048), (0.52, 0.085, 0.066), 0.5 + grain)
+        bone_m = mix((0.74, 0.56, 0.52), (0.84, 0.72, 0.66), 0.5 + 0.6 * noise.noise(Vector((x * 40, z * 9, 3.3))))
+        kb = rib * (0.62 + 0.22 * noise.noise(Vector((x * 6, z * 2, 12.0))))
+        c = mix(meat, bone_m, kb)
+        # fat lies along the thin flank edge and in thin seams that follow the ribs, never in round blobs
+        seam = sm(0.45, 0.85, noise.noise(Vector((x * 4, z * 60, 6.2))) + 0.45) * (1 - kb) * 0.7
+        flankfat = sm(0.18, 0.42, u + 0.06 * noise.noise(Vector((z * 8, 0.5, 3.0))))
+        fat = max(seam, flankfat * 0.9)
+        c = mix(c, mix((0.80, 0.66, 0.50), (0.88, 0.78, 0.64), 0.5 + grain), fat)
+        d += 0.002 * fat
     else:
         d = h + lump + fib * 1.5 + 0.004 * max(0.0, noise.noise(Vector((x * 6, z * 4, 2.0))))
         fatk = max(0.0, min(1.0, 0.65 + noise.noise(Vector((x * 7, z * 5, 4.4))) * 1.6))
@@ -124,7 +135,7 @@ hi.data.materials.append(mat)
 # low poly: unwrap and give it images to bake into
 bpy.context.view_layer.objects.active = lo; lo.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01)
+bpy.ops.uv.smart_project(angle_limit=math.radians(85), island_margin=0.015)
 bpy.ops.object.mode_set(mode='OBJECT')
 S = 1024
 lm = bpy.data.materials.new('lo'); lm.use_nodes = True; lo.data.materials.append(lm)
@@ -139,9 +150,9 @@ def bake(kind, img, **kw):
     node.image = img
     bpy.ops.object.select_all(action='DESELECT'); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
     sc.render.bake.use_selected_to_active = True
-    sc.render.bake.cage_extrusion = 0.02
-    sc.render.bake.max_ray_distance = 0.04
-    sc.render.bake.margin = 8
+    sc.render.bake.cage_extrusion = 0.03
+    sc.render.bake.max_ray_distance = 0.06
+    sc.render.bake.margin = 16
     bpy.ops.object.bake(type=kind, **kw)
 bake('DIFFUSE', imgs['color'], pass_filter={'COLOR'})
 bake('NORMAL', imgs['normal'], normal_space='OBJECT')
