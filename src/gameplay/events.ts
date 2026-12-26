@@ -41,6 +41,8 @@ export class EventDirector {
     this.start(can[this.rng.int(can.length)]!, S);
   }
   start(k: EventKind, S: Stage): void { this.active = k; this.last = k; this.t = 0; this.phase = 0; this.hits = 0; this.puffT = 0; this.log.push(k); this.lastLost = false; if (k === 'rueda') this.beginRoll(S); else if (k === 'manoteo') this.beginGrab(S); else if (k === 'pelota') this.beginBall(S); else if (k === 'llovizna') this.beginRain(S); else this.beginSmoke(S); }
+  /** Ends whatever is running, from outside (the meal is served). */
+  stop(): void { if (this.active) this.end(); }
   private end(): void { this.active = null; this.target = null; this.ball.visible = false; const [a, b] = PACE[this.level].gap; this.next = a + (b - a) * this.rng.next(); }
   private possible(k: EventKind, S: Stage): boolean {
     if (this.losses >= 2 && (k === 'rueda' || k === 'manoteo')) return false; if (k === 'rueda') return !S.tableView && this.rollers(S).length > 0; if (k === 'manoteo') return this.tasty(S).length > 0 && S.cuts.length > 2; if (k === 'llovizna') return !this.log.includes('llovizna') && S.cuts.some((c) => c.pose.place === 'parrilla'); return !S.tableView;

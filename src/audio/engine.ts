@@ -276,7 +276,6 @@ export class AudioEngine {
     if (name === 'aplauso') { this.lastShot.aplauso = -9; this.fire('aplauso', X - 1.7, Y, Z + 0.4, strength * 0.8, t + 0.12); }
   }
 
-  /** Backyard ambience level, 0..1 (the harness solos the food with 0). */
   /**
    * A line of dialogue as a murmur: one voiced syllable per vowel of the text, through that vowel's two formants, in the speaker's own voice.
    * Nobody hears words, everybody hears who is talking and whether it is a question.
@@ -284,7 +283,7 @@ export class AudioEngine {
   mumble(who: string, text: string, t = this.ctx.currentTime + 0.02): void {
     const v = VOICES[who]; if (!v) return; const ctx = this.ctx, r = new Rng(text.length * 131 + text.charCodeAt(0));
     const vow = (text.toLowerCase().normalize('NFD').replace(/[^aeiou?!.,]/g, '').match(/[aeiou][?!.,]?/g) ?? []).slice(0, 16), ask = /\?\s*$/.test(text), shout = /!/.test(text);
-    const out = ctx.createGain(); out.gain.value = db(v.gain + (shout ? 3 : 0)); const lp = ctx.createBiquadFilter(); lp.frequency.value = 4200; lp.Q.value = 0.5; out.connect(lp).connect(this.dry); const w = ctx.createGain(); w.gain.value = 0.12; lp.connect(w).connect(this.wet);
+    if (this.lastMumble) { this.lastMumble.gain.cancelScheduledValues(t); this.lastMumble.gain.setTargetAtTime(0, t, 0.04); } const out = ctx.createGain(); out.gain.value = db(v.gain + (shout ? 3 : 0)); this.lastMumble = out; const lp = ctx.createBiquadFilter(); lp.frequency.value = 4200; lp.Q.value = 0.5; out.connect(lp).connect(this.dry); const w = ctx.createGain(); w.gain.value = 0.12; lp.connect(w).connect(this.wet);
     let at = t; vow.forEach((x, i) => {
       const k = i / Math.max(1, vow.length - 1), d = (0.75 + 0.5 * r.next()) / v.rate, f = v.f0 * (1 + 0.10 * (r.next() - 0.5)) * (ask && k > 0.75 ? 1 + 0.35 * (k - 0.75) * 4 : 1 - 0.12 * k) * (shout ? 1.12 : 1), [f1, f2] = FORMANT[x[0] as keyof typeof FORMANT];
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * (0.97 + 0.06 * r.next()), at + d); if (v.wobble) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = f * v.wobble; l.connect(lg).connect(o.frequency); l.start(at); l.stop(at + d + 0.05); }
@@ -293,12 +292,13 @@ export class AudioEngine {
       o.start(at); o.stop(at + d + 0.2); at += d + (/[.,]/.test(x) ? 0.16 : /[?!]/.test(x) ? 0.1 : 0.012);
     });
   }
-  private rainG: GainNode | null = null;
+  private rainG: GainNode | null = null; private lastMumble: GainNode | null = null;
   /** Drizzle level 0..1; the sound is made the first time it is asked for. */
   setRain(k: number, t = this.ctx.currentTime): void {
     if (!this.rainG) { if (k <= 0) return; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.frequency.value = A.LEAF_SR * 0.42; this.loop(this.buffer(A.llovizna(new Rng(31), 8.3), A.LEAF_SR), 0).connect(lp).connect(g).connect(this.yard); this.rainG = g; }
     this.rainG.gain.setTargetAtTime(clamp(k) * 0.35, t, 1.5);
   }
+  /** Backyard ambience level, 0..1 (the harness solos the food with 0). */
   setAmbience(v: number, t = this.ctx.currentTime): void { for (const g of [this.yard, this.yardWet]) g.gain.setTargetAtTime(YARD * clamp(v) ** 2, t, 0.05); }
 
   /** Voices alive now; for the debug overlay and the leak test. */

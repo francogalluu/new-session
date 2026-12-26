@@ -53,7 +53,9 @@ export class Game {
   }
   // ------------------------------------------------------------ input
   private off = new AbortController();
-  dispose(): void { this.off.abort(); this.service?.dispose(); for (const c of this.gone) c.view.group.visible = true; const b = this.v.scene.getObjectByName('pelota'); if (b) b.visible = false; }
+  /** Drizzle level 0..1 everywhere it shows: streaks, cloud, grade, sound and the coals. */
+  private setRain(k: number): void { this.v.vfx.rain = k; (this.v.overcast as unknown as { value: number }).value = k; (this.v.post.gloom as unknown as { value: number }).value = k; if (Math.abs(k - this.rainSent) > 0.03 || (k === 0 && this.rainSent !== 0)) { this.rainSent = k; this.audio?.setRain(k); this.sim.send({ t: 'rain', k }); } }
+  dispose(): void { this.rainSent = 1; this.setRain(0); this.off.abort(); this.service?.dispose(); for (const c of this.gone) c.view.group.visible = true; const b = this.v.scene.getObjectByName('pelota'); if (b) b.visible = false; }
   bind(el: HTMLElement): void {
     const signal = this.off.signal, O = { signal };
     window.addEventListener('pointermove', (e) => this.pointer(e, el), O); // also over the HUD, or the view would freeze next to the tools
@@ -159,7 +161,7 @@ export class Game {
     this.hud.clearLines(); const L = c.spec.length; c.cutX = clamp((h.u - 0.5) * L, -0.27 * L, 0.29 * L); c.rested = this.sim.latest.simTime - c.restStart; this.last = c; this.act('cut'); this.audio?.play('cuchillo', c.sx.x, BOARD.y, c.sz.x, 1); c.open = 0; this.cutT = 0;
     void this.sim.vox(c.id).then((x) => { if (c.cutX === null) return; c.view.setVox(x); c.view.setCut(c.cutX); this.rig.shot = 'corte'; });
   }
-  serve(): void { if (this.phase === 'final') return; const t = this.sim.latest.simTime; for (const c of this.cuts) if (c.cooked && c.cutX === null) c.rested = t - c.restStart; if (this.held) this.drop(); this.phase = 'final'; this.finalT = -1; this.hud.serve(false); this.hud.status([]); this.hud.piece(null); this.hint(null); this.noteT = -1;
+  serve(): void { if (this.phase === 'final') return; if (this.events?.active === 'llovizna') this.events.stop(); this.setRain(0); const t = this.sim.latest.simTime; for (const c of this.cuts) if (c.cooked && c.cutX === null) c.rested = t - c.restStart; if (this.held) this.drop(); this.phase = 'final'; this.finalT = -1; this.hud.serve(false); this.hud.status([]); this.hud.piece(null); this.hint(null); this.noteT = -1;
     // everything cooked gets arranged on the board; whatever is still on the fire stays there
     const o: Cut[] = []; for (const c of [...this.cuts].filter((q) => q.cooked && q.pose.place === 'tabla').sort((a, b) => b.spec.massKg - a.spec.massKg)) { const at = freeSpot(c, clamp(c.sx.x, ON_BOARD.x0, ON_BOARD.x1), c.sz.x, c.pose.yaw, o, ON_BOARD, 0.55, 0.03) ?? { x: BOARD.x + ((o.length % 3) - 1) * 0.08, z: BOARD.z, yaw: c.pose.yaw }; Object.assign(c.pose, at); c.base = stackHeight(c, o); o.push(c); }
     this.service = new Service(this.v, this.hud, this.rig, o, this.audio, this.seed); this.hud.setServing(true); }
@@ -168,7 +170,7 @@ export class Game {
   events: EventDirector | null = null; readonly gone: Cut[] = [];
   private trouble(dt: number): void {
     if (this.paused || !this.playing || !this.started) return; this.events ??= new EventDirector(this.seed, (['facil', 'normal', 'dificil'] as const).find((d) => d === this.hud.settings.dificultad) ?? 'normal', this.v);
-    const S: Stage = { view: this.v, hud: this.hud, rig: this.rig, audio: this.audio, cuts: this.cuts, held: this.held, grillY: FIREBOX.floorY + this.gh.x, tableView: this.view3 === 'tabla', lose: (c, who) => this.lose(c, who), nudge: (c) => this.sendPose(c, c.pose.place), note: (t) => this.note(t), rain: (k) => { this.v.vfx.rain = k; (this.v.overcast as unknown as { value: number }).value = k; (this.v.post.gloom as unknown as { value: number }).value = k; if (Math.abs(k - this.rainSent) > 0.03 || (k === 0 && this.rainSent !== 0)) { this.rainSent = k; this.audio?.setRain(k); this.sim.send({ t: 'rain', k }); } } };
+    const S: Stage = { view: this.v, hud: this.hud, rig: this.rig, audio: this.audio, cuts: this.cuts, held: this.held, grillY: FIREBOX.floorY + this.gh.x, tableView: this.view3 === 'tabla', lose: (c, who) => this.lose(c, who), nudge: (c) => this.sendPose(c, c.pose.place), note: (t) => this.note(t), rain: (k) => this.setRain(k) };
     this.events.update(dt, S, true, !this.flaring && !this.queueFlip.length && this.cuts.every((c) => c.flipT < 0));
   }
   /** Chorizos that went to the table early, in bread: they still count in the verdict, and the family waits better. */
@@ -257,7 +259,7 @@ export class Game {
     this.hx.to(tx, dt); this.hz.to(tz, dt); const raised = held ? 0.10 : this.down ? 0 : 0.05; this.hy.to(planeY + raised, dt);
     if (held) { held.sx.to(this.hx.x + this.grab.x, dt); held.sz.to(this.hz.x + this.grab.y, dt); held.pose.place = held.sx.x > EDGE ? 'tabla' : 'parrilla'; this.heldT += dt; held.lift.to(this.heldT < 0.13 ? 0.002 : 0.085, dt);
       // the tongs slip on a heavy piece swung fast: it falls back where it is, once a game at most, after a first warning wobble
-      { const kg = held.spec.massKg, sp = Math.hypot(this.hx.v, this.hz.v); if (kg > 0.75 && this.heldT > 0.4 && this.slips < 2 && this.hud.settings.dificultad !== 'facil') { this.slipA = sp > 1.0 + 0.5 / kg ? this.slipA + dt : Math.max(0, this.slipA - dt * 2); if (this.slipA > 0.12 && this.slips === 0) { this.slips = 1; held.squash.v += 1.6; this.audio?.play('tenazas', held.sx.x, 1, held.sz.x, 0.5); this.note('Ojo, se resbala de la pinza: con las piezas pesadas, más despacio.'); } else if (this.slipA > 0.35 && this.slips === 1) { this.slips = 2; this.slipA = 0; this.note(`Se te resbaló ${the(held.kind)} de la pinza.`); const h0 = held; queueMicrotask(() => { if (this.held === h0) this.drop(); }); } } }
+      { const kg = held.spec.massKg, sp = Math.hypot(this.hx.v, this.hz.v); if (kg > 0.75 && this.heldT > 0.4 && this.slips < 2 && this.hud.settings.dificultad !== 'facil') { this.slipA = sp > 1.0 + 0.5 / kg ? this.slipA + dt : Math.max(0, this.slipA - dt * 2); if (this.slipA > 0.12 && this.slips === 0) { this.slips = 1; this.slipA = -0.6; held.squash.v += 1.6; this.audio?.play('tenazas', held.sx.x, 1, held.sz.x, 0.5); this.note('Ojo, se resbala de la pinza: con las piezas pesadas, más despacio.'); } else if (this.slipA > 0.35 && this.slips === 1) { this.slips = 2; this.slipA = 0; this.note(`Se te resbaló ${the(held.kind)} de la pinza.`); const h0 = held; queueMicrotask(() => { if (this.held === h0) this.drop(); }); } } }
       // carrying it to the edge of the screen walks you over to the board, or back to the grill
       const side = this.view3 !== 'tabla' ? (this.mx > 0.72 ? 1 : 0) : this.mx < -0.62 ? -1 : 0; this.edgeT = side ? this.edgeT + dt : 0; if (this.edgeT > 0.22) { this.edgeT = 0; this.setView(side > 0 ? 'tabla' : 'parrilla'); } }
     if (play) this.hover = held ?? this.pick(0.02)?.c ?? null; else this.hover = null;
@@ -284,7 +286,7 @@ export class Game {
     const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; if (this.applauseT >= 0) this.applauseT += dt;
     V.yard.setFernet(1 - clamp(this.realT / 1800));   // the cook's own glass: the afternoon, without a clock
     // the picada goes as they wait: most of it inside the first few minutes, the last cube sits there
-    { const pk = (this.picada ??= V.scene.getObjectByName('picada') ?? null), left = 1 - clamp((this.realT * this.table.hurry) / 420) * 0.92; if (pk) for (const o of pk.children) if (o instanceof THREE.InstancedMesh) o.count = Math.max(1, Math.ceil((o.userData.n as number) * left)); }
+    { const pk = this.picada === undefined ? (this.picada = V.scene.getObjectByName('picada') ?? null) : this.picada, left = 1 - clamp((this.realT * this.table.hurry) / 420) * 0.92; if (pk) for (const o of pk.children) if (o instanceof THREE.InstancedMesh) o.count = Math.max(1, Math.ceil((o.userData.n as number) * left)); }
     const mood = S0 ? 0.6 : 0.62 - 0.5 * this.hunger; F.mood ??= {}; for (const id of Object.keys(NAMES) as CharacterId[]) if (id !== 'pancho') (F.mood as Record<string, number>)[id] = mood;
     if (this.service) { const S = this.service; S.walk = this.down || this.keys.has('w') || this.keys.has('arrowup'); if (!this.paused) S.update(dt, this.mx, this.my); if (S.state === 'listo' && this.finalT < 0 && !S.done) { S.done = true; this.finalT = 0; } }
     if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const v = withService(makeFeast([...this.cuts, ...this.choris], { target: this.table.target, hurry: this.table.hurry, realSeconds: Math.max(0, this.realT - Math.min(240, 130 * this.choris.length)), flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), this.service, this.gone.length); this.hud.verdict(this.onVerdict(v)); if (v.applause) { this.audio?.play('aplauso'); this.applauseT = 0; } } }
