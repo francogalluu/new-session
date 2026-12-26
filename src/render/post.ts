@@ -42,7 +42,10 @@ export class Post {
       this.scenePass.contextNode = ctx;
     } else {
     this.aoNode = ao(depth, nrm, camera); this.aoNode.resolutionScale = 0.5; this.aoNode.radius.value = 0.14; this.aoNode.thickness.value = 0.10; this.aoNode.samples.value = 8; this.aoNode.useTemporalFiltering = true; this.aoNode.scale.value = 1.5;
-    this.scenePass.contextNode = builtinAOContext(this.aoNode.getTextureNode().sample(screenUV).r);
+    let ctx: N = builtinAOContext(this.aoNode.getTextureNode().sample(screenUV).r);
+    // medium keeps the contact shadow too, cheaper: the meat sits on the bars instead of floating over them
+    if (sun && this.q === 'media') { const c = sss(depth, camera, sun) as N; c.maxDistance.value = 0.05; c.thickness.value = 0.008; c.quality.value = 0.3; c.resolutionScale = 0.5; c.useTemporalFiltering = true; ctx = tsl.builtinShadowContext(c.getTextureNode().sample(screenUV).r, sun, ctx); }
+    this.scenePass.contextNode = ctx;
     }
     const beauty = this.scenePass.getTextureNode('output'), aa = traa(beauty, depth, vel, camera), aaTex = convertToTexture(aa);
     this.vfxPass = pass(vfx, camera, { depthBuffer: false }); this.vfxPass.setResolutionScale(this.q === 'alta' ? 0.75 : this.q === 'media' ? 0.66 : 0.5); const fx = this.vfxPass.getTextureNode('output');
