@@ -121,7 +121,7 @@ export function lid(f: Face, dir: 1 | -1, side: 1 | -1, q: number): Net & { rim:
 /** Elevation of the lid edge at azimuth a (0 = straight ahead, + = outward). */
 export function lidEdge(f: Face, dir: 1 | -1, a: number): number {
   const i = -1.12, o = 1.06, t = clamp((a - i) / (o - i)), old = ss(0.55, 1, f.age), arch = Math.pow(Math.sin(Math.PI * Math.pow(t, dir > 0 ? 0.88 : 1.18)), dir > 0 ? 0.72 : 0.80);
-  return f.tilt * Math.sin(a) * 1.6 + dir * arch * (dir > 0 ? 0.34 * f.open - 0.05 * old : 0.40 - 0.10 * f.smile) - 0.05;
+  return f.tilt * Math.sin(a) * 1.6 + dir * arch * (dir > 0 ? 0.385 * f.open - 0.05 * old : 0.40 - 0.10 * f.smile) - 0.05;
 }
 /** Dark fringe on the lid edge. */
 export function lashes(f: Face, side: 1 | -1, L: number): Net {
