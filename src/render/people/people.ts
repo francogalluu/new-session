@@ -5,7 +5,8 @@ import { TABLE } from '../../config/layout';
 import { CAST, type PersonId } from './cast';
 import { MATS, buildPerson, layout, type Layout, type MatId, type Parts } from './build';
 import { DOG_BONES, DOG_P, buildDog } from './dog';
-import { BONES } from './figure';
+import { B, BONES } from './figure';
+import { Avatar } from './avatar';
 import { DogRig, PersonRig, type Scene } from './rig';
 const { attribute, texture, vec2, vec3, float, mix, smoothstep, normalWorld, positionGeometry, normalGeometry, abs, fract, sin, floor, max, faceDirection } = tsl;
 
@@ -76,7 +77,13 @@ export class People {
   private sc: Scene = { speaking: null, plates: {}, look: new THREE.Vector3(-2.3, 1.1, 2.6), mood: {}, heads: {}, clap: 0 };
   update(dt: number, t: number, s: PeopleState): void {
     const c = this.sc; c.speaking = s.speaking; c.plates = s.plates; c.mood = s.mood ?? {}; c.clap = s.clap ?? 0; if (s.look) c.look.copy(s.look).applyMatrix4(this.table); for (const r of this.rigs) c.heads[r.L.c.id] = r.eyes;
-    const h = Math.min(dt, 0.1); for (const r of this.rigs) r.update(h, t, c); this.dog?.update(h, t, c);
+    const h = Math.min(dt, 0.1); for (const r of this.rigs) r.update(h, t, c); this.dog?.update(h, t, c); for (const v of this.avatars) v.a.drive(v.rig);
   }
-  dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const k of MATS) this.mats[k].dispose(); this.skeleton.dispose(); this.root.removeFromParent(); }
+  private avatars: { rig: PersonRig; a: Avatar }[] = [];
+  /** Dress a guest in a scanned avatar; the sculpted body stays as the rig and for what the hand holds. */
+  async wear(id: PersonId, url: string): Promise<void> {
+    const rig = this.rigs.find((r) => r.L.c.id === id); if (!rig) return; const a = await Avatar.load(url, rig.L);
+    for (const m of a.mesh) this.root.add(m); rig.hidden = true; rig.keep = [B.prop, B.fork]; this.avatars.push({ rig, a }); a.drive(rig);
+  }
+  dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const v of this.avatars) for (const m of v.a.mesh) m.geometry.dispose(); for (const k of MATS) this.mats[k].dispose(); this.skeleton.dispose(); this.root.removeFromParent(); }
 }

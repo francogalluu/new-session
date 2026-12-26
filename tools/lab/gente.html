@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import * as T from 'three/tsl';
 import { People } from '/src/render/people/people.ts';
+import { wearAvatars } from '/src/render/view.ts';
 import { Materials } from '/src/render/materials.ts';
 import { makeNoise } from '/src/render/noise.ts';
 import { EmberLight, SUN_DIR } from '/src/render/lighting.ts';
@@ -18,7 +19,7 @@ s.background = new THREE.Color(0.10, 0.12, 0.07);
 const L = new THREE.DirectionalLight(new THREE.Color(1, 0.80, 0.585), 6.2), at = new THREE.Vector3(TABLE.x, 0.7, TABLE.z), sunAt = (v) => { L.target.position.copy(v); L.position.copy(SUN_DIR).multiplyScalar(9).add(v); L.target.updateMatrixWorld(); L.updateMatrixWorld(); }; L.position.copy(SUN_DIR).multiplyScalar(9).add(at); L.target.position.copy(at); L.castShadow = true; Object.assign(L.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 16 }); L.shadow.mapSize.setScalar(1024); L.shadow.radius = 3; L.shadow.bias = -0.0004; L.shadow.normalBias = 0.004; s.add(L, L.target);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 130).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: 0x3a4422, roughness: 1 })); ground.receiveShadow = true; s.add(ground);
 const wood = new THREE.MeshStandardNodeMaterial({ color: 0x5a3a22, roughness: 0.7 }), solo = Q.get('solo')?.split(',');
-const pe = await People.create(mats, g('q', 'alta'), undefined, solo); s.add(pe.root); log.push(`${pe.stats.triangles | 0} tri, ${pe.stats.ms | 0} ms`);
+const pe = await People.create(mats, g('q', 'alta'), undefined, solo); s.add(pe.root); if (g('avatar', '1') === '1') await wearAvatars(pe); log.push(`${pe.stats.triangles | 0} tri, ${pe.stats.ms | 0} ms`);
 if (ver === 'mesa' || ver === 'perfil') { const tb = new THREE.Group(); Object.assign(tb.rotation, {}); tb.position.set(TABLE.x, 0, TABLE.z); tb.rotation.y = TABLE.rot; s.add(tb); mats.world = () => wood; tb.add(layTable(mats, 0.7)); for (const [x, z, a] of CHAIRS) { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = a; const b = (w, h, d, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; c.add(o); }; b(0.4, 0.025, 0.4, 0, 0.45, 0); for (const i of [-1, 1]) { b(0.035, 0.45, 0.035, i * 0.17, 0.225, -0.17); b(0.035, 0.92, 0.035, i * 0.17, 0.46, 0.17); } for (const y of [0.62, 0.74, 0.86]) b(0.36, 0.06, 0.018, 0, y, 0.17); tb.add(c); } }
 const cam = new THREE.PerspectiveCamera(+g('fov', 46), W / H, 0.05, 60), P = g('p', '2.42,1.50,-1.12').split(',').map(Number), A = g('a', '3.30,0.90,-2.50').split(',').map(Number);
 const state = { speaking: Q.get('habla'), plates: {}, look: new THREE.Vector3(...P), clap: +(Q.get('aplauso') ?? 0) }, t1 = +g('t', 0); for (let t = 0; t < t1; t += 1 / 30) pe.update(1 / 30, t, state);
