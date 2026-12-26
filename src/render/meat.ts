@@ -233,11 +233,11 @@ export class MeatView {
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.36, 0.96, bn));
     const dryS = smoothstep(0.45, 0.95, brown);
     const brM = lad(cooked, mix(b1M, b1F, fat), mix(b2M, b2F, fat));
-    const mk = smoothstep(0.47, 0.61, mark.add(n3.r.sub(0.5).mul(0.20)).add(n2.r.sub(0.5).mul(0.25)).add(n1.sub(0.5).mul(0.45)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(wall.oneMinus()).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
+    const mk = smoothstep(0.49, 0.60, mark.add(n3.r.sub(0.5).mul(0.16)).add(n2.r.sub(0.5).mul(0.18)).add(n1.sub(0.5).mul(0.28)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(wall.oneMinus()).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
     // the crust blisters: 3-5 mm bubbles, dark in the creases between them
     const bpB = Q.mul(vec2(0.44, 0.25)), bl0 = this.bubbles(bpB.mul(265).add(1.7), 3), bl1 = this.bubbles(bpB.mul(470).add(5.1), 4), blOn = smoothstep(0.30, 0.75, bn).mul(smoothstep(0.42, 0.60, n1.mul(0.5).add(n2.r.mul(0.5)))).toVar();
     const blist = vec4(bl0.xy.mul(bl0.z).add(bl1.xy.mul(bl1.z).mul(0.7)).mul(blOn), 0, mix(float(1), bl0.z.max(bl1.z), blOn.mul(0.75))).toVar();
-    const seared = mix(brM, mix(vec3(0.020, 0.0075, 0.0045), vec3(0.042, 0.0135, 0.006), fat), mk.mul(0.62)).mul(blist.w.mul(0.5).add(0.5)).mul(mix(float(1), 0.42, smoothstep(0.60, 0.72, n2.r.add(n3.r.sub(0.5).mul(0.35))).mul(dryS)));
+    const seared = mix(brM, mix(vec3(0.020, 0.0075, 0.0045), vec3(0.042, 0.0135, 0.006), fat), mk.mul(0.80)).mul(blist.w.mul(0.5).add(0.5)).mul(mix(float(1), 0.42, smoothstep(0.60, 0.72, n2.r.add(n3.r.sub(0.5).mul(0.35))).mul(dryS)));
     const plate = texture(t, Q.mul(vec2(2.1, 1.25)).add(n2.ra.sub(0.5).mul(0.03))).b, chCrack = smoothstep(0.085, 0.020, plate.min(texture(t, Q.mul(vec2(5.2, 3.0)).add(n2.ra.sub(0.5).mul(0.02))).b.add(0.02))).toVar(); const ch = smoothstep(0.18, 0.80, char.add(char.mul(char.oneMinus()).mul(n2.r.sub(0.5).mul(2.2)))).toVar();
     // -------- sawn rib ends and the ridge under the membrane --------
     const bk = sa.b.mul(sa.b).mul(wall).mul(U.bone).toVar(), boneK = smoothstep(0.35, 0.65, bk).toVar(), core = smoothstep(0.08, 0.28, sa.a), spong = smoothstep(0.32, 0.90, sa.a);
