@@ -101,8 +101,8 @@ export interface Grip { pose: PoseName; at: THREE.Vector3; rot: THREE.Euler; }
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
   pinza: { pose: 'pinza', at: new THREE.Vector3(-0.060, 0.002, 0.385), rot: new THREE.Euler(0, 0, Math.PI / 2) },
   cuchillo: { pose: 'puño', at: new THREE.Vector3(-0.110, 0.065, 0.018), rot: new THREE.Euler(-0.860, -1.853, -1.205, 'YXZ') },   // handle along +x: index finger to the blade, back of the hand to the right, forearm behind and above
-  abanico: { pose: 'puño', at: new THREE.Vector3(0.078, -0.21, 0.032), rot: new THREE.Euler(0, Math.PI / 2, -Math.PI / 2, 'YXZ') },
-  pala: { pose: 'puño', at: new THREE.Vector3(1.02, 0.033, 0.076), rot: new THREE.Euler(0, 0, 0) },
+  abanico: { pose: 'puño', at: new THREE.Vector3(0.078, -0.175, 0.032), rot: new THREE.Euler(0, Math.PI / 2, -Math.PI / 2, 'YXZ') },
+  pala: { pose: 'puño', at: new THREE.Vector3(0.80, 0.033, 0.076), rot: new THREE.Euler(0, 0, 0) },
   sal: { pose: 'pizca', at: new THREE.Vector3(0.030, 0.085, 0.078), rot: new THREE.Euler(-0.10, 0.55, 0, 'YXZ') },
   palma: { pose: 'palma', at: new THREE.Vector3(0.02, 0.0, 0.080), rot: new THREE.Euler(0.26, 0.42, 0, 'YXZ') },
 };
