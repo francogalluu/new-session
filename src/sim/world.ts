@@ -140,6 +140,7 @@ export class SimWorld {
       case 'salt': this.unit(m.id)?.meat.salt(m.u, m.v, m.face, m.amount); break;
       case 'rake': this.bed.rake(m.x, m.z, m.dx, m.dz, m.width); break;
       case 'blow': this.bed.blow(m.x, m.z, m.strength); this.fire.blow(m.x, m.z, m.strength); break;
+      case 'rain': this.bed.wet = clamp(m.k, 0, 1); break;
       case 'log': this.fire.addLog(); break;
       case 'paper': this.fire.addPaper(); break;
       case 'kindling': this.fire.addKindling(); break;

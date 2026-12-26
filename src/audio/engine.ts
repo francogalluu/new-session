@@ -270,6 +270,12 @@ export class AudioEngine {
   }
 
   /** Backyard ambience level, 0..1 (the harness solos the food with 0). */
+  private rainG: GainNode | null = null;
+  /** Drizzle level 0..1; the sound is made the first time it is asked for. */
+  setRain(k: number, t = this.ctx.currentTime): void {
+    if (!this.rainG) { if (k <= 0) return; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.frequency.value = A.LEAF_SR * 0.42; this.loop(this.buffer(A.llovizna(new Rng(31), 8.3), A.LEAF_SR), 0).connect(lp).connect(g).connect(this.yard); this.rainG = g; }
+    this.rainG.gain.setTargetAtTime(clamp(k) * 0.55, t, 1.5);
+  }
   setAmbience(v: number, t = this.ctx.currentTime): void { for (const g of [this.yard, this.yardWet]) g.gain.setTargetAtTime(YARD * clamp(v) ** 2, t, 0.05); }
 
   /** Voices alive now; for the debug overlay and the leak test. */

@@ -10,15 +10,15 @@ import type { Cut } from './piece';
 import { NAMES, type CharacterId } from './dialogue/types';
 import { clamp, Rng } from '../shared/rng';
 
-export type EventKind = 'rueda' | 'humo' | 'manoteo' | 'pelota';
+export type EventKind = 'rueda' | 'humo' | 'manoteo' | 'pelota' | 'llovizna';
 /** What an event may touch. The game owns the pieces; events only ask. */
 export interface Stage {
   view: View; hud: Hud; rig: CameraRig; audio: AudioEngine | null; cuts: Cut[]; held: Cut | null; grillY: number; tableView: boolean;
-  lose(c: Cut, who: 'pancho' | 'tincho'): void; nudge(c: Cut): void; note(t: string): void;
+  lose(c: Cut, who: 'pancho' | 'tincho'): void; nudge(c: Cut): void; note(t: string): void; rain(k: number): void;
 }
 interface Pace { first: number; gap: [number, number]; kinds: EventKind[] }
 const PACE: Record<'facil' | 'normal' | 'dificil', Pace> = {
-  facil: { first: 150, gap: [130, 190], kinds: ['humo', 'pelota'] }, normal: { first: 95, gap: [70, 115], kinds: ['humo', 'pelota', 'rueda', 'manoteo'] }, dificil: { first: 60, gap: [42, 75], kinds: ['humo', 'pelota', 'rueda', 'manoteo'] },
+  facil: { first: 150, gap: [130, 190], kinds: ['humo', 'pelota'] }, normal: { first: 95, gap: [70, 115], kinds: ['humo', 'pelota', 'rueda', 'manoteo', 'llovizna'] }, dificil: { first: 60, gap: [42, 75], kinds: ['humo', 'pelota', 'rueda', 'manoteo', 'llovizna'] },
 };
 const BALL_R = 0.105;
 
@@ -40,10 +40,10 @@ export class EventDirector {
     const P = PACE[this.level], can = P.kinds.filter((k) => k !== this.last && this.possible(k, S) && !(this.lastLost && (k === 'rueda' || k === 'manoteo'))); if (!can.length) { this.next = 8; return; }
     this.start(can[this.rng.int(can.length)]!, S);
   }
-  start(k: EventKind, S: Stage): void { this.active = k; this.last = k; this.t = 0; this.phase = 0; this.hits = 0; this.puffT = 0; this.log.push(k); this.lastLost = false; if (k === 'rueda') this.beginRoll(S); else if (k === 'manoteo') this.beginGrab(S); else if (k === 'pelota') this.beginBall(S); else this.beginSmoke(S); }
+  start(k: EventKind, S: Stage): void { this.active = k; this.last = k; this.t = 0; this.phase = 0; this.hits = 0; this.puffT = 0; this.log.push(k); this.lastLost = false; if (k === 'rueda') this.beginRoll(S); else if (k === 'manoteo') this.beginGrab(S); else if (k === 'pelota') this.beginBall(S); else if (k === 'llovizna') this.beginRain(S); else this.beginSmoke(S); }
   private end(): void { this.active = null; this.target = null; this.ball.visible = false; const [a, b] = PACE[this.level].gap; this.next = a + (b - a) * this.rng.next(); }
   private possible(k: EventKind, S: Stage): boolean {
-    if (this.losses >= 2 && (k === 'rueda' || k === 'manoteo')) return false; if (k === 'rueda') return !S.tableView && this.rollers(S).length > 0; if (k === 'manoteo') return this.tasty(S).length > 0 && S.cuts.length > 2; return !S.tableView;
+    if (this.losses >= 2 && (k === 'rueda' || k === 'manoteo')) return false; if (k === 'rueda') return !S.tableView && this.rollers(S).length > 0; if (k === 'manoteo') return this.tasty(S).length > 0 && S.cuts.length > 2; if (k === 'llovizna') return !this.log.includes('llovizna') && S.cuts.some((c) => c.pose.place === 'parrilla'); return !S.tableView;
   }
   private rollers(S: Stage): Cut[] { return S.cuts.filter((c) => c.pose.place === 'parrilla' && (c.kind === 'chorizo' || c.kind === 'morcilla') && c.flipT < 0 && c.grilled > 20 && S.cuts.length > 1 && Math.abs(Math.sin(c.pose.yaw)) < 0.6); }
   private tasty(S: Stage): Cut[] { return S.cuts.filter((c) => c.cooked && c.pose.place === 'tabla' && !INFO[c.kind].beef && c.kind !== 'provoleta'); }
@@ -63,6 +63,12 @@ export class EventDirector {
   private humo(dt: number, S: Stage): void {
     const cam = S.view.camera.position, k = Math.sin(Math.PI * clamp(this.t / 7)); this.puffT -= dt; if (this.puffT < 0) { this.puffT = 0.07; const x = cam.x + this.rng.gauss() * 0.22, y = cam.y - 0.30 + this.rng.gauss() * 0.10, z = cam.z - 0.42 + this.rng.gauss() * 0.10; S.view.vfx.puff(x, y, z, 0.34 * k, 0.16, 0.18, 0.1); }
     S.view.post.sting.value = Math.max(S.view.post.sting.value, 0.10 * k); if (this.t > 7) { this.end(); }
+  }
+  // ---- a passing drizzle: the open coals lose heat for a minute; gathering them and lowering the grill keeps the cooking going
+  private beginRain(S: Stage): void { S.note('Empieza a lloviznar: las brasas pierden calor. Juntalas debajo de la carne y bajá un poco la parrilla.'); this.say(S, 'abuela', '¿Llueve? Traigan la ropa. Y la carne no, que siga.'); }
+  private llovizna(_dt: number, S: Stage): void {
+    const T = 75, k = clamp(this.t / 8) * clamp((T - this.t) / 12); S.rain(k);
+    if (this.t > T) { S.rain(0); this.say(S, 'viejo', 'Paró. Ni se mojó el fuego, mirá.'); this.end(); }
   }
   // ---- somebody "just tasting" from the board
   private beginGrab(S: Stage): void { const l = this.tasty(S); this.target = l[this.rng.int(l.length)]!; S.note('Alguien anda cerca de la tabla. Pegá una mirada (E).'); S.audio?.play('click'); }

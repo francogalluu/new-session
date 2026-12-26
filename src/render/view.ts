@@ -25,6 +25,8 @@ export class View {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 60);
   readonly scene = new THREE.Scene();
   readonly time: N = uniform(0);
+  /** 0..1: a cloud over the sun while it drizzles. */
+  readonly overcast: N = uniform(0);
   noise!: NoiseSet; light!: EmberLight; mats!: Materials; yard!: Backyard; hands!: Hands; embers!: EmberBed; readonly meats = new Map<number, MeatView>(); post!: Post; vfx!: Vfx; sun!: THREE.DirectionalLight; /** The family at the table; null if it could not be built. The game fills `family` with who talks, what is on the plates and where to look. */ people: People | null = null; readonly family: PeopleState = { speaking: null, plates: {}, look: new THREE.Vector3(0.2, 1.1, 0.1) };
   private constructor(readonly renderer: THREE.WebGPURenderer, readonly quality: Quality) {}
 
@@ -42,7 +44,7 @@ export class View {
     v.surroundings();
     v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
-    v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
+    v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh, v.vfx.rainMesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
     return v;
   }
   /** First piece of the run; most debug tools only care about one. */
@@ -65,7 +67,7 @@ export class View {
     const s = new THREE.DirectionalLight(new THREE.Color(1, 0.66, 0.36), 1); s.intensity = 7.2; s.position.copy(SUN_DIR).multiplyScalar(9).add(new THREE.Vector3(0.6, 0.9, -0.2)); s.target.position.set(0.6, 0.9, -0.2); s.castShadow = true;
     const c = s.shadow.camera; c.left = -1.9; c.right = 1.9; c.top = 1.7; c.bottom = -1.7; c.near = 1; c.far = 16; s.shadow.mapSize.setScalar(this.quality === 'baja' ? 1024 : this.quality === 'media' ? 2048 : 4096); s.shadow.radius = this.quality === 'alta' ? 5 : 3; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.0025;
     (s.shadow as N).filterNode = this.quality === 'baja' ? sunSoft(1 / s.shadow.mapSize.x) : sunPenumbra(3.6, 15, 1.1 / s.shadow.mapSize.x, this.quality === 'alta');
-    (s as N).colorNode = vec3(1, 0.80, 0.585).mul(7.6).mul(leafGobo(this.noise.tile, this.time)); this.sun = s; this.scene.add(s, s.target);
+    (s as N).colorNode = vec3(1, 0.80, 0.585).mul(7.6).mul(leafGobo(this.noise.tile, this.time)).mul(this.overcast.mul(-0.7).add(1)); this.sun = s; this.scene.add(s, s.target);
   }
   /** The shadow map covers one place at a time: the grill, or the table during the meal. */
   sunOn(table: boolean): void { const x = table ? TABLE.x - 0.1 : 0.6, z = table ? TABLE.z : -0.2, y = table ? 0.6 : 0.9; if (this.sun.target.position.x === x) return; this.sun.target.position.set(x, y, z); this.sun.position.copy(SUN_DIR).multiplyScalar(9).add(this.sun.target.position); this.sun.target.updateMatrixWorld(); }
@@ -77,5 +79,5 @@ export class View {
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.post.haze.value = Math.min(1, (s.bed.massUnderGrill + 0.35 * s.bed.massTotal) / 3 + 0.5 * s.bed.flame); this.yard.setFire(s.fire); this.embers.update(s.embers, s.emberCount); const heat = s.flares.reduce((a, f) => a + f.s, 0); for (const m of s.meats) this.meats.get(m.id)?.update(m, heat); }
-  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5), s.flares, t); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
+  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5), s.flares, t); this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
 }

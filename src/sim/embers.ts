@@ -335,6 +335,8 @@ export class EmberBed {
     this.air[i] = Math.min(1, this.air[i]! + a * 0.95);
   }
 
+  /** Drizzle, 0..1. Light rain takes roughly 1.5 kW per square metre from coals open to the sky, as water heated and boiled off. */
+  wet = 0;
   blow(x: number, z: number, strength: number): void {
     for (let i = 0; i < this.n; i++) {
       if (this.dead[i]) continue;
@@ -384,7 +386,7 @@ export class EmberBed {
       }
       const open = 0.20 + 0.28 * ex + 0.5 * (1 - cov);                 // share of the surface that sees cold surroundings
       const eps = E.emissivity * (1 - E.ashMask * ash) * SIGMA, h = 11 + 14 * this.air[i]!;
-      const net = rate * E.heatValue + inB * 9000 - eps * (T4 - Ta4) * open - eps * (T4 - nb4) * 0.5 * cov - h * (T - T_AIR) * open;
+      const net = rate * E.heatValue + inB * 9000 - this.wet * 1500 * ex * smooth(60, 160, T) - eps * (T4 - Ta4) * open - eps * (T4 - nb4) * 0.5 * cov - h * (T - T_AIR) * open;
       const dn = 4 * eps * Tk * Tk * Tk * (open + 0.5 * cov) + h * open;
       const capA = (this.m[i]! + 0.08 * this.m0[i]!) * E.specificHeat / (12.566 * ri * ri);
       temp[i] = clamp(T + net / (capA / dt + dn), 20, 1050);

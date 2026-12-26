@@ -20,6 +20,7 @@ export type ToWorker =
   | { t: 'salt'; u: number; v: number; face: 0 | 1; amount: number; id?: number } // grams sprinkled around (u,v)
   | { t: 'rake'; x: number; z: number; dx: number; dz: number; width: number } // shovel blade pushed from (x,z) by (dx,dz)
   | { t: 'blow'; x: number; z: number; strength: number }            // fanning the bed around x,z
+  | { t: 'rain'; k: number }                                         // drizzle 0..1: water on the exposed coals
   | { t: 'log' }                                                    // throw one more quebracho log in the brasero
   | { t: 'paper' }                                                  // a ball of newspaper under the basket
   | { t: 'kindling' }                                               // a handful of thin sticks

@@ -12,7 +12,7 @@ const premul = (m: THREE.NodeMaterial, node: N) => {
   m.fragmentNode = node; m.transparent = true; m.depthWrite = false; m.depthTest = false; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation;
   m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; m.fog = false;
 };
-const PUFFS = 110, SPARKS = 160, FLARES = 3;
+const PUFFS = 110, SPARKS = 160, FLARES = 3, RAIN = 1400;
 /** Where the logs lie in the basket when nobody says better. */
 const BASKET = { x: (BRASERO.x0 + BRASERO.x1) / 2, z: (BRASERO.z0 + BRASERO.z1) / 2 };
 
@@ -30,6 +30,8 @@ export class Vfx {
   private plume!: THREE.Mesh; private uPlume = uniform(0); private uWide = uniform(1); private uSoot = uniform(0); private puffs: Puff[] = []; private pm: THREE.InstancedBufferAttribute; private pn: THREE.InstancedBufferAttribute; private emit = 0; private emitB = 0;
   private sp: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; heat: number }[] = []; private sa: THREE.InstancedBufferAttribute; private sb: THREE.InstancedBufferAttribute;
   private rng = new Rng(4242); private frame = uniform(0); smokeScale = 1;
+  /** Drizzle, 0..1, set by the game. The streaks live in the main scene so the table and the grill hide them. */
+  rain = 0; readonly rainMesh: THREE.LineSegments; private rainP: Float32Array; private uRain = uniform(0); private rainAt = new THREE.Vector3();
 
   /** viewZ: linear view-space depth (negative) of the opaque scene at screenUV. */
   constructor(private mats: Materials, private time: N, private sceneViewZ: N, steps: number) {
@@ -43,6 +45,11 @@ export class Vfx {
     // sparks
     const h = new THREE.InstancedBufferGeometry(); h.index = q.index; h.setAttribute('position', q.attributes.position!); h.setAttribute('uv', q.attributes.uv!); h.instanceCount = SPARKS;
     this.sa = new THREE.InstancedBufferAttribute(new Float32Array(SPARKS * 4), 4); this.sb = new THREE.InstancedBufferAttribute(new Float32Array(SPARKS * 4), 4); h.setAttribute('iPos', this.sa); h.setAttribute('iVel', this.sb);
+    { // drizzle: fine streaks in a box that follows the camera, wrapped so it never runs out
+      const n = RAIN, g2 = new THREE.BufferGeometry(); this.rainP = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = this.rng.range(-2, 2), y = this.rng.range(-0.5, 3), z = this.rng.range(-2, 2); this.rainP.set([x, y, z, x, y, z], i * 6); }
+      g2.setAttribute('position', new THREE.BufferAttribute(this.rainP, 3).setUsage(THREE.DynamicDrawUsage)); const lm = new THREE.LineBasicNodeMaterial(); lm.transparent = true; lm.depthWrite = false; lm.fog = false;
+      lm.colorNode = vec3(0.62, 0.66, 0.70); lm.opacityNode = this.uRain.mul(0.45).mul(smoothstep(0.3, 1.2, positionWorld.sub(cameraPosition).length())); this.rainMesh = new THREE.LineSegments(g2, lm); this.rainMesh.frustumCulled = false; this.rainMesh.visible = false; this.rainMesh.renderOrder = 4;
+    }
     const s = new THREE.Mesh(h, this.sparkMat()); s.frustumCulled = false; s.renderOrder = 3; this.scene.add(s); for (let i = 0; i < SPARKS; i++) this.sp.push({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 0, heat: 0 });
   }
 
@@ -145,6 +152,12 @@ export class Vfx {
     const C = this.sa.array as Float32Array, D = this.sb.array as Float32Array;
     for (let i = 0; i < SPARKS; i++) { const p = this.sp[i]!; p.age += dt; const a = p.age / Math.max(0.01, p.life), dr = Math.exp(-1.9 * dt); if (p.heat < 0) { p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; } else if (a < 1) { p.vx = p.vx * dr + (Math.sin(t * 9 + i) * 0.5 + this.wind.x) * dt; p.vy = p.vy * dr + (0.55 - a * 0.9) * dt; p.vz = p.vz * dr + Math.cos(t * 8 + i * 2) * 0.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.z < FIREBOX.z0 + 0.01) { p.z = FIREBOX.z0 + 0.01; p.vz *= -0.4; } if (p.y < FIREBOX.floorY + 0.005) { p.y = FIREBOX.floorY + 0.005; p.vy *= -0.35; } } C[i * 4] = p.x; C[i * 4 + 1] = a < 1 ? p.y : -9; C[i * 4 + 2] = p.z; C[i * 4 + 3] = p.heat < 0 ? -1 : Math.max(0, 1 - a); D[i * 4] = p.vx; D[i * 4 + 1] = p.vy; D[i * 4 + 2] = p.vz; }
     this.sa.needsUpdate = this.sb.needsUpdate = true;
+    this.uRain.value = this.rain; this.rainMesh.visible = this.uRain.value > 0.01;
+    if (this.rainMesh.visible) { const P = this.rainP, c = this.rainAt, vy = 3.2, len = 0.2, wx = this.wind.x * 4, wz = this.wind.z * 4; for (let i = 0; i < RAIN; i++) { const o = i * 6; let x = P[o]! + wx * dt, y = P[o + 1]! - vy * dt, z = P[o + 2]! + wz * dt;
+        if (y < -0.5) y += 3.5; x = c.x + ((((x - c.x + 2) % 4) + 4) % 4) - 2; z = c.z + ((((z - c.z + 2) % 4) + 4) % 4) - 2; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = x - wx * len / vy; P[o + 4] = y + len; P[o + 5] = z - wz * len / vy; }
+      (this.rainMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; }
   }
+  /** Keeps the drizzle box around the viewer. */
+  rainAround(p: THREE.Vector3): void { this.rainAt.set(p.x, 0, p.z); }
 }
 void leafGobo; void modelWorldMatrix; void positionView;

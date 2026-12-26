@@ -113,6 +113,14 @@ export function hojas(r: Rng, sec: number): Float32Array {
   for (let k = 0; k < 130 * sec; k++) { const t = r.next() * sec, f = logRange(r, 1800, 7500); ping(o, sr, t, f, 0.0011, 0.028 * heavy(r, 0.8) * e(t), true); }
   return toRms(o, 0.1);
 }
+/** Drizzle: a soft wash with fine taps on leaves, the tin roof next door and the paving. */
+export function llovizna(r: Rng, sec: number): Float32Array {
+  const sr = LEAF_SR, sway = wander(r, sec, 0.3), e: Env = (t) => Math.exp(0.5 * sway(t));
+  const o = white(r, sr, sec, e); biquad(o, sr, 'hp', 900, 0.6, 0, true); biquad(o, sr, 'lp', 6500, 0.6, 0, true); toRms(o, 0.06);
+  for (let k = 0; k < 900 * sec; k++) { const t = r.next() * sec, f = logRange(r, 2500, 9000); ping(o, sr, t, f, 0.0007, 0.020 * heavy(r, 0.9) * e(t), true); }
+  for (let k = 0; k < 14 * sec; k++) { const t = r.next() * sec; ping(o, sr, t, logRange(r, 900, 1600), 0.006, 0.05 * heavy(r, 0.6), true); }   // fat drops off the roof edge
+  return toRms(o, 0.1);
+}
 /** The route, far away. */
 export function transito(r: Rng, sec: number): Float32Array {
   const sr = 8000, a = wander(r, sec, 0.4), o = white(r, sr, sec, (t) => Math.exp(0.8 * a(t)));

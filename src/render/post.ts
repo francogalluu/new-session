@@ -18,7 +18,7 @@ export interface PostOpts { quality: Quality; }
 export class Post {
   readonly pipeline: THREE.RenderPipeline;
   readonly focus: N = uniform(1.15); readonly focusRange: N = uniform(1.1); readonly bokeh: N = uniform(2.4);
-  readonly exposure: N = uniform(1.52); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); readonly sharp: N = uniform(1.1);
+  readonly exposure: N = uniform(1.52); readonly haze: N = uniform(0); readonly fade: N = uniform(1); readonly sting: N = uniform(0); /** 0..1 grey drizzle light: a little darker, cooler and flatter. */ readonly gloom: N = uniform(0); readonly sharp: N = uniform(1.1);
   readonly sceneViewZ: N; readonly prePass: N;
   private scenePass: N; private vfxPass: N; private aoNode: N; /** Bounce light strength, high preset only. */ readonly gi: N = uniform(1);
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
@@ -63,6 +63,7 @@ export class Post {
     // lens: gentle vignette, then AgX, then a restrained print grade
     const c = U.sub(0.5).mul(vec2(1.0, 0.82)), vg = smoothstep(0.22, 0.80, c.length()); out = out.mul(mix(float(1), 0.80, vg.mul(vg.mul(0.4).add(0.6))));
     out = out.mul(mix(vec3(1), vec3(1.6, 0.55, 0.35), this.sting));
+    { const y = out.dot(vec3(0.2126, 0.7152, 0.0722)); out = mix(out, vec3(y).mul(vec3(0.92, 0.98, 1.08)), this.gloom.mul(0.38).mul(smoothstep(2.2, 0.5, y))).mul(this.gloom.mul(-0.22).add(1)); }
     // AgX bleaches saturated fire to salmon. Whatever is strongly orange in linear light keeps its hue instead, one channel at a time, like film overexposing a flame
     const fire = smoothstep(0.55, 2.6, out.r.sub(out.b.mul(1.6))), film = tsl.sRGBTransferOETF(vec3(1).sub(tsl.exp(out.max(0).mul(-0.95)))) as N;
     let ldr: N = mix(renderOutput(vec4(out, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, film, fire);
