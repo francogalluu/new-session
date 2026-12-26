@@ -41,3 +41,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Environment light
+
+| File | Source | Licence |
+|---|---|---|
+| public/env/qwantani_patio_1k.hdr | Poly Haven, "Qwantani Patio" (polyhaven.com/a/qwantani_patio), 1k HDR | CC0 |
+
+The yard's fill light and reflections come from this photographed sky, turned so its sun sits where the game's sun is. `?sinhdri=1` falls back to the old generated sky. The butcher shop keeps its own light probe built from the room, since a photo of another interior would show the wrong walls in the glass.

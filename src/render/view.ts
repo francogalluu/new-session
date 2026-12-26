@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tsl, type N } from './tsl';
 import { makeNoise, type NoiseSet } from './noise';
 import { EmberLight, SUN_DIR, leafGobo } from './lighting';
@@ -16,6 +17,8 @@ import type { Snapshot } from '../shared/protocol';
 import type { Piece } from '../shared/cuts';
 import { VACIO } from '../shared/vacio';
 const { uniform, positionWorldDirection, vec3 } = tsl;
+/** Azimuth (atan2(x, z)) of the sun in qwantani_patio_1k.hdr, measured from its brightest pixel. */
+const PHOTO_SUN_AZ = 1.052;
 
 export interface ViewOpts { pieces?: Piece[]; onLost?: () => void; quality: Quality; forceWebGL?: boolean; onProgress?: (p: number) => void | Promise<void>; }
 const nap = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -41,7 +44,7 @@ export class View {
     v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
     v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); await wearAvatars(v.people); }
-    v.surroundings();
+    v.surroundings(); if (!new URLSearchParams(location.search).has('sinhdri')) await v.photoLight().catch((e) => console.warn('hdri', e));
     v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
     v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh, v.vfx.rainMesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
@@ -59,6 +62,15 @@ export class View {
   private surroundings(): void {
     const pm = new THREE.PMREMGenerator(this.renderer), old = this.scene.environment; this.sun.shadow.needsUpdate = true;
     this.scene.environment = pm.fromScene(this.scene, 0, 0.05, 60, { size: 256, position: new THREE.Vector3(0.62, 1.32, 0.42) } as N).texture; old?.dispose();
+  }
+  /**
+   * Fill light and reflections from a photographed sky (Poly Haven qwantani_patio, CC0, see docs/ASSETS.md), turned so its
+   * sun sits where ours does, blended with the yard's own surroundings so walls and lawn still show in the iron and glass.
+   */
+  private async photoLight(): Promise<void> {
+    const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}env/qwantani_patio_1k.hdr`); hdr.mapping = THREE.EquirectangularReflectionMapping;
+    const old = this.scene.environment; this.scene.environment = hdr; old?.dispose();
+    this.scene.environmentRotation.set(0, Math.atan2(SUN_DIR.x, SUN_DIR.z) - PHOTO_SUN_AZ, 0); this.scene.environmentIntensity = 0.45;
   }
   private environment(): void {
     const envScene = new THREE.Scene(), dome = new THREE.SphereGeometry(20, 48, 32), em = new THREE.MeshBasicNodeMaterial(); em.side = THREE.BackSide; (em as N).colorNode = skyColor(positionWorldDirection, this.noise.tile, true); envScene.add(new THREE.Mesh(dome, em));
