@@ -103,6 +103,13 @@ export class Avatar {
     const nk = R('Neck').y * s, tz = -0.03 - 0.02 + 0.17 + 0.04 * 0.0; for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 6), m), p0 = new THREE.Vector3(sd * 0.105, top, tz + 0.01), p1 = new THREE.Vector3(sd * 0.055, nk + 0.05, -0.02), mid = p0.clone().add(p1).multiplyScalar(0.5); st.position.copy(mid); st.scale.y = p0.distanceTo(p1); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); o.add(st); }
     return o;
   }
+  /** Swap every material for a node material with the same maps, passed through `wrap` (the shop lights its own materials). */
+  relight(wrap: (m: THREE.Material) => THREE.Material, gain = 1): void {
+    const done = new Map<THREE.Material, THREE.Material>();
+    const conv = (m: THREE.Material): THREE.Material => { let n = done.get(m); if (n) return n; const o = m as THREE.MeshStandardMaterial, k = new THREE.MeshStandardNodeMaterial(); k.setValues({ map: o.map, normalMap: o.normalMap, color: o.color.clone().multiplyScalar(gain), roughness: o.roughness, metalness: o.metalness, alphaTest: o.alphaTest, side: o.side, transparent: o.transparent, vertexColors: o.vertexColors }); k.name = o.name; n = wrap(k); done.set(m, n); return n; };
+    for (const o of this.mesh) o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    if (this.hat) this.hat.o.traverse((x) => { const mm = x as THREE.Mesh; if (mm.isMesh) mm.material = conv(mm.material as THREE.Material); });
+  }
   static async load(url: string, L: Layout): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(L, g.scene); }
   /** An avatar with no rig behind it (Don Cacho), scaled to `height` metres; drive it with driveStanding. */
   static async standing(url: string, height: number): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(null, g.scene, height); }

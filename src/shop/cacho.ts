@@ -67,7 +67,7 @@ export class Cacho {
   }
   private avatar: Avatar | null = null; private apron: THREE.Group | null = null; private G = new THREE.Matrix4();
   /** A scanned avatar (docs/ASSETS.md) takes over from the solid-modelled body; this class still decides where he looks and reaches. */
-  useAvatar(a: Avatar): void { this.avatar = a; this.torso.visible = false; for (const m of a.mesh) for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) mt.color?.multiplyScalar(1.3);   /* the shop's lamps are softer than the yard's sun */ for (const m of a.mesh) this.root.add(m); this.root.add(a.addHat([1.6, 1.6, 1.56], 'gorro')); this.apron = a.addApron([1.85, 1.83, 1.78]); this.root.add(this.apron); }
+  useAvatar(a: Avatar, wrap?: (m: THREE.Material) => THREE.Material): void { this.avatar = a; this.torso.visible = false; for (const m of a.mesh) this.root.add(m); this.root.add(a.addHat([0.84, 0.84, 0.82], 'gorro')); this.apron = a.addApron([0.82, 0.81, 0.78]); this.root.add(this.apron); if (wrap) { a.relight(wrap); this.apron.traverse((x) => { const mm = x as THREE.Mesh; if (mm.isMesh) { const o = mm.material as THREE.MeshStandardMaterial, k = new THREE.MeshStandardNodeMaterial(); k.setValues({ color: o.color, roughness: 0.95, side: o.side, vertexColors: true }); mm.material = wrap(k); } }); } }
   /** Moves the mouth and nods while he says something. */
   speak(sec: number): void { this.talk = sec; this.nod = 1; }
   /** `work`: shop-local point the right hand goes to, or null. */
