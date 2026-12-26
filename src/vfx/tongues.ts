@@ -24,7 +24,7 @@ export class Tongues {
     // upright card turned to the camera about its own axis; leaning back when looked at from above, so it never shows its edge
     const to = cameraPosition.sub(R.xyz), flat = vec2(to.x, to.z).normalize(), side = vec3(flat.y, 0, flat.x.negate()), tip = to.normalize().y.clamp(0, 0.95), back = vec3(flat.x.negate(), 0, flat.y.negate()), up = vec3(0, 1, 0).add(back.mul(tip.mul(0.75))).normalize();
     const p = positionGeometry, card = A.x.mul(1.7).add(A.y.mul(0.42)), wp = R.xyz.add(side.mul(p.x.mul(card))).add(up.mul(p.y.mul(A.y))), cv = cameraViewMatrix.mul(vec4(wp, 1)); m.vertexNode = cameraProjectionMatrix.mul(cv);
-    const r = varying(R), a = varying(A), z = varying(cv.z), X0 = varying(p.x.mul(card));
+    const r = varying(R), a = varying(A), z = varying(cv.z), X0 = varying(p.x.mul(card)), PX = varying(p.x);
     m.fragmentNode = Fn(() => {
       const y = uv().y.toVar(), sd = r.w, my = y.mul(a.y).toVar(), hs = my.div(0.30);                 // metres from here on: big and small tongues move alike
       // the sheet waves more the higher it is; the wave itself climbs with the gas, faster in the fine detail
@@ -38,9 +38,9 @@ export class Tongues {
       const body = smoothstep(-0.04, mix(float(0.20), 0.36, y), d).mul(smoothstep(-0.04, 0.10, d).mul(0.55).add(0.45))   /* soft gas edge, not a cut-out sheet */, skin = smoothstep(0.55, 0.08, d), die = smoothstep(1.0, 0.74, age).mul(smoothstep(0, 0.12, age)), rag = my.add(bite.mul(0.045)), foot = smoothstep(0.004, 0.042, rag.max(tear.mul(0.2)));
       // blue and nearly clear where the gas leaves the wood, then a bright rim round a clearer inside, red where it thins out
       const heat = d.mul(0.85).add(0.66).sub(k.mul(0.66)).add(silk.sub(0.5).mul(0.5)).clamp(0, 1);
-      const hot = mix(vec3(0.55, 0.055, 0.002), mix(vec3(1.05, 0.250, 0.010), vec3(1.65, 0.66, 0.070), smoothstep(0.60, 1.0, heat)), smoothstep(0.10, 0.55, heat));
+      const hot = mix(vec3(0.42, 0.030, 0.001).mul(smoothstep(1.0, 0.6, k).mul(0.6).add(0.4)), mix(vec3(1.05, 0.250, 0.010), vec3(1.65, 0.66, 0.070), smoothstep(0.60, 1.0, heat)), smoothstep(0.10, 0.55, heat));
       const col = mix(vec3(0.016, 0.030, 0.090).add(hot.mul(0.12)), hot.mul(skin.mul(0.70).add(0.30)).mul(smoothstep(0.25, 0.75, silk).mul(0.45).add(0.62)), foot);
-      const soft = smoothstep(0.0, 0.012, z.sub(sceneViewZ)).mul(smoothstep(0.002, 0.026, rag)), e = body.mul(die).mul(soft).mul(a.w.mul(2.2).clamp(0, 1));
+      const soft = smoothstep(0.0, 0.012, z.sub(sceneViewZ)).mul(smoothstep(0.002, 0.026, rag)), e = body.mul(die).mul(soft).mul(a.w.mul(2.2).clamp(0, 1)).mul(smoothstep(0.5, 0.34, abs(PX))).mul(smoothstep(1.0, 0.82, y));   /* never a straight card edge */
       return vec4(col.mul(e), body.mul(e).mul(smoothstep(0.55, 1, k).mul(0.08).add(smoothstep(0.85, 0.15, k).mul(skin.oneMinus()).mul(0.32))));   // the dense lower body hides what is behind it a little; tips stay clear
     })();
     m.transparent = true; m.depthWrite = false; m.depthTest = false; m.side = THREE.DoubleSide; m.fog = false; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; void sin; void fract;
