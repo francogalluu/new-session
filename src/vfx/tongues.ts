@@ -39,9 +39,9 @@ export class Tongues {
       // blue and nearly clear where the gas leaves the wood, then a bright rim round a clearer inside, red where it thins out
       const heat = d.mul(0.85).add(0.66).sub(k.mul(0.66)).add(silk.sub(0.5).mul(0.5)).clamp(0, 1);
       const hot = mix(vec3(0.42, 0.030, 0.001).mul(smoothstep(1.0, 0.6, k).mul(0.6).add(0.4)), mix(vec3(1.05, 0.250, 0.010), vec3(1.65, 0.66, 0.070), smoothstep(0.60, 1.0, heat)), smoothstep(0.10, 0.55, heat));
-      const col = mix(vec3(0.016, 0.030, 0.090).add(hot.mul(0.12)), hot.mul(skin.mul(0.70).add(0.30)).mul(smoothstep(0.25, 0.75, silk).mul(0.45).add(0.62)), foot);
+      const col = mix(vec3(0.016, 0.030, 0.090).add(hot.mul(0.12)), hot.mul(skin.mul(0.85).add(0.15)).mul(smoothstep(0.25, 0.75, silk).mul(0.70).add(0.40)), foot);   /* bright rim, clearer inside, dark gaps where the sheet thins */
       const soft = smoothstep(0.0, 0.012, z.sub(sceneViewZ)).mul(smoothstep(0.002, 0.026, rag)), e = body.mul(die).mul(soft).mul(a.w.mul(2.2).clamp(0, 1)).mul(smoothstep(0.5, 0.34, abs(PX))).mul(smoothstep(1.0, 0.82, y));   /* never a straight card edge */
-      return vec4(col.mul(e), body.mul(e).mul(smoothstep(0.55, 1, k).mul(0.08).add(smoothstep(0.85, 0.15, k).mul(skin.oneMinus()).mul(0.32))));   // the dense lower body hides what is behind it a little; tips stay clear
+      return vec4(col.mul(e).mul(0.78), body.mul(e).mul(smoothstep(0.55, 1, k).mul(0.05).add(smoothstep(0.85, 0.15, k).mul(skin.oneMinus()).mul(0.16))));   // the dense lower body hides what is behind it a little; tips stay clear
     })();
     m.transparent = true; m.depthWrite = false; m.depthTest = false; m.side = THREE.DoubleSide; m.fog = false; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; void sin; void fract;
     return m;
