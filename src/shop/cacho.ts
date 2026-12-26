@@ -11,7 +11,7 @@ const SKIN: RGB = [0.44, 0.255, 0.180], HAIR: RGB = [0.16, 0.15, 0.14], SHIRT: R
 const UP = 0.285, FORE = 0.265;
 export class Cacho {
   readonly root = new THREE.Group(); private torso = new THREE.Group(); private head = new THREE.Group(); private arms: { up: THREE.Group; fore: THREE.Group; hand: THREE.Group; sh: THREE.Vector3; rest: THREE.Vector3; at: THREE.Vector3; side: number }[] = [];
-  private brows!: THREE.Group; private jaw!: THREE.Group; private talk = 0; private nod = 0; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private x = 0;
+  private brows!: THREE.Group; private face!: THREE.Object3D; private jaw!: THREE.Group; private talk = 0; private nod = 0; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private x = 0;
   constructor(private mat: THREE.Material) {
     this.root.position.set(CACHO.x, 0, CACHO.z); this.root.add(this.torso); this.body(); this.makeHead(); for (const s of [-1, 1]) this.arm(s);
   }
@@ -42,7 +42,7 @@ export class Cacho {
       const red = Math.max(0, 1 - Math.hypot(Math.abs(x) - 0.044, y - 0.080, z - 0.072) / 0.034) * 0.6 + Math.max(0, 1 - Math.hypot(x, y - 0.082, z - 0.116) / 0.024) * 0.75 + (Math.abs(x) > 0.080 ? 0.35 : 0); o[0] *= 1 + 0.06 * red; o[1] *= 1 - 0.30 * red; o[2] *= 1 - 0.28 * red; const beard = Math.max(0, Math.min(1, (0.072 - y) * 22)) * Math.max(0, Math.min(1, (z + 0.02) * 20)) * (y > -0.02 ? 1 : 0) * 0.30; o[0] *= 1 - beard; o[1] *= 1 - beard * 0.85; o[2] *= 1 - beard * 0.6; const lash = Math.abs(y - 0.1130) < 0.0022 && Math.abs(Math.abs(x) - 0.0325) < 0.0165 && z > 0.07 ? 0.25 : 1; o[0] *= lash; o[1] *= lash; o[2] *= lash;
       if ((z < 0.010 && y > 0.075 && Math.abs(x) < 0.094 && Math.abs(x) > 0.05 && !(Math.abs(x) > 0.081 && y < 0.135 && z > -0.034)) || (z < -0.045 && y > 0.03)) { const k = 0.7 + 0.5 * vnoise3(x * 300, y * 90, z * 300, 3); o[0] = HAIR[0] * k; o[1] = HAIR[1] * k; o[2] = HAIR[2] * k; } } });
     for (const s of [-1, 1]) { P.add(new THREE.SphereGeometry(0.0118, 18, 14), { c: [0.62, 0.58, 0.54], r: 0.12, at: [s * 0.0325, 0.1130, 0.0755], tint: (x, y, z, o) => { const q = Math.hypot(x, y); if (z > 0 && q < 0.0055) { const k = q < 0.0026 ? 0.02 : 0.10; o[0] = k * 1.3; o[1] = k * 0.8; o[2] = k * 0.5; } } }); }
-    this.head.add(P.build(this.mat));
+    this.face = P.build(this.mat); this.head.add(this.face);
     // moustache and brows out of real strands; the cap hides the rest
     const M = new Props(), B = new Props(); for (let i = 0; i < 260; i++) { const s = i % 2 ? 1 : -1, u = ((i * 0.618) % 1), w = ((i * 0.381) % 1), x0 = s * (0.002 + 0.030 * u), y0 = 0.0660 - 0.004 * u - w * 0.010, z0 = 0.1005 - 0.018 * u * u + 0.007 * (1 - Math.abs(w - 0.5) * 2), l = 0.017 + 0.006 * ((i * 0.77) % 1); M.add(sweep(circle(0.00085, 5), [v3(x0, y0, z0), v3(x0 + s * l * (0.30 + 0.45 * u), y0 - l * 0.55, z0 + 0.0030 - 0.004 * u), v3(x0 + s * l * (0.55 + 0.7 * u), y0 - l * (1.0 - 0.25 * u), z0 - 0.0015 - 0.010 * u)], v3(0, 0, 1), (t) => { const k = 1 - t * 0.6; return [k, k]; }), { c: i % 5 ? [0.13, 0.12, 0.11] : [0.42, 0.40, 0.37], k: K.tela, r: 0.62 }); }
     for (let i = 0; i < 130; i++) { const s = i % 2 ? 1 : -1, u = ((i * 0.618) % 1), w = ((i * 0.381) % 1) - 0.5, x0 = s * (0.013 + 0.034 * u), y0 = 0.1335 + 0.0055 * Math.sin(u * 2.4) + w * 0.0065, z0 = 0.0865 - 0.012 * u * u; B.add(sweep(circle(0.0006, 4), [v3(x0, y0, z0), v3(x0 + s * 0.006, y0 + 0.0022 - w * 0.003, z0 + 0.0024), v3(x0 + s * 0.012, y0 + 0.0008 - w * 0.004, z0 - 0.0006)], v3(0, 0, 1), (t) => { const k = 1 - t * 0.6; return [k, k]; }), { c: [0.08, 0.07, 0.065], k: K.tela, r: 0.65 }); }
@@ -59,6 +59,10 @@ export class Cacho {
     H.add(sdf((x, y, z) => handField(side * x, y, z), [-0.075, -0.075, -0.03], [0.075, 0.045, 0.175], 0.0036), { c: SKIN, k: K.piel, r: 0.44, tint: (x, y, z, o) => { const kn = Math.max(0, 1 - Math.abs(z - 0.088) / 0.012) * (y > 0.004 ? 1 : 0) * 0.35; o[1] *= 1 - kn * 0.35; o[2] *= 1 - kn * 0.35; void x; } });
     up.add(P.build(this.mat)); fore.add(Q.build(this.mat)); hand.add(H.build(this.mat)); this.torso.add(up, fore, hand);
     const sh = v3(side * 0.198, 1.415, -0.012), rest = v3(side * 0.245, 1.302, 0.53); this.arms.push({ up, fore, hand, sh, rest, at: rest.clone(), side });
+  }
+  /** Swaps the solid-modelled face for one from the family's face builder (see cachohead.ts); the cap stays. */
+  useHead(h: { head: THREE.Group; jaw: THREE.Group }): void {
+    this.face.removeFromParent(); this.jaw.clear(); this.brows.clear(); this.head.add(h.head); this.jaw.add(h.jaw);
   }
   /** Moves the mouth and nods while he says something. */
   speak(sec: number): void { this.talk = sec; this.nod = 1; }

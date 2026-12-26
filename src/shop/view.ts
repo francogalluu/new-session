@@ -14,6 +14,7 @@ import { buildGoods, type Spot } from './goods';
 import { Props } from './props';
 import { rbox } from '../render/geo';
 import { Cacho } from './cacho';
+import { cachoHead } from './cachohead';
 import { AT, CASE, deckY, giScene, SCALE, slots, SUN } from './plan';
 import { makePrices, makeStock, type Offer } from './stock';
 import type { GoodId, ShopMemory } from './types';
@@ -56,7 +57,7 @@ export class ShopView implements Stage {
     if (flank) { const o = new THREE.Mesh(flank.geo, S.make(rawMeatInputs(flank))); o.position.set(FLANK.x - 0.013, RACK_RAIL.y - FLANK.hookLen + 0.01 - 0.42, RACK_RAIL.z + 0.05); o.rotation.set(0.03, 0.25, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); }   // the whole flank, baked in tools/blender/vacio.py
     await p(0.5);
     const g = buildGoods(v.L, v.props); v.spots = g.spots; v.world.add(g.mesh); await p(0.58);
-    v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); v.bag(); await p(0.66);
+    v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); if (!noModels) try { v.cacho.useHead(cachoHead(S)); } catch (e) { console.warn('cacho head', e); } v.bag(); await p(0.66);
     v.stockUp(makeStock(opts.seed)); await p(0.82);
     v.post = new Post(renderer, v.scene, v.camera, quality); v.post.build(new THREE.Scene(), v.camera, mats.noise, v.time); v.post.haze.value = 0; v.post.exposure.value = 1.36; v.post.focus.value = 1.95; v.post.focusRange.value = 2.6; v.post.bokeh.value = 1.5; if (v.post.gi) v.post.gi.value = 0.6;
     v.pose(0); await v.post.compile(); await p(1); return v;

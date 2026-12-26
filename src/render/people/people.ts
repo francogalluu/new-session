@@ -20,7 +20,7 @@ function weave(m: Materials, a: N, b: N, d: N): N {
   const apron = mix(vec3(0.60, 0.56, 0.47), vec3(0.075, 0.13, 0.20), w(u, 38, 0.34)), knit = mix(a, a.mul(0.72), smoothstep(0.2, 0.9, sin(u.mul(1100)).mul(sin(v.mul(1100))).mul(0.5).add(0.5)));
   return a.mul(is(0)).add(plaid.mul(is(1))).add(stripes.mul(is(2))).add(jean.mul(is(3))).add(print.mul(is(4))).add(apron.mul(is(5))).add(knit.mul(is(6))).add(club.mul(is(7)));
 }
-function materials(m: Materials): Record<MatId, THREE.Material> {
+export function personMaterials(m: Materials): Record<MatId, THREE.Material> {
   const ca = attribute('ca', 'vec3'), cb = attribute('cb', 'vec3'), d = attribute('dat', 'vec4'), t = m.noise.tile, fine = m.noise.fine, bx = m.box(positionGeometry, normalGeometry), q = bx.q, e = 0.003;
   // skin: blotches, freckles, pores; tight highlight only where it is damp
   const n1 = texture(t, q.mul(3.1)).r, n2 = texture(t, q.mul(17)), po = texture(fine, q.mul(4)), skin = ca.mul(mix(float(0.90), 1.09, n1)).mul(mix(float(0.90), 1.07, n2.r)).mul(mix(vec3(1, 0.97, 0.96), vec3(1, 1.03, 1.03), po.g)), bump = vec3(n2.r.sub(texture(t, q.mul(17).add(vec2(e, 0))).r), n2.r.sub(texture(t, q.mul(17).add(vec2(0, e))).r), po.r.sub(0.5));
@@ -40,7 +40,7 @@ export class People {
   readonly stats = { triangles: 0, ms: 0 };
   private rigs: PersonRig[]; private dog: DogRig | null; private table = new THREE.Matrix4();
   private constructor(m: Materials, parts: Parts[], private L: Layout[], dog: boolean) {
-    this.mats = materials(m); const inv: THREE.Matrix4[] = [];
+    this.mats = personMaterials(m); const inv: THREE.Matrix4[] = [];
     for (const l of L) for (let b = 0; b < BONES; b++) { const p = l.k.p[b] ?? [0, 0, 0]; const o = new THREE.Bone(); o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; this.bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
     if (dog) for (const p of DOG_P) { const o = new THREE.Bone(); o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; this.bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
     this.rigs = L.map((l, i) => new PersonRig(l, this.bones.slice(i * BONES, (i + 1) * BONES))); this.dog = dog ? new DogRig(this.bones.slice(-DOG_BONES)) : null;
