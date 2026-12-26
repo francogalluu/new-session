@@ -12,6 +12,8 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 | `public/models/people/caro.glb` | La Caro (cardigan recoloured red) | Microsoft Rocketbox, `Adults/Female_Adult_09` | MIT |
 | `public/models/people/primo.glb` | El primo | Microsoft Rocketbox, `Children/Male_Child_01` | MIT |
 | `public/models/people/cacho.glb` | Don Cacho (clothes recoloured to a white work jacket; cap modelled here) | Microsoft Rocketbox, `Adults/Male_Adult_05` | MIT |
+| `public/models/props/plastic_monobloc_chair_01/` | the table's chairs | Poly Haven, plastic_monobloc_chair_01 | CC0 |
+| `public/models/props/wine_bottles_01/` | the wine bottle (glass tinted green) | Poly Haven, wine_bottles_01 | CC0 |
 | scanned PBR textures used by the materials | ground, wood, brick and the like | Poly Haven | CC0 |
 
 Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox. Converted with `tools/blender/rocketbox.py` (textures cut to 1k).

@@ -38,7 +38,7 @@ export class View {
     await p(0.05); v.noise = makeNoise(); await p(0.2);
     v.light = new EmberLight(); v.mats = new Materials(renderer, v.noise, v.light, o.quality === 'alta'); await p(0.35);
     v.environment(); await p(0.42);
-    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
+    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
     v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); await wearAvatars(v.people); }
     v.surroundings();

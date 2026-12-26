@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import { BOARD, BRASERO, FIREBOX, GRILL, TABLE, TRAY } from '../config/layout';
 import type { FireSnap } from '../shared/protocol';
-import { hedge, layTable } from './table'; import { CHAIRS } from './people/cast';
+import { hedge, layTable } from './table'; import { prop, propPart } from './props'; import { CHAIRS } from './people/cast';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft } from './geo';
 import type { Materials } from './materials';
 import { Firewood } from './wood';
@@ -156,6 +156,14 @@ export class Backyard {
   /** Where flame stands on each log of the picture. One entry per slot, always the same objects. */
   /** How wet the paving is after a drizzle, 0..1: darker tiles, puddles shining in the hollows. */
   readonly wet = uniform(0);
+  readonly chairs: THREE.Group[] = [];
+  /** Swap a few procedural props for scanned ones (Poly Haven, CC0); whatever fails to load stays as it was. */
+  async dress(): Promise<void> {
+    await Promise.all([
+      prop('plastic_monobloc_chair_01').then((ch) => { for (const c of this.chairs) { for (const k of [...c.children]) k.visible = false; const o = ch.clone(true); o.rotation.y = Math.PI; c.add(o); } }),
+      propPart('wine_bottles_01', 'wine_bottles_01_bordeaux').then((b) => { const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
+    ].map((p) => p.catch((e) => console.warn('prop', e))));
+  }
   readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];
   /** The basket as the sim has it: each log keeps its place until it has burnt away. */
   setFire(f: FireSnap): void {
@@ -314,7 +322,7 @@ export class Backyard {
     // the family table, waiting: cloth, plates, bread, bottle, chairs
     const T = layTable(m, quality); T.position.set(TABLE.x, 0, TABLE.z); T.rotation.y = TABLE.rot;
     const wd = m.world(m.tex.wood, 0.7, (s) => ({ color: s.color.mul(0.75), embers: false })); for (const [x, z] of [[-0.7, -0.33], [0.7, -0.33], [-0.7, 0.33], [0.7, 0.33]] as const) T.add(mesh(new THREE.BoxGeometry(0.06, 0.77, 0.06), wd, x, 0.385, z));
-    for (const [x, z, a] of CHAIRS) { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = a; c.add(mesh(rbox(0.40, 0.025, 0.40, 0.008), wd, 0, 0.45, 0)); for (const [i, j] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) c.add(mesh(new THREE.BoxGeometry(0.035, j > 0 ? 0.92 : 0.45, 0.035), wd, i, j > 0 ? 0.46 : 0.225, j)); for (const y of [0.62, 0.74, 0.86]) c.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.018), wd, 0, y, 0.17)); T.add(c); }
+    for (const [x, z, a] of CHAIRS) { const c = new THREE.Group(); c.name = 'silla'; this.chairs.push(c); c.position.set(x, 0, z); c.rotation.y = a; c.add(mesh(rbox(0.40, 0.025, 0.40, 0.008), wd, 0, 0.45, 0)); for (const [i, j] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) c.add(mesh(new THREE.BoxGeometry(0.035, j > 0 ? 0.92 : 0.45, 0.035), wd, i, j > 0 ? 0.46 : 0.225, j)); for (const y of [0.62, 0.74, 0.86]) c.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.018), wd, 0, y, 0.17)); T.add(c); }
     g.add(T);
     // woodpile, stacked against the garden wall side: thick and thin wedges any way up, ends not quite flush
     const pile: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = []; for (let row = 0; row < 6; row++) for (let i = 0; i < 11 - (row % 2); i++) { const k = r.range(0.88, 1.16); pile.push({ p: v3(1.75 + i * 0.105 + (row % 2) * 0.05 + r.gauss() * 0.006, 0.058 + row * 0.090, -1.75 + r.gauss() * 0.028), r: [Math.PI / 2 + r.gauss() * 0.02, r.next() * 6.283, r.gauss() * 0.02], s: v3(k, r.range(0.94, 1.05), k) }); }
