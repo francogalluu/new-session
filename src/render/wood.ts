@@ -57,7 +57,7 @@ export class Firewood {
     // the fire breathes inside the cracks and licks the underside; the skin of the plates stays black
     const flick = texture3D(vol, vec3(positionWorld.x.mul(2.3), time.mul(0.33), positionWorld.z.mul(2.3))).r.sub(0.5), live = texture3D(vol, vec3(positionWorld.x.mul(7), positionWorld.y.mul(7).sub(time.mul(0.12)), positionWorld.z.mul(7))).a.sub(0.5), T = b.mul(0.30).add(0.455).add(C.color.g.mul(0.22)).add(up.negate().max(0).mul(0.10)).add(flick.mul(0.20)).add(live.mul(0.34)).sub(ash.mul(0.10)), patch = smoothstep(0.36, 0.60, big.a.add(live.mul(0.35)).add(up.negate().max(0).mul(0.10))), glow = blackbody(T.min(0.98).add(patch.sub(0.8).mul(0.16))).mul(smoothstep(0.25, 0.95, C.color.g).mul(0.95).add(smoothstep(0.70, 1.0, b).mul(patch).mul(0.07))).mul(smoothstep(0.25, 0.55, b)).mul(ch);
     const coal = mix(vec3(0.006, 0.0056, 0.0056), vec3(0.030, 0.028, 0.028), C.color.r).mul(C.color.g.mul(0.7).oneMinus()), col = mix(mix(r.color.mul(mix(vec3(1, 1, 1), vec3(0.20, 0.13, 0.10), scorch)), coal, ch), mix(vec3(0.30, 0.29, 0.28), vec3(0.62, 0.605, 0.585), ashN), ash.mul(0.92)); void end; void abs; void fract;
-    return m.make({ color: col, rough: mix(mix(float(0.9), 0.46, ch), 0.96, ash), normalW: m.perturb(normalWorld, F.T, F.B, mix(r.nxy, C.nxy.mul(0.85), ch), 1.2), emissive: glow, spec: false });
+    return m.make({ color: col, rough: mix(mix(float(0.9), 0.72, ch), 0.96, ash), normalW: m.perturb(normalWorld, F.T, F.B, mix(r.nxy, C.nxy.mul(0.65), ch), 1.2), emissive: glow, spec: false });
   }
   /** `n` different billets, from thick quarters to thin sticks and a round branch. */
   static shapes(n: number, seed: number, len: number, size: number, rows = 14): THREE.BufferGeometry[] {
