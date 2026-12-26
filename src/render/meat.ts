@@ -228,7 +228,7 @@ export class MeatView {
     const greyM = mix(U.greyM0, U.greyM1, fib), greyF = mix(U.greyF0, U.greyF1, lobe);
     const cooked = mix(mix(greyM, mix(vec3(0.37, 0.25, 0.17), U.sil, U.cheese), sil.mul(U.cheese.mul(0.4).add(0.6)).mul(U.casing.mul(0.8).oneMinus())), greyF, fat);
     // browning is patchy: ridges, dry spots and thin fat colour first
-    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(mix(float(1.0), 0.15, wall))).add(fib.sub(0.4).mul(0.12)).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
+    const bq = smoothstep(0.03, 0.66, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(mix(float(1.0), 0.15, wall))).add(fib.sub(0.4).mul(0.12)).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
     const { b1M, b2M, b1F, b2F } = U;
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.36, 0.96, bn));
     const dryS = smoothstep(0.45, 0.95, brown);
