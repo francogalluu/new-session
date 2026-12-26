@@ -109,7 +109,7 @@ export class MeatView {
       const lob = n(3.2, 2.0, 0.2), lobF = n(8, 5, 0.1);
       // fat cap: torn, lobulated edges; thin fat lets the muscle show through
       const capD = f.r.mul(1.275).add(lob.r.sub(0.5).mul(0.75)).add(lobF.r.sub(0.5).mul(0.45)).add(b2.sub(0.5).mul(0.30));
-      const cap = smoothstep(0.34, 0.60, capD.add(n(19, 13, 0.3).r.sub(0.5).mul(0.22))).mul(face), marb = smoothstep(0.30, 0.62, f.g.add(b3.sub(0.5).mul(0.7))).mul(face ? 0.55 : 0.85);
+      const cap = smoothstep(0.62, 0.95, capD.add(n(19, 13, 0.3).r.sub(0.5).mul(0.22))).mul(face)   /* the cap lies in islands with the muscle between them */, marb = smoothstep(0.30, 0.62, f.g.add(b3.sub(0.5).mul(0.7))).mul(face ? 0.55 : 0.85);
       const fat = max(cap, marb), sil = f.b.mul(smoothstep(0.38, 0.62, n(1.6, 1.3, 0.55).r.add(b1.sub(0.5).mul(0.5)))).mul(1 - face);
       const web = texture(t, vec2(q.x.mul(5).add(lob.r.mul(0.35)), ob.mul(11).add(lob.r.mul(0.5)))).a, cells = texture(t, vec2(p.x.mul(7.5).add(lob.r.mul(0.10)), p.y.mul(4.6).add(lobF.r.mul(0.08)))).b, cells2 = texture(t, vec2(p.x.mul(17).add(lobF.r.mul(0.10)), p.y.mul(10.5))).b, grains = smoothstep(-0.05, 0.55, cells.add(n(13, 8, 0.8).r.sub(0.5).mul(0.25))).mul(0.62).add(smoothstep(-0.05, 0.60, cells2.add(n(21, 13, 0.3).r.sub(0.5).mul(0.25))).mul(0.38)), lobe = n(4.5, 3.4, 0.6).r.mul(0.40).add(n(11, 8, 0.2).r.mul(0.27)).add(web.mul(0.10)).add(b3.mul(0.08)).add(grains.mul(0.16)).add(n(38, 23, 0.5).r.mul(0.05));
       const vein = smoothstep(0.022, 0.004, texture(t, vec2(p.x.mul(1.35).add(lob.r.mul(0.16)), p.y.mul(0.9).add(lobF.r.mul(0.05)).add(0.37))).b).mul(smoothstep(0.50, 0.60, n(1.4, 1.1, 0.8).r)).mul(cap), rib = fieldTex.sample(vec2(p0.x, p0.y.clamp(0.06, 0.94).add(face).mul(0.5))).a.mul(1 - face), ridge = smoothstep(0.42, 0.85, rib);
@@ -223,17 +223,17 @@ export class MeatView {
     // -------- colour ladder --------
     const rawM = mix(U.rawM0, U.rawM1, fib.mul(0.85).add(n1.mul(0.35))), rawF = mix(U.rawF0, U.rawF1, lobe.mul(0.9).add(n1.mul(0.4))).mul(mix(vec3(1, 1, 1), vec3(0.80, 0.47, 0.38), U.casing)).mul(mix(mix(vec3(0.80, 0.36, 0.30), vec3(1, 1, 1), U.casing.max(U.cheese)), vec3(1, 1, 1), smoothstep(0.40, 1.05, fat.mul(0.72).add(n2.r.mul(0.30)).add(lobe.mul(0.18)))));
     const silC = U.sil;
-    const raw = mix(mix(rawM, silC, sil.mul(0.62)), rawF, fat);
+    const raw = mix(mix(rawM, mix(rawM.mul(1.9), silC, 0.45), sil.mul(0.55)), rawF, fat);   /* silver skin is a thin translucent film: the red shows through it */
     const den = smoothstep(48, 74, tMax.add(n1.sub(0.5).mul(16)).add(fib.sub(0.5).mul(8))).toVar();
     const greyM = mix(U.greyM0, U.greyM1, fib), greyF = mix(U.greyF0, U.greyF1, lobe);
     const cooked = mix(mix(greyM, mix(vec3(0.37, 0.25, 0.17), U.sil, U.cheese), sil.mul(U.cheese.mul(0.4).add(0.6)).mul(U.casing.mul(0.8).oneMinus())), greyF, fat);
     // browning is patchy: ridges, dry spots and thin fat colour first
-    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(1.35)).add(n3.r.sub(0.5).mul(2.1)).add(hgt.sub(0.5).mul(1.5)).add(fib.sub(0.4).mul(0.45)).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
+    const bq = smoothstep(0.04, 0.86, brown), bn = bq.add(bq.mul(float(1.12).sub(bq)).mul(n1.sub(0.5).mul(0.7).add(n2.r.sub(0.5).mul(0.85)).add(n3.r.sub(0.5).mul(1.0)).add(hgt.sub(0.5).mul(1.0)).add(fib.sub(0.4).mul(0.45)).add(lobe.sub(0.5).mul(fat).mul(0.9)).add(0.10))).clamp(0, 1).toVar();
     const { b1M, b2M, b1F, b2F } = U;
     const lad = (c0: N, c1: N, c2: N) => mix(mix(c0, c1, smoothstep(0.02, 0.48, bn)), c2, smoothstep(0.36, 0.96, bn));
     const dryS = smoothstep(0.45, 0.95, brown);
     const brM = lad(cooked, mix(b1M, b1F, fat), mix(b2M, b2F, fat));
-    const mk = smoothstep(0.57, 0.69, mark.add(n3.r.sub(0.5).mul(0.20)).add(n2.r.sub(0.5).mul(0.25)).add(n1.sub(0.5).mul(0.45)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
+    const mk = smoothstep(0.47, 0.61, mark.add(n3.r.sub(0.5).mul(0.20)).add(n2.r.sub(0.5).mul(0.25)).add(n1.sub(0.5).mul(0.45)).add(hgt.sub(0.5).mul(0.25))).mul(smoothstep(0.10, 0.45, brown.add(mark.mul(0.35)))).mul(mix(float(0.38), 1, smoothstep(0.30, 0.72, n1.add(n2.r.sub(0.5).mul(0.6)).add(hgt.sub(0.5).mul(0.5))))).toVar();   // bars touch unevenly: high spots sear, hollows barely mark
     // the crust blisters: 3-5 mm bubbles, dark in the creases between them
     const bpB = Q.mul(vec2(0.44, 0.25)), bl0 = this.bubbles(bpB.mul(265).add(1.7), 3), bl1 = this.bubbles(bpB.mul(470).add(5.1), 4), blOn = smoothstep(0.30, 0.75, bn).mul(smoothstep(0.42, 0.60, n1.mul(0.5).add(n2.r.mul(0.5)))).toVar();
     const blist = vec4(bl0.xy.mul(bl0.z).add(bl1.xy.mul(bl1.z).mul(0.7)).mul(blOn), 0, mix(float(1), bl0.z.max(bl1.z), blOn.mul(0.75))).toVar();
@@ -266,7 +266,7 @@ export class MeatView {
     const wax = fat.mul(U.casing.max(U.cheese).oneMinus()).mul(ch.oneMinus()).toVar(), nd = world(pert(base.mul(mix(float(0.75), 1.25, den)).mul(wax.mul(0.55).oneMinus()).add(crust).add(blist.xy.mul(0.42)).add(sc.xy.mul(crystal)).add(n3.ra.sub(0.5).mul(ch.mul(1.6).add(dry.mul(0.55)).add(0.16))).add(n2.ra.sub(0.5).mul(ch.mul(1.4))), wax.mul(0.55).oneMinus())), nc = world(pert(base.mul(mix(float(0.80), 1.15, den)).mul(pool.mul(0.45).oneMinus()).add(crust.mul(0.6)).add(blist.xy.mul(0.55)).add(n3.ra.sub(0.5).mul(0.42)).add(n2.ra.sub(0.5).mul(0.20)).add(beads)));
     void T; void Bz; void rim; void lipK; void vol; void rim; void abs; void sin; void positionLocal; void normalGeometry;
     const rough = mix(mix(mix(float(0.36), 0.40, fat), 0.70, dry), 0.93, ch).sub(oil.mul(0.12)).add(n3.r.sub(0.5).mul(0.14)).sub(crystal.mul(0.15));
-    const m = this.mats.make({ color: col, rough, normalW: nd, coat: film.max(wax.mul(mix(float(0.42), 0.20, dry))), wrap: mix(float(0.14), 0.42, wax), specTint: mix(vec3(1, 1, 1), vec3(0.42, 0.28, 0.17), den.mul(dry.max(0.55))).mul(ch.mul(0.80).oneMinus()), emissive: vec3(3.2, 0.36, 0.02).mul(smoothstep(0.35, 0.95, chCrack).mul(smoothstep(0.6, 0.95, ch))).mul(this.glow).mul(smoothstep(0.58, 0.72, n1.mul(0.75).add(n2.r.mul(0.25)))).mul(smoothstep(0.10, 0.70, rim)), coatRough: mix(mix(mix(float(0.17), 0.21, U.casing), 0.13, oil.max(dryB.mul(0.6))), 0.34, wax.mul(film.oneMinus()).mul(0.8)).add(n2.r.sub(0.5).mul(0.14)).add(n3.r.sub(0.5).mul(0.10)), coatNormalW: nc,
+    const m = this.mats.make({ color: col, rough, normalW: nd, coat: film.max(wax.mul(mix(float(0.42), 0.20, dry))).max(den.oneMinus().mul(0.32)),   /* raw meat is wet all over */ wrap: mix(float(0.14), 0.42, wax), specTint: mix(vec3(1, 1, 1), vec3(0.42, 0.28, 0.17), den.mul(dry.max(0.55))).mul(ch.mul(0.80).oneMinus()), emissive: vec3(3.2, 0.36, 0.02).mul(smoothstep(0.35, 0.95, chCrack).mul(smoothstep(0.6, 0.95, ch))).mul(this.glow).mul(smoothstep(0.58, 0.72, n1.mul(0.75).add(n2.r.mul(0.25)))).mul(smoothstep(0.10, 0.70, rim)), coatRough: mix(mix(mix(float(0.17), 0.21, U.casing), 0.13, oil.max(dryB.mul(0.6))), 0.34, wax.mul(film.oneMinus()).mul(0.8)).add(n2.r.sub(0.5).mul(0.14)).add(n3.r.sub(0.5).mul(0.10)), coatNormalW: nc,
       ao: mix(float(0.62), 1, smoothstep(0.15, 0.65, hgt.add(fat.mul(0.2)))) }) as N;
     m.positionNode = this.deform();
     m.maskNode = positionGeometry.x.sub(this.cutX).mul(this.cutSide).lessThan(0).and(positionGeometry.x.greaterThan(this.sliceLo)).and(positionGeometry.x.lessThan(this.sliceHi));
