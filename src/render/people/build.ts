@@ -58,7 +58,7 @@ export function buildPerson(c: Person, q: number, base: number): Parts {
     // the scalp shows through before the hair starts
     const hl = hairline(c.hair, x, y, z); if (z < 0.095) col = mix3(col, browC, ss(-0.007, 0.004, hl + (fbm3(x * 500, y * 120, z * 200, 1, 9) - 0.5) * 0.007) * 0.85); return col;
   };
-  const hq = q, head = trim(headMesh((x, y, z) => skinF(H[0] + x * hs, H[1] + y * hs, H[2] + z * hs) / hs, hq * 0.72, -0.150), (x, y, z) => (z < 0.05 || y > 0.03 ? hairline(c.hair, x, y, z) - 0.020 : -1)), skinDat = (p: V, n: V, h: V, wet = 0): number[] => { const ao = occlusion(all, p, n, 0.022); const eye = ss(0.042, 0.022, Math.abs(h[1])) * ss(0.040, 0.058, h[2]), mouth = ss(0.022, 0.010, Math.abs(h[1] + 0.065)) * ss(0.050, 0.066, h[2]); return [clamp(wet), 0, 0, Math.max(ao, 0.2 + 0.42 * eye, 0.2 + 0.30 * mouth)]; };
+  const hq = q, head = trim(headMesh((x, y, z) => skinF(H[0] + x * hs, H[1] + y * hs, H[2] + z * hs) / hs, hq * 0.89, -0.150), (x, y, z) => (z < 0.05 || y > 0.03 ? hairline(c.hair, x, y, z) - 0.020 : -1)), skinDat = (p: V, n: V, h: V, wet = 0): number[] => { const ao = occlusion(all, p, n, 0.022); const eye = ss(0.042, 0.022, Math.abs(h[1])) * ss(0.040, 0.058, h[2]), mouth = ss(0.022, 0.010, Math.abs(h[1] + 0.065)) * ss(0.050, 0.066, h[2]); return [clamp(wet), 0, 0, Math.max(ao, 0.2 + 0.42 * eye, 0.2 + 0.30 * mouth)]; };
   S.piel.net(head, base, (p) => wFace(p), (h, n) => [tone(h, n), c.skin, skinDat(fromH(h), n, h, lipMask(f, h[0], h[1], h[2]))], fromH);
   // ---- lids, eyes, ears, teeth
   for (const sd of [1, -1] as const) {
