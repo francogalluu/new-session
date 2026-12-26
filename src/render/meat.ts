@@ -246,6 +246,7 @@ export class MeatView {
     const crk = this.crack(positionGeometry.x, positionGeometry.z, n2.r.sub(0.5).mul(0.35)).mul(face).toVar(), lipK = smoothstep(0.0, 0.5, crk).mul(smoothstep(1.0, 0.6, crk));
     let col = mix(mix(mix(mix(raw, seared, den), boneC, boneK), mix(U.in3.mul(mix(float(0.45), 1.15, n2.g.mul(1.6).add(n3.r.sub(0.5)).clamp(0, 1))), U.inF, smoothstep(0.60, 0.74, n2.r)), smoothstep(0.45, 0.75, crk)).mul(lipK.mul(0.55).oneMinus()), mix(mix(vec3(0.0022, 0.0019, 0.0018), vec3(0.0075, 0.0062, 0.0056), n3.r), vec3(0.085, 0.080, 0.076), smoothstep(0.56, 0.72, n2.r.mul(0.7).add(n3.r.mul(0.3))).mul(smoothstep(0.35, 0.95, rim).mul(0.55).add(0.05))), ch.mul(chCrack.mul(0.75).oneMinus()));
     col = col.mul(mix(float(1), 0.72, oil.mul(0.6).add(wet.mul(0.25)).clamp(0, 1).mul(ch.oneMinus())));        // wet surfaces are darker
+    col = col.mul(mix(float(1), 0.70, smoothstep(0.25, 0.75, den).mul(smoothstep(0.62, 0.30, bn)).mul(wall.oneMinus())));   // between the bar marks a crust still forms: no pale stripes
     // what melted and ran down the flank: darker, tacky, shining streaks
     const cooked1 = runs.mul(den).mul(smoothstep(0.05, 0.40, A.b.max(B.r))).toVar(); col = mix(col, col.mul(vec3(0.62, 0.40, 0.24)), cooked1.mul(0.40));
     // -------- wet film: juice beads, liquid fat, bubbles --------
