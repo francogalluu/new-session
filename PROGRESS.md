@@ -21,7 +21,7 @@ Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/m
 ## START HERE: handoff to a new session
 `docs/HANDOFF.md` says what is new, what was really seen or tested, what is broken and what comes next, in order.
 
-## Status: M0 done, M1 approved, M2 playable with the shop, M3 started (career and family in)
+## Status: M0 done, M1 approved, M2 playable with the shop, M3 nearly done (events, family, career, reputation)
 | Area | State |
 |---|---|
 | Simulation (`src/sim`) | Finished for M1. 44 tests pass in 10 files (about 95 s). About 0.6-0.8 ms per 60 Hz step |
@@ -51,6 +51,14 @@ Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/m
 - Critique round 3 (26 Dec): embers 6, sliced 4, hands 4, the rest unchanged (grill 6, flames 4, cooked 5, raw 4, family 4, shop 4). Next: faces (Cacho's neck, hair through chins, nostrils), raw vacío shows too much fat on top, flames, ash and soot on the hearth, ember sparkle, edge crawl on low quality.
 - Critique round 2 (26 Dec, consecutive frames): ember sparkle (fixed with pixel-size fading of the cracks), board mirror (fixed), meat floats and dead eyes (contact shadows and screen-space GI only run on high quality; eyes still weak), flat ribbon flames, no fanned slices on the board, shop case meat still plain.
 - Critique 26 Dec (fresh reviewer, before the fixes above): grill 6, embers 5, cooked meat 4, sliced 3, raw shop meat 4, hands 4, family 4, shop 4. Still weak after the fixes: family faces and eyes, hands and tongs, cooked vacío side band (pita look), grill bar moiré at a distance, blurry board texture, no contact shadow under meat on the grill.
+
+## Choices made on 26 Dec (night)
+- Events are once-a-game surprises, announced, beatable, never on easy: salt lid (lump enough for that piece, shaker out 2 s), tongs slip (warning wobble first, then a drop in place, heavy pieces only), drizzle (75 s, coals open to the sky lose 1.5 kW/m2, which is light rain heating and boiling water; gathering coals and lowering the grill is the answer).
+- Picada and fernet are clocks without bars: the picada empties over about 7 minutes scaled by the table's hurry; the fernet drains over 30 real minutes.
+- Mumbles instead of voices: one syllable per vowel of the subtitle through that vowel's first two formants, per-character pitch, pace, tract length and vibrato; questions rise at the end. Real recorded voices would still win.
+- Reputation shows through people: Don Cacho remarks on a good (fame 45+) or bad (under 10) name; the verdict says when the barrio's title for you changes.
+- Raw vacío fat cap: thin areas show the lean in the render only; the simulation keeps its cap so cooking balance and tests stay as they were.
+- Don Cacho: head 2 cm higher over an open collar with a skin neck, rather than re-sculpting his body.
 
 ## Known limits
 - Only a software renderer here: frame time on a real GPU has never been measured. WebGPU was only seen on a small test frame.

@@ -1,6 +1,13 @@
-# Handoff (25 Dec 2026)
+# Handoff (26 Dec 2026, night)
 Read this, then `PROGRESS.md`. Design: `docs/M0-design.md`. Graphics research with sources: `docs/research-graphics.md`.
 The owner's full brief is not in the repo; the essentials are in `PROGRESS.md`, the design document and "Brief, what is left" below.
+
+## What happened 25-26 Dec (latest first)
+- Night of 26 Dec, milestone 3 nearly closed: final applause as a set piece (the family claps, glasses up), salt lid comes off once a game, tongs slip on a heavy piece swung fast, a picada on the table that gets eaten as they wait, a passing drizzle (coals lose ~1.5 kW/m2 when open to the sky, rain streaks, rain sound, a cloud over the sun and a grey grade), each family member mumbles their lines in their own voice (one syllable per vowel through Spanish formants, `AudioEngine.mumble`), the cook's fernet drains over 30 real minutes (`Backyard.setFernet`), reputation is mentioned by Don Cacho and by the verdict when the title changes.
+- Faces: Don Cacho carries his head 2 cm higher over an open collar with a skin neck; no loose strands beside the cheeks; skin back faces seen through gaps are dark.
+- Raw vacío: a thin fat cap lets the lean show (render only; changing the sim's `fatCapAt` broke the flare and preset tests).
+- 25-26 Dec, graphics passes with fresh critiques after each: baked Blender models for the hanging rib rack and flank in the shop (`tools/blender/*.py`, `public/models`), grill marks, cut colour thresholds, embers capped near 1000 °C with sharper cracks, Cacho's head from the family's face builder (`shop/cachohead.ts`), eye catchlights, up to four slices laid over on the board, sausages with yaw, scale and curl, molleja lobes.
+- Audio harness (`tools/audio/render.mjs`) has scenes `voces` and `llovizna`; it renders offline and prints levels and spectrograms.
 
 ## What happened on 25 Dec
 The 24-25 Dec session finished the shop connection, the career, a graphics pass and the family, then stopped on a usage limit before pushing.
@@ -22,18 +29,17 @@ Its work was rebuilt from its transcript, edit by edit, merged the way it was pl
 | Tongs: darker, glossier steel | `render/scene.ts` | Seen in low: now grey steel with highlights |
 
 ## Test results
-- `npx tsc` clean. `npm test`: 77 of 77 in 14 files (about 60 s).
+- `npx tsc` clean. `npm test`: 216 of 216 (26 Dec; about 3 min under load).
 - Bot full run (25 Dec, `SIN_FOTOS=1`, "Directo al fuego"): 6.7/10 in 624 s of play. Chorizos 9 ("con la piel dorada", were "hervidos"), morcilla 10, molleja 9, vacío 8, tira 6 (pale: the bot flips it late), provoleta 6. It still ignores events (lost a morcilla and a chorizo).
 - NOT tested: real GPU speed, WebGPU, sound by ear, medium and high quality with the new graphics and the family.
 
 ## Next, in this order
-1. Shovel: its hand is out of the picture. Fan never seen with its hand. Clip of a flip, a lift and a landing to judge the motion (`tools/clip.cjs`).
-2. Family polish: faces (eyes, the boy), cost per head, reactions to `Service.speaking` and `plates` during the meal.
-3. Watch for sausages browning too fast on a strong fire (full browning in about 2 min at 0.24 m); raise `CASED_BROWN.refC` if players burn them. Capture the order strip in a narrow window.
-4. Rest of milestone 3: fernet shown without bars, picada, reputation, a different mumble per character, final applause as a set piece, tongs slipping, sausage bursting, drizzle, salt lid.
-5. Graphics still open: flames rooted on wood in high, waxier fat, far lawn pale, Cacho a bit doll-like.
-6. Clarity still open: the order line sits over the picture in narrow windows; left-most pieces under the tool rail.
-7. Work down the critique list below; then a QA pass by someone who did not write the code; rebuild the playable page after each step.
+1. Flames read as ribbons: rebuild `vfx/tongues.ts` toward rooted, turbulent, translucent tongues; logs share one lava texture.
+2. Ember sparkle between frames (~1.7% of pixels jump more than 30 levels), edge crawl on low (TRAA jitter).
+3. Faces still doll-like (viejo's lumpy cheeks, flat grey side hair on Cacho, black nostrils); cut face reads ham-like, slice sides bark; cooked crust uniform.
+4. Drizzle: not yet seen as a whole event in play; wet sheen on grill and paving would sell it. Mumble levels set by the harness only, never heard.
+5. A fresh independent critique of a normal game from start to verdict, then QA by someone who did not write the code.
+6. Older open items: shovel hand out of frame, order strip in narrow windows, sausages browning fast on a strong fire.
 
 Independent critique, 25 Dec (low quality, software renderer): grill 6, embers 4, meat 3, hands and tools 4, prep counter 5, family 3, butcher shop 3, brasero 6. Its list, in order of gain:
 1. People look like mannequins: one flat skin tone, eyes without catchlight, stiff poses; Don Cacho is a simple toon (`shop/cacho.ts`, a separate SDF head, not the family's system).
