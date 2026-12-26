@@ -10,8 +10,8 @@ const { attribute, texture3D, vec3, float, mix, smoothstep, positionGeometry, no
 const VARIANTS = 8, CAP = 1800;
 
 /** Incandescence of a surface at `t` (temperature / 1000 °C), Planck-like: luminance and hue both climb steeply. */
-// Glow of hot wood and coal from a normalised temperature. Capped near 1100 °C, so fresh coals glow yellow-orange and never bloom into white haze.
-export const blackbody = (t: N): N => { const x = float(t).sub(0.78).clamp(-0.6, 0.30); return vec3(exp(x.mul(12.5)).mul(1.55), exp(x.mul(17.5)).mul(0.235), exp(x.mul(24)).mul(0.016)); };
+// Glow of hot wood and coal from a normalised temperature. Capped near 1000 °C, so fresh coals glow yellow-orange and never bloom into white haze.
+export const blackbody = (t: N): N => { const x = float(t).sub(0.78).clamp(-0.6, 0.22); return vec3(exp(x.mul(12.5)).mul(1.55), exp(x.mul(17.5)).mul(0.235), exp(x.mul(24)).mul(0.016)); };
 
 /** Instanced coals. Transforms and thermal state come straight from the sim's ember entities. */
 export class EmberBed {
