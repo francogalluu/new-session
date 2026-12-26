@@ -14,9 +14,9 @@ const HEAD = new Set<number>([B.head, B.jaw, B.lids, B.eyeL, B.eyeR, B.cornL, B.
 /** 60, forty years behind the same counter: broad face, heavy grey moustache, cropped hair under the cap. */
 function cacho(): Person {
   const base = CAST.find((c) => c.id === 'viejo')!;
-  const face: Face = { ...base.face, wide: 1.07, long: 1.0, jaw: 0.004, chin: 0.001, fat: 0.55, age: 0.62, noseL: 1.12, noseW: 1.14, hump: 0.3, lips: 0.9, mouthW: 0.0262, brow: 1.2, browArch: 0.25, browThick: 1.35, smile: 0.55, neck: 0.062, ears: 1.08, open: 0.92, tilt: -0.01 };
-  const hair: Hair = { ...base.hair, style: 'corto', recede: 0.010, thick: 0.006, colour: [0.20, 0.19, 0.18], second: [0.46, 0.44, 0.41], mix: 0.45, moustache: 1.35, beardColour: [0.24, 0.23, 0.22], strands: 240, seed: 71 };
-  return { ...base, headScale: 1.04, skin: [0.40, 0.225, 0.155], iris: [0.07, 0.045, 0.028], face, hair, boina: undefined, glasses: false };
+  const face: Face = { ...base.face, wide: 1.07, long: 1.0, jaw: 0.004, chin: 0.001, fat: 0.55, age: 0.62, noseL: 1.12, noseW: 1.14, hump: 0.3, lips: 0.9, mouthW: 0.0275, brow: 1.2, browArch: 0.25, browThick: 1.35, smile: 0.55, neck: 0.062, ears: 1.08, open: 0.92, tilt: -0.01 };
+  const hair: Hair = { ...base.hair, style: 'corto', recede: 0.010, thick: 0.006, colour: [0.20, 0.19, 0.18], second: [0.46, 0.44, 0.41], mix: 0.45, moustache: 1.5, beardColour: [0.24, 0.23, 0.22], strands: 240, seed: 71 };
+  return { ...base, headScale: 1.04, skin: [0.47, 0.275, 0.195], iris: [0.07, 0.045, 0.028], face, hair, boina: undefined, glasses: false };
 }
 
 export interface CachoHead { head: THREE.Group; jaw: THREE.Group; }
@@ -33,7 +33,7 @@ export function cachoHead(S: ShopMats): CachoHead {
 /** Triangles whose corners all ride on the head; `jaw` picks those the jaw carries. */
 function pick(p: Parts[MatId], id: MatId, H: number[], off: THREE.Vector3, jaw: boolean): THREE.BufferGeometry | null {
   const nv = p.pos.length / 3, on = new Uint8Array(nv), isJaw = new Uint8Array(nv);
-  for (let v = 0; v < nv; v++) { let h = 0, j = 0; for (let k = 0; k < 4; k++) { const b = p.si[v * 4 + k]!, w = p.sw[v * 4 + k]!; if (HEAD.has(b)) h += w; if (b === B.jaw) j += w; } on[v] = h > 0.55 ? 1 : 0; isJaw[v] = j > 0.5 ? 1 : 0; }
+  for (let v = 0; v < nv; v++) { let h = 0, j = 0; for (let k = 0; k < 4; k++) { const b = p.si[v * 4 + k]!, w = p.sw[v * 4 + k]!; if (HEAD.has(b)) h += w; if (b === B.jaw) j += w; } on[v] = h > 0.30 ? 1 : 0; isJaw[v] = j > 0.5 ? 1 : 0; }
   const map = new Int32Array(nv).fill(-1), idx: number[] = [], keep: number[] = [];
   for (let i = 0; i < p.idx.length; i += 3) {
     const a = p.idx[i]!, b = p.idx[i + 1]!, d = p.idx[i + 2]!; if (!on[a] || !on[b] || !on[d]) continue;
