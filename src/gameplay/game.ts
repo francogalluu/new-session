@@ -36,6 +36,7 @@ export class Game {
   constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[], private table: { target: 'jugoso' | 'punto' | 'cocido'; hurry: number } = { target: 'punto', hurry: 1 }, private onVerdict: (v: Verdict) => Verdict = (v) => v) {
     this.cuts = pieces.map((p) => new Cut(p)); layOut(this.cuts); this.order = [...this.cuts].sort((a, b) => a.base - b.base);
     this.last = this.cuts.reduce((a, c) => (c.spec.massKg > a.spec.massKg ? c : a)); for (const c of this.cuts) { c.view = v.meats.get(c.id)!; c.view.setCut(null); c.stats = sim.latest.meats.find((m) => m.id === c.id)!.stats; }
+    hud.onLine = (l) => { const id = WHO[l.who]; if (id && id !== 'pancho') this.audio?.mumble(id, l.text); };
     this.rig = new CameraRig(v.camera); this.dir = new DialogueDirector(seed); this.gh.set(this.grillH); this.hx.set(0.9); this.hy.set(1.1); this.hz.set(0.3);
   }
   /** The piece the family talks about: the biggest one. */

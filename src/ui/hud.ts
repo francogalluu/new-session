@@ -305,6 +305,8 @@ export class Hud {
   serve(on: boolean): void { this.serveB.hidden = !on; }
 
   /* ---------------------------------------------------------------- subtitles */
+  /** Called as each line goes up on screen (the game makes the speaker mumble it). */
+  onLine: ((l: HudLine) => void) | null = null;
   say(l: HudLine): void {
     if (l.interrupt && this.cur) { this.queue = []; this.cur = null; this.gap = 0; this.queue.unshift(l); return this.next(); }
     this.queue.push(l);
@@ -316,6 +318,7 @@ export class Hud {
   private next(): void {
     const l = this.queue.shift();
     if (!l) { this.subs.classList.remove('on'); return; }
+    this.onLine?.(l);
     const has = !!l.replies?.length;
     this.cur = { l, left: l.ms ?? readMs(l.text) + (has ? 6000 : 0) };
     const noise = l.text.startsWith('(');

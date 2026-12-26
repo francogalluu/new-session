@@ -64,6 +64,13 @@ const SINGERS: Singer[] = [
 ];
 const RADIO_FORM = [0, 1, 0, 2, 1, 0, 1, 2] as const;
 
+/** The family's voices: pitch, syllables a second, vocal tract scale (formants), level in dB, vibrato. */
+const VOICES: Record<string, { f0: number; rate: number; tract: number; gain: number; wobble?: number }> = {
+  abuela: { f0: 205, rate: 5.8, tract: 1.08, gain: -19, wobble: 0.035 }, vieja: { f0: 192, rate: 7.2, tract: 1.06, gain: -19 }, caro: { f0: 222, rate: 8.2, tract: 1.12, gain: -19 },
+  viejo: { f0: 104, rate: 5.4, tract: 0.90, gain: -17, wobble: 0.015 }, ruben: { f0: 116, rate: 7.4, tract: 0.94, gain: -16 }, tincho: { f0: 134, rate: 8.8, tract: 0.97, gain: -18 }, primo: { f0: 292, rate: 9.2, tract: 1.28, gain: -19 },
+};
+/** First two formants of the five Spanish vowels, adult male, Hz. */
+const FORMANT = { a: [750, 1300], e: [480, 1850], i: [300, 2250], o: [500, 950], u: [330, 800] } as const;
 interface Voice { end: number; prio: number; src: AudioBufferSourceNode; gain: GainNode; }
 /** AudioParam follower: ignores changes too small to hear, so 60 updates a second do not flood the automation queue. */
 class Knob {
@@ -270,11 +277,27 @@ export class AudioEngine {
   }
 
   /** Backyard ambience level, 0..1 (the harness solos the food with 0). */
+  /**
+   * A line of dialogue as a murmur: one voiced syllable per vowel of the text, through that vowel's two formants, in the speaker's own voice.
+   * Nobody hears words, everybody hears who is talking and whether it is a question.
+   */
+  mumble(who: string, text: string, t = this.ctx.currentTime + 0.02): void {
+    const v = VOICES[who]; if (!v) return; const ctx = this.ctx, r = new Rng(text.length * 131 + text.charCodeAt(0));
+    const vow = (text.toLowerCase().normalize('NFD').replace(/[^aeiou?!.,]/g, '').match(/[aeiou][?!.,]?/g) ?? []).slice(0, 16), ask = /\?\s*$/.test(text), shout = /!/.test(text);
+    const out = ctx.createGain(); out.gain.value = db(v.gain + (shout ? 3 : 0)); const lp = ctx.createBiquadFilter(); lp.frequency.value = 4200; lp.Q.value = 0.5; out.connect(lp).connect(this.dry); const w = ctx.createGain(); w.gain.value = 0.12; lp.connect(w).connect(this.wet);
+    let at = t; vow.forEach((x, i) => {
+      const k = i / Math.max(1, vow.length - 1), d = (0.75 + 0.5 * r.next()) / v.rate, f = v.f0 * (1 + 0.10 * (r.next() - 0.5)) * (ask && k > 0.75 ? 1 + 0.35 * (k - 0.75) * 4 : 1 - 0.12 * k) * (shout ? 1.12 : 1), [f1, f2] = FORMANT[x[0] as keyof typeof FORMANT];
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * (0.97 + 0.06 * r.next()), at + d); if (v.wobble) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = f * v.wobble; l.connect(lg).connect(o.frequency); l.start(at); l.stop(at + d + 0.05); }
+      const e = ctx.createGain(); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(1, at + 0.025); e.gain.setTargetAtTime(0, at + d * 0.6, d * 0.18); o.connect(e);
+      for (const [fr, q, g] of [[f1 * v.tract, 6, 1], [f2 * v.tract, 9, 0.55]] as const) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; const bg = ctx.createGain(); bg.gain.value = g; e.connect(b).connect(bg).connect(out); }
+      o.start(at); o.stop(at + d + 0.2); at += d + (/[.,]/.test(x) ? 0.16 : /[?!]/.test(x) ? 0.1 : 0.012);
+    });
+  }
   private rainG: GainNode | null = null;
   /** Drizzle level 0..1; the sound is made the first time it is asked for. */
   setRain(k: number, t = this.ctx.currentTime): void {
     if (!this.rainG) { if (k <= 0) return; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.frequency.value = A.LEAF_SR * 0.42; this.loop(this.buffer(A.llovizna(new Rng(31), 8.3), A.LEAF_SR), 0).connect(lp).connect(g).connect(this.yard); this.rainG = g; }
-    this.rainG.gain.setTargetAtTime(clamp(k) * 0.55, t, 1.5);
+    this.rainG.gain.setTargetAtTime(clamp(k) * 0.35, t, 1.5);
   }
   setAmbience(v: number, t = this.ctx.currentTime): void { for (const g of [this.yard, this.yardWet]) g.gain.setTargetAtTime(YARD * clamp(v) ** 2, t, 0.05); }
 
