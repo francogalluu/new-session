@@ -44,6 +44,8 @@ Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/m
 - Grill marks on cooked meat sear unevenly: high spots mark fully, hollows keep about 40%.
 - Cut face colour: rosy up to about 68 °C peak temperature, grey from 71 to 86 °C (a little later than the textbook 63/76), so a vacío taken off at 58-60 °C in the core reads as a punto.
 - Ember glow is capped near 1100 °C: fresh coals glow yellow-orange and never bloom into white haze.
+- Don Cacho's head comes from the family's face builder (`src/shop/cachohead.ts`): the whole man is sculpted once and only what rides on the head bones is kept; the old solid cap stays and hides the crown. `?sinmodelos` keeps the old head.
+- Critique round 2 (26 Dec, consecutive frames): ember sparkle (fixed with pixel-size fading of the cracks), board mirror (fixed), meat floats and dead eyes (contact shadows and screen-space GI only run on high quality; eyes still weak), flat ribbon flames, no fanned slices on the board, shop case meat still plain.
 - Critique 26 Dec (fresh reviewer, before the fixes above): grill 6, embers 5, cooked meat 4, sliced 3, raw shop meat 4, hands 4, family 4, shop 4. Still weak after the fixes: family faces and eyes, hands and tongs, cooked vacío side band (pita look), grill bar moiré at a distance, blurry board texture, no contact shadow under meat on the grill.
 
 ## Known limits
