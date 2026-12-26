@@ -42,6 +42,9 @@ Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/m
 - The family hears every line: whoever speaks gets about 1.2 s plus 55 ms a character of talking animation.
 - Shop hanging meat is modelled in Blender (`tools/blender/costillar.py`, `tools/blender/vacio.py`): a 350k-triangle sculpt baked to a 5k-triangle mesh with 1024 colour, object-space normal and AO maps (about 1.2 MB each model). `?sinmodelos` falls back to the old procedural pieces. No downloaded assets are used yet.
 - Grill marks on cooked meat sear unevenly: high spots mark fully, hollows keep about 40%.
+- Cut face colour: rosy up to about 68 °C peak temperature, grey from 71 to 86 °C (a little later than the textbook 63/76), so a vacío taken off at 58-60 °C in the core reads as a punto.
+- Ember glow is capped near 1100 °C: fresh coals glow yellow-orange and never bloom into white haze.
+- Critique 26 Dec (fresh reviewer, before the fixes above): grill 6, embers 5, cooked meat 4, sliced 3, raw shop meat 4, hands 4, family 4, shop 4. Still weak after the fixes: family faces and eyes, hands and tongs, cooked vacío side band (pita look), grill bar moiré at a distance, blurry board texture, no contact shadow under meat on the grill.
 
 ## Known limits
 - Only a software renderer here: frame time on a real GPU has never been measured. WebGPU was only seen on a small test frame.
