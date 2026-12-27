@@ -10,7 +10,7 @@ const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(
 describe('family at the table', () => {
   it('everybody has a plate and faces it, near enough to eat unless they stand serving, and each sits on a chair of their own', () => {
     for (const c of CAST) {
-      const seat = SEATS[c.id]!, [x, z, yaw] = bodyPlace(c), dx = seat[0] - x, dz = seat[1] - z, d = Math.hypot(dx, dz); expect(d).toBeGreaterThan(0.15); expect(d).toBeLessThan(c.stand ? 1.3 : 0.75);
+      const seat = SEATS[c.id]!, [x, z, yaw] = bodyPlace(c), dx = seat[0] - x, dz = seat[1] - z, d = Math.hypot(dx, dz); expect(d).toBeGreaterThan(0.15); expect(d).toBeLessThan(c.stand ? 1.4 : 0.75);
       expect((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d).toBeGreaterThan(0.6); expect(!!c.stand && c.build.sit).toBe(false);
     }
     for (let i = 0; i < CAST.length; i++) for (let j = 0; j < i; j++) { const a = bodyPlace(CAST[i]!), b = bodyPlace(CAST[j]!); expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.38); }

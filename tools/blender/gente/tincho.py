@@ -35,9 +35,9 @@ def hair(c, T):
     T.plant(1000, lambda uv, p: at(c.hair)(uv, p) * (p[:, 2] > c.J['Neck'][2] + .07), comb, lambda p: .034 - .014 * (p[:, 2] < ce[2]), width=.0135, lift=17, droop=.30, face=.55, sink=.0015, segs=2)
     def down(p, n): x = p[:, 0:1]; return np.concatenate([np.sign(x) * .25 + 0 * x, 0 * x - .15, -np.ones_like(x)], 1)
     def way(p, n): x = p[:, 0:1]; return np.concatenate([np.sign(x) * np.clip(np.abs(x) / .020, .10, 1.0), 0 * x, -np.ones_like(x) * .9], 1)
-    T.plant(900, at(boxmask(BEARD, .006)), down, lambda p: .0080 + 0 * p[:, 0], width=.0042, lift=16, droop=.35, face=.25, sink=.0008, segs=1, tiles=range(8))
+    T.plant(900, at(boxmask(BEARD, .006)), down, lambda p: .0080 + 0 * p[:, 0], width=.0034, lift=11, droop=.35, face=.25, sink=.0008, segs=1, tiles=range(8))
     T.plant(220, at(boxmask(MOU, .003)), way, lambda p: .0090 + 0 * p[:, 0], width=.0040, lift=20, droop=.4, face=.25, sink=.0007, segs=1, tiles=range(8))
     T.plant(70, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .013), browway, lambda p: .0085 + 0 * p[:, 0], width=.0020, lift=8, droop=.05, face=.1, sink=.0005, tiles=range(6), segs=1)
 
 R = hombre(dict(pre=pre, id='tincho', body='Male_Adult_16', head='Medical_Male_01', drop=('stetoskop',), seed=5, face={'AU_12_LipCornerPuller': .45, 'AU_06_CheekRaiser': .30, 'AU_01_InnerBrowRaiser': .10}, refine=[('g_head', .014, .7), ('g_body', .06, .5)], head_tex=head_tex, body_tex=body_tex, hair=hair,
-    tones=[[.21, .010, .018]] * 6 + [[.28, .014, .026]] * 3 + [[.17, .006, .012]]))
+    tones=[[.25, .012, .022]] * 6 + [[.31, .016, .030]] * 3 + [[.21, .008, .015]]))

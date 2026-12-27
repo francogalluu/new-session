@@ -10,7 +10,7 @@ def shape(m, J, c):
     for s in 'LR':      # a man who has carried half beeves
         A, B = J[f'{s} Forearm'], J[f'{s} Hand']; ax = (B - A) / np.linalg.norm(B - A); q = p - A; t = q @ ax; rad = q - t[:, None] * ax; L = np.linalg.norm(B - A); k = W(f'{s} Forearm') * smooth(-.02, .06, t) * smooth(L, L * .45, t); p += rad * (.13 * k)[:, None]
 
-def pre(o, J): strip(o, J, 'Medical_Male_05', lambda c: c[2] < -.055, .035, .105)      # the lead collar of the X-ray apron this started as
+def pre(o, J): strip(o, J, 'Medical_Male_05', lambda c: c[2] < -.055, .035, .105, shell=True)      # the lead collar of the X-ray apron this started as
 
 def head_tex(c):
     L, P, J = c.L, c.P, c.J; e = (J['LEye'] + J['REye']) / 2; inner = boxmask([(0, .58), (.36, .58), (.36, 1), (0, 1)], .001); base = L.copy(); lip = boxmask(mirror([(.5, .390)] + K(290, 432, 240, 456, 290, 484) + [(.5, .4215)]), .003)

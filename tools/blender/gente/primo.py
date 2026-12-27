@@ -7,6 +7,11 @@ BROW = mirror(K(300, 172, 262, 156, 215, 146, 150, 160, 118, 184, 150, 176, 200,
 
 def pre(o, J): strip(o, J, 'Male_Child_02', lambda c: c[0] < .36 and c[1] < .045, .035, .056)
 
+def shape(m, J, c):
+    # a boy's build: big head on a short thin neck, narrow shoulders, small hands
+    for s, k in (('L', 1), ('R', -1)): x = np.sign(J[s + ' UpperArm'][0]); resize(c, m, s + ' UpperArm', 1, (-.014 * x, 0, -.002)); resize(c, m, s + ' Hand', .86)
+    resize(c, m, 'Neck', .94); resize(c, m, 'Head', 1.19, (0, 0, -.012))
+
 def head_tex(c):
     L, P, J = c.L, c.P, c.J; inner = boxmask([(0, .58), (.36, .58), (.36, 1), (0, 1)], .001); base = L.copy(); hair = smooth(.50, .36, blur(L[..., 0], 4)) * (1 - boxmask(mirror(K(333, 90, 150, 100, 90, 200, 60, 300, 60, 640, 333, 700)), .012)) * (1 - inner); hair = np.maximum(hair, smooth(.42, .34, blur(L[..., 0], 3)) * (P[..., 2] > (J['LEye'][2] + .035)) * (1 - inner)); m = (1 - inner) * (1 - hair) * smooth(.22, .36, L[..., 0]); ref = boxmask(K(120, 260, 550, 260, 520, 360, 150, 360), .01); lip = boxmask(mirror([(.5, .390)] + K(290, 432, 236, 456, 290, 484) + [(.5, .4215)]), .003)
     L = c.L = skintone(L, m * (1 - lip * .6), TONE, ref, .45, .9); weather(L, P, J, m * (1 - lip), .0, 7, .9, .6); f = spots(P, 240, .22, 3) * (ball(P, J['MNose'], .03) + ball(P, J['LCheek'], .028) + ball(P, J['RCheek'], .028)) * m; L += np.array([-.045, .010, .018]) * f[..., None]; L[..., 0] -= .03 * lip; L[..., 1] += .014 * lip
@@ -26,5 +31,5 @@ def hair(c, T):
     T.plant(950, at(c.hair), comb, lambda p: .040 - .016 * (p[:, 2] < ce[2]), width=.0140, lift=19, droop=.42, face=.55, sink=.0015, segs=2)
     T.plant(60, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .012), browway, lambda p: .0070 + 0 * p[:, 0], width=.0018, lift=8, droop=.05, face=.1, sink=.0005, tiles=range(6), segs=1)
 
-R = hombre(dict(pre=pre, id='primo', body='Male_Child_02', head='Male_Child_01', seed=9, face={'AU_12_LipCornerPuller': .60, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .25}, neckfit=dict(out=.7, fall=.9, step=.017, close=1), refine=[('g_head', .013, .7), ('g_body', .055, .5)], head_tex=head_tex, body_tex=body_tex, hair=hair,
+R = hombre(dict(pre=pre, id='primo', shape=shape, body='Male_Child_02', head='Male_Child_01', seed=9, face={'AU_12_LipCornerPuller': .60, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .25}, neckfit=dict(out=.7, fall=.9, step=.017, close=1), refine=[('g_head', .013, .7), ('g_body', .055, .5)], head_tex=head_tex, body_tex=body_tex, hair=hair,
     tones=[[.25, .010, .020]] * 6 + [[.33, .016, .032]] * 3 + [[.19, .006, .012]]))

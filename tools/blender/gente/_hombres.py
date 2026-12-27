@@ -377,15 +377,31 @@ def uncover(o, test, names=('g_head', 'g_opacity')):
     """Drop what a hat hides, so nothing can poke through it: faces of those parts whose every corner passes test(co)."""
     bm = bmesh.new(); bm.from_mesh(o.data); ns = [x.name for x in o.data.materials]; bmesh.ops.delete(bm, geom=[f for f in bm.faces if ns[f.material_index] in names and all(test(v.co) for v in f.verts)], context='FACES'); bm.to_mesh(o.data); bm.free(); o.data.update()
 
-def strip(o, J, body, test, drop=.06, reach=.11):
+def strip(o, J, body, test, drop=.06, reach=.11, shell=False):
     """Delete the body's own bits round the neck (a stub of skin, a collar) by the colour of its map: test(OKLab) -> gone."""
     a = lab(src(body, 'body_color')); me = o.data; bi = [m.name for m in me.materials].index('g_body'); n = J['Neck']; bm = bmesh.new(); bm.from_mesh(me); ul = bm.loops.layers.uv.active; kill = []
     for f in bm.faces:
         if f.material_index != bi: continue
         q = f.calc_center_median(); u = sum((l[ul].uv for l in f.loops), Vector((0, 0))) / len(f.loops)
         if q.z > n[2] - drop and np.hypot(q.x - n[0], q.y - n[1]) < reach and test(a[min(S - 1, max(0, int((1 - u.y) * S))), min(S - 1, max(0, int(u.x * S)))]): kill.append(f)
+    if shell:      # the whole loose shell the found faces belong to, if it is a small one
+        seen, st = set(kill), list(kill)
+        while st:
+            for e in st.pop().edges:
+                for f in e.link_faces:
+                    if f not in seen: seen.add(f); st.append(f)
+        print('shell', len(kill), len(seen), sorted((round(f.calc_center_median().z - n[2], 3) for f in seen))[::max(1, len(seen) // 8)])
+        if len(seen) < 700: kill = list(seen)
     print('strip', len(kill)); bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.to_mesh(me); bm.free()
 def bareskin(c): return c[1] > .026 and c[0] > .35 and c[1] < .12
+
+def resize(c, m, root, f=1., move=(0, 0, 0)):
+    """Scales a limb (the joint `root` and all it carries) about its own joint and shifts it: skin by its weights, bones with it."""
+    arm, J = c.arm, c.J; b0 = arm.data.bones['Bip01 ' + root]; names = [b0.name] + [b.name for b in b0.children_recursive]; pv = J[root].copy(); w = np.clip(sum(m.w[:, m.groups.index(n)] for n in names if n in m.groups), 0, 1)[:, None]; mv = np.array(move, 'f4')
+    m.co += w * ((m.co - pv) * (f - 1) + mv); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+    for b in arm.data.edit_bones: b.use_connect = False
+    for n in names: b = arm.data.edit_bones[n]; g = lambda p: Vector((pv + (np.array(p) - pv) * f + mv).tolist()); h, t = g(b.head), g(b.tail); b.head = h; b.tail = t
+    bpy.ops.object.mode_set(mode='OBJECT'); J.update(bones(arm))
 
 # ---------------------------------------------------------------- the whole man
 def hombre(spec):

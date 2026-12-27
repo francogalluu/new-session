@@ -4,14 +4,14 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 
 | File | What | Source | Licence |
 |---|---|---|---|
-| `public/models/people/viejo.glb` | El viejo (boina modelled here) | Microsoft Rocketbox, `Assets/Avatars/Adults/Male_Adult_03` | MIT |
-| `public/models/people/vieja.glb` | La vieja (striped apron painted on) | Microsoft Rocketbox, `Adults/Female_Adult_02` | MIT |
-| `public/models/people/ruben.glb` | El tío Rubén (shirt recoloured in stripes) | Microsoft Rocketbox, `Adults/Male_Adult_14` | MIT |
-| `public/models/people/abuela.glb` | La abuela (hair greyed, skin aged: `tools/blender/abuela_tex.py`) | Microsoft Rocketbox, `Adults/Female_Adult_01` | MIT |
-| `public/models/people/tincho.glb` | El Tincho | Microsoft Rocketbox, `Adults/Male_Adult_04` | MIT |
-| `public/models/people/caro.glb` | La Caro (cardigan recoloured red) | Microsoft Rocketbox, `Adults/Female_Adult_09` | MIT |
-| `public/models/people/primo.glb` | El primo | Microsoft Rocketbox, `Children/Male_Child_01` | MIT |
-| `public/models/people/cacho.glb` | Don Cacho (clothes recoloured to a white work jacket; cap modelled here) | Microsoft Rocketbox, `Adults/Male_Adult_05` | MIT |
+| `public/models/people/viejo.glb` | El viejo (checked shirt repainted, felt boina modelled here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Adults/Male_Adult_08` (body), `Professions/Business_Male_07` (head) | MIT |
+| `public/models/people/vieja.glb` | La vieja (blouse recoloured, striped apron modelled here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Professions/Medical_Female_01` (body), `Professions/Business_Female_03` (head) | MIT |
+| `public/models/people/ruben.glb` | El tío Rubén (shirt and crest of a club that does not exist, painted here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Professions/Sports_Male_02` (body), `Professions/Medical_Male_03` (head) | MIT |
+| `public/models/people/abuela.glb` | La abuela (head sculpted and painted to 84, bun and glasses modelled here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Professions/Medical_Female_01` (body), `Adults/Female_Adult_02` (head), skin detail from `Adults/Male_Adult_03` | MIT |
+| `public/models/people/tincho.glb` | El Tincho (T-shirt recoloured, hair and beard planted here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Adults/Male_Adult_16` (body), `Professions/Medical_Male_01` (head) | MIT |
+| `public/models/people/caro.glb` | La Caro (hair and clothes recoloured) | Microsoft Rocketbox, under `Assets/Avatars/`: `Adults/Female_Adult_08` | MIT |
+| `public/models/people/primo.glb` | El primo (reproportioned, striped T-shirt painted here, hair planted) | Microsoft Rocketbox, under `Assets/Avatars/`: `Children/Male_Child_02` (body), `Children/Male_Child_01` (head) | MIT |
+| `public/models/people/cacho.glb` | Don Cacho (white shirt and apron repainted, cap modelled here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Professions/Medical_Male_05` (body), `Adults/Male_Adult_05` (head) | MIT |
 | `public/models/people/clips.bin` | captured motion: people sitting at a table, standing, talking with their hands, clapping, holding a glass (21 stretches of 20 clips, packed by `tools/blender/clips.py`) | Microsoft Rocketbox, `Assets/Animations/all_animations_max_motextr_static` | MIT |
 | `public/models/props/plastic_monobloc_chair_01/` | the table's chairs | Poly Haven, plastic_monobloc_chair_01 | CC0 |
 | scanned PBR textures used by the materials | ground, wood, brick and the like | Poly Haven | CC0 |
@@ -26,7 +26,7 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 
 Meat scans (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/): photo-scans published on Sketchfab, reached through Objaverse. They are not shipped as models: patches of their colour maps were rendered top-down, de-lit and made seamless by `tools/blender/scan_ortho.py` and `tools/carne_texturas.py`, and the meat shader multiplies its own colours by them (`src/render/meatscans.ts`). The game has no credits screen, so this file is where the authors are credited.
 
-Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox. Converted with `tools/blender/rocketbox.py` (colour 1k, normal and opacity 512).
+Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox. Built from its FBX files and textures with `tools/blender/gente.py` and one recipe per person in `tools/blender/gente/`.
 
 ## Microsoft Rocketbox licence
 

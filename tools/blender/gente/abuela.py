@@ -66,7 +66,7 @@ def furrows():
 def hairwhite(c, hair, seed=2):
     """The dark hair photo turned white-grey: strand detail kept, root shade and a few darker locks left in."""
     L = np.log(lum(c) + 0.02); n = lambda k: (lambda d: np.clip(d / (np.sqrt(gf(d * d, 40)) + 0.03), -2.6, 2.6))(L - gf(L, k)); g = 0.735 + 0.050 * n(3) + 0.055 * n(12) + 0.030 * n(40) + 0.07 * (noise((S, S), 110, 7, 2) - 0.5); w = noise((S, S), 60, 11, 2)
-    ear = np.exp(-(((np.mgrid[0:S, 0:S][1] - CX) ** 2) ** 0.5 - 600) ** 2 / 160 ** 2) * smooth(700, 960, np.mgrid[0:S, 0:S][0]); g = np.clip(g - 0.10 * ear, 0.34, 0.95); return np.stack([g, g * 0.985, g * (0.955 - 0.035 * w)], -1).astype(np.float32)
+    ear = np.exp(-(((np.mgrid[0:S, 0:S][1] - CX) ** 2) ** 0.5 - 600) ** 2 / 160 ** 2) * smooth(700, 960, np.mgrid[0:S, 0:S][0]); g = np.clip(g - 0.10 * ear, 0.30, 0.95) ** 1.35; return np.stack([g, g * 0.985, g * (0.955 - 0.035 * w)], -1).astype(np.float32)
 
 def head_color(c):
     hair, skin = regions(c); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); dx = np.abs(xx - CX)
@@ -145,14 +145,14 @@ def body_color(c):
     skin, cloth = body_masks(c); yy, xx = np.mgrid[0:S, 0:S]; L = lum(c); torso = (xx > 560) & (xx < 1480) & (yy < 1930) & ~((yy < 600) & ((xx < 690) | (xx > 1355))); shoes = (yy < 590) & (xx > 230) & (xx < 1810) & ((xx < 690) | (xx > 1355)); legs = (yy > 1160) & ((xx < 625) | (xx > 1430)); torso &= ~legs
     # folds without the hard photo light; the blue vest under the opening becomes the same cloth
     blue = ((lab(c)[..., 2] < -0.004) | (L < 0.25)) & torso & (np.abs(xx - 1022) < 130) & (yy > 760) | (yy > 1660) & torso & (L < 0.35); keepl = cloth * ~blue * (L > 0.3); v = np.where(blue, 0, L); v = v / np.maximum(mblur(L, np.maximum(keepl, 1e-3), 70), 0.1); v = np.where(blue, 0.97 + (L - gf(L, 8)) * 1.5, v); v = np.clip(1 + (v - 1) * 0.85, 0.45, 1.25); weave = 1 + 0.035 * (noise((S, S), 2.2, 41) - 0.5) * 2
-    F = flowers(); cream = np.array([0.900, 0.880, 0.840], np.float32); fab = cream * (1 - F[..., 3:]) + F[..., :3] * F[..., 3:]; fab = fab * (v * weave)[..., None] ** np.array([1.0, 1.03, 1.0]); out = c * 0.9
+    F = flowers(); cream = np.array([0.745, 0.775, 0.815], np.float32); fab = cream * (1 - F[..., 3:]) + F[..., :3] * F[..., 3:]; fab = fab * (v * weave)[..., None] ** np.array([1.0, 1.03, 1.0]); out = c * 0.9
     out = np.where(torso[..., None], fab, out); t = np.array([0.530, 0.500, 0.470], np.float32) * (v * weave)[..., None]; out = np.where(legs[..., None], t, out); out = np.where(shoes[..., None], np.array([0.36, 0.26, 0.20], np.float32) * np.clip(L * 1.35, 0, 1.3)[..., None], out)
     # arms and hands: her own tone, thin old skin
     tone() ; a = retone(c, skin, (C['tone'][0], np.array([0.034, 0.010, 0.012])), 0.8); Lb = lab(a); n1, n2, n3 = noise((S, S), 60, 51, 3), noise((S, S), 22, 52, 2), noise((S, S), 7, 53, 2); Lb[..., 0] += (n1 - 0.5) * 0.05 + (n2 - 0.5) * 0.03 + (n3 - 0.5) * 0.025; Lb[..., 1] += (n1 - 0.5) * 0.014 + (n2 - 0.5) * 0.010; d = lum(c) - gf(lum(c), 9); Lb[..., 0] += d * 0.55
-    vein, _ = arms(); Lb[..., 0] -= 0.045 * vein; Lb[..., 1] -= 0.020 * vein; Lb[..., 2] -= 0.022 * vein; a = unlab(Lb); r = np.random.default_rng(6); sp = np.zeros((S, S), np.float32); jx, jy = (noise((S, S), 9, 61) - 0.5) * 14, (noise((S, S), 9, 62) - 0.5) * 14
+    vein, _ = arms(); Lb[..., 0] -= 0.075 * vein; Lb[..., 1] -= 0.020 * vein; Lb[..., 2] -= 0.022 * vein; a = unlab(Lb); r = np.random.default_rng(6); sp = np.zeros((S, S), np.float32); jx, jy = (noise((S, S), 9, 61) - 0.5) * 14, (noise((S, S), 9, 62) - 0.5) * 14
     for i in range(330):
         x, y = r.integers(50, S - 50), r.integers(50, 1080); q = 2.5 + r.gamma(1.5, 2.6); w = np.s_[y - 50:y + 50, x - 50:x + 50]; e = np.hypot((xx[w] + jx[w] - x) / q, (yy[w] + jy[w] - y) / (q * (0.6 + 0.5 * r.random()))); sp[w] = np.maximum(sp[w], (1 - smooth(0.35, 1.45, e)) * (0.16 + 0.36 * r.random()))
-    a = a * (1 - gf(sp, 1.6) * 0.8)[..., None] ** np.array([0.55, 0.80, 0.95]); o = mix(out.astype(np.float32), a.astype(np.float32), skin); bk = (lum(o) < 0.16) & (np.abs(xx - 1022) < 330) & (yy > 640) & (yy < 1930); return fill(o, bk, 4)
+    a = a * (1 - np.clip(gf(sp, 1.6) * 1.25, 0, .8))[..., None] ** np.array([0.55, 0.80, 0.95]); o = mix(out.astype(np.float32), a.astype(np.float32), skin); bk = (lum(o) < 0.16) & (np.abs(xx - 1022) < 330) & (yy > 640) & (yy < 1930); return fill(o, bk, 4)
 def tone():
     if 'tone' not in C: head_color(arr(Image.open(glob.glob(f'{HEAD}/Textures/*_head_color.tga')[0])))
 def arms():
@@ -175,7 +175,7 @@ def hairmap():
     rng = np.random.default_rng(3); W = 1024; K = []; y = 8
     for name, h, n, wave, r0, r1, wd, rag in (('mecha', 110, 120, 10, 0.55, 0.80, 2.4, 0.45), ('mecha2', 110, 85, 14, 0.5, 0.95, 2.2, 0.6), ('pelusa', 120, 26, 24, 0.5, 1.0, 2.0, 0.7), ('pelusa2', 120, 17, 34, 0.35, 1.05, 2.0, 0.6), ('raya', 90, 170, 5, 0.9, 0.95, 2.4, 0.25), ('rala', 100, 46, 8, 0.9, 1.0, 2.0, 0.75), ('suelto', 90, 5, 26, 0.3, 0.9, 2.0, 0.4)):
         K.append(((8, y, W - 8, y + h), n, wave, r0, r1, wd, rag)); RECT[name] = (8 / W, y / W, (W - 8) / W, (y + h) / W); y += h + 14
-    rgb, al = strands((W, W), K, rng, (0.80, 0.785, 0.755), 0.13); rgb = fill(rgb, al < 0.35); return rgba(rgb, np.clip(al * 1.25, 0, 1))
+    rgb, al = strands((W, W), K, rng, (0.70, 0.688, 0.665), 0.16); rgb = fill(rgb, al < 0.35); return rgba(rgb, np.clip(al * 1.25, 0, 1))
 
 # ---------------------------------------------------------------- sculpting
 def head_mesh(o, arm):

@@ -170,7 +170,7 @@ export class Avatar {
     }
     // onto the avatar's own joints
     this.done.fill(0); this.fixed.fill(0); this.bj.forEach((j, i) => { D[j]!.copy(Q[i]!).multiply(_q.copy(rs[j]!.q).invert()); P[j]!.copy(X[i]!); this.fixed[j] = 1; });
-    const ix = this.ix, hd = D[ix.Head]!, sm = o.smile, br = o.brow, up = (x: number, y: number, z: number): THREE.Vector3 => _a.set(x, y, z).multiplyScalar(s).applyQuaternion(hd);
+    const ix = this.ix, hd = D[ix.Head]!, sm = o.smile * 1.3 + o.clap * 0.9, br = o.brow, up = (x: number, y: number, z: number): THREE.Vector3 => _a.set(x, y, z).multiplyScalar(s).applyQuaternion(hd);
     { const a = _a.set(Math.sin(o.aimYaw) * Math.cos(o.aimPitch), Math.sin(o.aimPitch), Math.cos(o.aimYaw) * Math.cos(o.aimPitch)).applyQuaternion(_q.copy(hd).invert()), k = 1 - Math.exp(-Math.max(o.dt, 1e-4) * 26); this.aim.y += (Math.min(0.5, Math.max(-0.5, Math.atan2(a.x, a.z))) - this.aim.y) * k; this.aim.p += (Math.min(0.22, Math.max(-0.36, Math.asin(Math.min(1, Math.max(-1, a.y))))) - this.aim.p) * k; }
     for (const j of this.order) {
       if (this.fixed[j]) { this.done[j] = 1; continue; } const p = rs[j]!.parent; D[j]!.copy(p >= 0 ? D[p]! : _r.identity()); if (p >= 0) P[j]!.copy(rs[j]!.p).sub(rs[p]!.p).multiplyScalar(s).applyQuaternion(D[p]!).add(P[p]!); else P[j]!.copy(rs[j]!.p).multiplyScalar(s);
@@ -212,7 +212,7 @@ export class Avatar {
     if (c.holds !== 'nada') {
       const mate = c.holds === 'mate', pan = c.holds === 'pan', e = ease(b.sip), q = new THREE.Quaternion(), at = rig.propRest.clone(), cg = ease(b.clap); if (pan) { at.y += 0.012; }
       if (cg > 0.001 && !pan) at.lerp(_a.set(-0.17 * s, this.X[7]!.y + 0.10 * s, this.X[3]!.z + 0.30 * s), cg);
-      if (e > 0.001) { q.setFromAxisAngle(X_, (mate ? -0.12 : pan ? -0.2 : -0.12 - 0.62 * ease((b.sip - 0.72) * 3.6)) * e).premultiply(_r.setFromAxisAngle(Y, 0.22 * e)); const lip = _a.copy(this.mouthAt).sub(_b.set(...(mate ? [0.026, 0.104, -0.030] : pan ? [0, 0.004, -0.030] : [0, 0.050, -0.030]) as [number, number, number]).applyQuaternion(q)); if (mate || pan) lip.z += 0.012; at.lerp(lip, e); at.z += 0.07 * Math.sin(Math.PI * e); at.y += 0.03 * Math.sin(Math.PI * e); }
+      if (e > 0.001) { q.setFromAxisAngle(X_, (mate ? -0.12 : pan ? -0.2 : -0.12 - 0.62 * ease((b.sip - 0.72) * 3.6)) * e).premultiply(_r.setFromAxisAngle(Y, 0.22 * e)); const lip = _a.copy(this.mouthAt).sub(_b.set(...(mate ? [0.026, 0.104, -0.030] : pan ? [0, 0.004, -0.030] : [0, 0.050, -0.030]) as [number, number, number]).applyQuaternion(q)); if (mate || pan) lip.z += 0.012; if (pan) lip.y -= 0.034; at.lerp(lip, e); at.z += 0.07 * Math.sin(Math.PI * e); at.y += 0.03 * Math.sin(Math.PI * e); }
       grip = { at, q, r: mate ? 0.040 : pan ? 0.022 : 0.033, up: b.sip > 0.02 };
     }
     this.pose({ dt: b.dt, seat: sit ? SEAT + (c.id === 'primo' ? 0.07 : c.id === 'abuela' ? 0.04 : 0) : null, lean: LEAN[c.id] ?? 0, yaw: b.yaw, pitch: b.pitch, roll: b.roll, aimYaw: b.aimYaw, aimPitch: b.aimPitch, open: b.open, lid: b.lid, brow: b.brow, smile: b.smile, talk: b.talk * Math.min(1, 0.45 + 0.5 * c.energy), clap: b.clap, table: T, grip, rest: null, reach: false, gaze: grip?.up ? 1.2 : 1 });

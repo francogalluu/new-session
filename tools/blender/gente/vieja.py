@@ -47,11 +47,12 @@ def apron(c):
     ring_ = []
     for a in np.linspace(half[np.argmin(np.abs(Z - waist))] / .155 - .1, 2 * np.pi - half[np.argmin(np.abs(Z - waist))] / .155 + .1, 26): q = cast(a, waist); r = (.6 - q if q is not None else .15) + .006; ring_.append((r * math.sin(a), ay - r * math.cos(a), waist))
     band(ring_, .022, (0, 0, 1), True); nk = J['Neck']
-    for s in (-1, 1):      # up over the shoulder beside the neck to the nape
-        a0 = co.reshape(rows, cols, 3)[0, 0 if s < 0 else cols - 1]; pts = []
-        for k in np.linspace(0, 1, 16):
-            x = a0[0] * (1 - k) + s * .062 * k if k < .6 else s * (.062 - .035 * (k - .6) / .4) + (a0[0] * .4 + s * .062 * .6 - s * .062) * max(0, 1 - (k - .6) / .1) * 0; y = a0[1] * (1 - k) + (nk[1] + .062) * k; h = bv.ray_cast(Vector((x, y, nk[2] + .25)), Vector((0, 0, -1)), .6); pts.append((x, y, (h[0].z if h[0] is not None else a0[2]) + .006 if k > .12 else a0[2] - .004 + k * .05))
-        pts = nd.gaussian_filter1d(np.array(pts), 1.2, axis=0, mode='nearest'); pts[0] = a0; band(pts, .020, (s * 1.0, 0, 0), True)
+    for s in (-1, 1):      # from the corner of the bib up over the shoulder beside the neck to the nape
+        a0 = co.reshape(rows, cols, 3)[0, 0 if s < 0 else cols - 1]; pts = [a0]; cy, cz = float(nk[1]) + .01, float(nk[2]) - .075; t0 = math.atan2(a0[2] - cz, -(a0[1] - cy)); T0 = np.linspace(t0, math.pi - .35, 30)
+        for i, t in enumerate(T0[1:], 1):
+            k = i / 29; x = a0[0] + (s * .072 - a0[0]) * smooth(0, .5, k) - s * .030 * smooth(.6, 1, k); d = Vector((0, -math.cos(t), math.sin(t))); h = bv.ray_cast(Vector((x, cy, cz)) + d * .4, -d, .5)
+            if h[0] is not None: pts.append(tuple(h[0] + d * .007))
+        pts = nd.gaussian_filter1d(np.array(pts), 1.3, axis=0, mode='nearest'); pts[0] = a0; n1 = len(P); band(pts, .026, (s * 1.0, 0, 0), True); k = len(pts); U[-1] = np.stack([np.repeat([.476, .524], k), np.tile(np.linspace(.70, .95, k), 2)], -1)
     co = np.concatenate(P); tri = np.concatenate(T); uv = np.concatenate(U); w = np.concatenate(WW); vn = shade_normals(co, tri); ce = np.array([0, ay, 0]); out = co * [1, 1, 0] - ce
     if (vn[:rows * cols] * out[:rows * cols]).sum(1).mean() < 0: tri = tri[:, ::-1]; vn = -vn
     A = 1024; Yv, X = np.mgrid[0:A, 0:A].astype('f4') / A; r = np.random.default_rng(3).random((A, A)).astype('f4'); wv = nd.gaussian_filter(r, (.5, 2.5), mode='wrap') + nd.gaussian_filter(r.T, (2.5, .5), mode='wrap'); wv = (wv - wv.mean()) / wv.std(); s = np.abs(((X * 1.0 / .034) % 1) - .5); st = smooth(.33, .35, s) + .8 * smooth(.018, .010, np.abs(s - .20)); cream, stripe = np.array(col(222, 214, 194)), np.array(col(150, 52, 44)); Lb = cream + (stripe - cream) * np.clip(st, 0, 1)[..., None]; Lb = Lb.astype('f4'); Lb[..., 0] += .012 * wv + .02 * (nd.gaussian_filter(r, 30, mode='wrap') - .5) * 12

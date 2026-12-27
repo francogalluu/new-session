@@ -27,7 +27,7 @@ def head_tex(c):
     # hair, brows and moustache to near black with the odd grey one
     d = base[..., 0] - blur(base[..., 0], 14); dark = np.clip(smooth(.66, .50, base[..., 0]) + .5, 0, 1)
     def ink(w, l, k, g=.0): t = np.stack([l + d * k, np.full_like(d, .006), np.full_like(d, .012)], -1); gr = smooth(.62, .74, noise(P * [1, 1, .25], 900, 8, 2)) * g; t[..., 0] += .22 * gr; L[:] = L + (t - L) * w[..., None]
-    L[:] = L + (np.stack([.30 + (base[..., 0] - blur(base[..., 0], 40)) * 1.1 + .10 * smooth(.45, .75, noise(P * [1, 1, .4], 60, 8, 2)) * smooth(J['Head'][2] + .10, J['Head'][2] + .0, P[..., 2]), np.full_like(d, .007), np.full_like(d, .014)], -1) - L) * (hair * .85)[..., None]; ink(mou * smooth(.74, .62, base[..., 0]) * .95, .20, .7, .3); ink(brow * smooth(.05, -.04, base[..., 0] - blur(base[..., 0], 26)) * .6, .30, .7)
+    L[:] = L + (np.stack([.30 + (base[..., 0] - blur(base[..., 0], 40)) * 1.1 + .10 * smooth(.45, .75, noise(P * [1, 1, .4], 60, 8, 2)) * smooth(J['Head'][2] + .10, J['Head'][2] + .0, P[..., 2]), np.full_like(d, .007), np.full_like(d, .014)], -1) - L) * (hair * .85)[..., None]; ink(mou * smooth(.74, .62, base[..., 0]) * .85, .27, .7, .3); ink(brow * smooth(.05, -.04, base[..., 0] - blur(base[..., 0], 26)) * .6, .30, .7)
     beard = boxmask(mirror([(.5, .43)] + K(200, 480, 150, 380, 20, 300, 5, 420, 60, 540, 200, 640) + [(.5, .515)]), .02) * m; L += np.array([-.035, -.010, -.014]) * (beard * (.6 + .8 * noise(P, 1100, 4, 1)))[..., None]
     eyes(L, col(62, 38, 24)); h = wrinkle([('m', *K(128, 212, 100, 200, 72, 180)), ('m', *K(126, 224, 95, 226, 60, 222)), ('m', *K(130, 238, 104, 252, 76, 268)), ('m', *K(262, 250, 215, 270, 160, 262)), K(170, 60, 333, 46, 500, 62), K(150, 92, 333, 78, 520, 95), K(200, 120, 333, 108, 470, 122), ('m', *K(258, 330, 222, 372, 196, 430, 192, 480))], 8, 1.)
     c.L[..., 0] += .05 * h * m; c.N = addnormal(c.N, h, 2.6); n = noise(P, 1300, 2, 1); c.N = addnormal(c.N, (n * (1 - hair)).astype('f4'), .5); sc = smooth(J['LEye'][2] + .03, J['LEye'][2] + .08, P[..., 2]) * (1 - hair)
@@ -55,7 +55,7 @@ def body_tex(c):
 def hair(c, T):
     def way(p, n): x = p[:, 0:1]; return np.concatenate([np.sign(x) * np.clip(np.abs(x) / .018, .12, 1.1), 0 * x, -np.ones_like(x) * .85], 1)
     T.plant(120, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .013), browway, lambda p: .0078 + 0 * p[:, 0], width=.0024, lift=11, droop=.05, face=.1, sink=.0005, tiles=range(6), segs=1)
-    T.plant(360, at(boxmask(MOU, .003)), way, lambda p: .0135 - .10 * np.abs(np.abs(p[:, 0]) - .015), width=.0050, lift=30, droop=.45, face=.3, sink=.0008)
+    T.plant(360, at(boxmask(MOU, .003)), way, lambda p: .0145 - .10 * np.abs(np.abs(p[:, 0]) - .015), width=.0042, lift=20, droop=.45, face=.3, sink=.0008)
 
 R = hombre(dict(pre=pre, id='ruben', body='Sports_Male_02', head='Medical_Male_03', drop=('stetoskop',), seed=4, face={'AU_12_LipCornerPuller': .42, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .12, 'AU_41_LidDroop': .12}, shape=shape,
-    refine=[('g_head', .013, .8), ('g_body', .055, .6)], head_tex=head_tex, body_tex=body_tex, hair=hair, tones=[[.20, .005, .010]] * 6 + [[.27, .006, .014]] * 3 + [[.55, .002, .012]]))
+    refine=[('g_head', .013, .8), ('g_body', .055, .6)], head_tex=head_tex, body_tex=body_tex, hair=hair, tones=[[.27, .008, .016]] * 5 + [[.34, .009, .020]] * 3 + [[.58, .002, .012]] * 2))

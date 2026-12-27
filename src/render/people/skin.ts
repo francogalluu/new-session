@@ -71,7 +71,7 @@ class PersonLight extends THREE.PhysicalLightingModel {
     const V = positionViewDirection, n = normalView, g = property('vec3', 'pNormal'), H = L.add(V).normalize().toVar(), nl = dot(n, L).toVar(), nv = dot(n, V).clamp(0.02, 1).toVar(), nh = dot(n, H).clamp(0, 1), vh = dot(V, H).clamp(0, 1), gl = dot(g, L).toVar(), alb = diffuseColor.rgb.div(Math.PI);
     const strands = (k: N): N => {   // two highlights that slide along the fibres: the mirror one off the cuticle, a coloured one through the hair
       const T = normalize(combed), agree = smoothstep(0.80, 0.97, combed.length()), sh = S.strand.sub(0.5).mul(0.55), lobe = (s: N, e: number): N => { const t = dot(normalize(T.add(g.mul(s))), H); return smoothstep(-1, 0, t).mul(pow(t.mul(t).oneMinus().max(1e-3), e * 0.5)); };
-      return vec3(1, 0.93, 0.84).mul(lobe(sh.add(0.08), 90)).mul(0.036).add(diffuseColor.rgb.mul(lobe(sh.sub(0.14), 16)).mul(0.30)).mul(smoothstep(-0.10, 0.60, gl)).mul(S.strand.mul(1.3).add(0.15)).mul(agree).mul(k);
+      return vec3(1, 0.93, 0.84).mul(lobe(sh.add(0.08), 90)).mul(0.018).add(diffuseColor.rgb.mul(lobe(sh.sub(0.14), 16)).mul(0.26)).mul(smoothstep(-0.10, 0.60, gl)).mul(S.strand.mul(1.3).add(0.15)).mul(agree).mul(k);
     };
     if (this.kind === 'pelo') {
       R.directDiffuse.addAssign(alb.mul(C).mul(soft(gl.mul(0.8).add(0.06), float(0.3))));
@@ -118,7 +118,7 @@ function graph(kind: Kind, q: SkinQuality): Graph {
     // strands stay strands when small: the edge is sharpened to one pixel and the threshold moves every frame for the temporal filter
     const turn = uniform(0).onFrameUpdate(({ frameId }: { frameId: number }) => frameId % 64) as N, dither = interleavedGradientNoise(screenCoordinate.xy.add(turn.mul(5.588238))) as N, cut = a.sub(mix(float(0.42), 0.52, lash)).div(a.fwidth().max(mix(float(0.10), 0.45, lash))).add(0.5);
     const c = m.rgb.mul(vec3(0.80, 0.82, 0.85)).mul(ref('tint', 'color')).mul(ref('pelo', 'color')).mul(mix(float(0.34), 1.08, dat.x)).mul(mix(float(0.55), 1, dat.y));
-    G = { color: vec4(mix(c, vec3(0.012, 0.008, 0.006), lash), 1), normal: g, rough: float(0.52), ao: dat.y, cut: cut.greaterThan(dither.mul(0.7).add(0.15)), assign: () => { g.assign(back); S.piel.assign(lash); S.ojo.assign(0); S.ao.assign(dat.y.mul(dat.x.mul(0.5).add(0.5))); S.strand.assign(lum(m.rgb).div(ref('hairL', 'float')).mul(0.5).clamp(0, 1)); } };
+    G = { color: vec4(mix(c, vec3(0.012, 0.008, 0.006), lash), 1), normal: g, rough: float(0.66), ao: dat.y, cut: cut.greaterThan(dither.mul(0.7).add(0.15)), assign: () => { g.assign(back); S.piel.assign(lash); S.ojo.assign(0); S.ao.assign(dat.y.mul(dat.x.mul(0.5).add(0.5))); S.strand.assign(lum(m.rgb).div(ref('hairL', 'float')).mul(0.5).clamp(0, 1)); } };
     graphs.set(id, G); return G;
   }
   const head = kind === 'cabeza', eye = head ? step(1.5, dat.w) : float(0), F = frame(back), D = read('data', uv());
@@ -147,7 +147,7 @@ function graph(kind: Kind, q: SkinQuality): Graph {
   const map = S.data.xy.mul(2).sub(1), dn = S.det.xy.mul(2).sub(1), amp = mix(float(0.55), 0.46, S.piel), xy = map.mul(head ? 1.12 : mix(float(1.35), 1.5, S.piel)).add(dn.mul(amp)), nMap = normalize(F.T.mul(xy.x).add(F.B.mul(xy.y)).add(back.mul(map.dot(map).oneMinus().max(0.05).sqrt())));
   const bulge = S.eyeUv, cornea = normalize(back.add(F.T.mul(bulge.x).add(F.B.mul(bulge.y)).mul(smoothstep(1.35, 0.7, bulge.length()).mul(0.30))));
   const normal = head ? mix(nMap, cornea, S.ojo).normalize() : nMap;
-  const rough = head ? mix(mix(float(0.60), S.gloss.mul(-0.6).add(0.60).clamp(0.32, 0.65), S.piel), 0.07, S.ojo) : mix(mix(float(0.92), 0.45, smoothstep(0.13, 0.40, S.gloss)), S.gloss.mul(-0.8).add(0.70).clamp(0.50, 0.72), S.piel);
+  const rough = head ? mix(mix(float(0.60), S.gloss.mul(-0.6).add(0.60).clamp(0.32, 0.65), S.piel), 0.07, S.ojo) : mix(mix(float(0.92), 0.45, smoothstep(0.13, 0.40, S.gloss)), S.gloss.mul(-0.6).add(0.74).clamp(0.58, 0.76), S.piel);
   G = { color: vec4(c, 1), normal, rough, ao: S.ao.mul(head ? S.lid : 1), cut: null, assign }; graphs.set(id, G); return G;
 }
 

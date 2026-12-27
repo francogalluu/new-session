@@ -46,7 +46,7 @@ def body_tex(c):
 
 def hair(c, T):
     def way(p, n): x = p[:, 0:1]; return np.concatenate([np.sign(x) * np.clip(np.abs(x) / .020, .10, 1.0), 0 * x, -np.ones_like(x) * .95], 1)
-    T.plant(110, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .012), browway, lambda p: .0095 + 0 * p[:, 0], width=.0026, lift=20, droop=.10, face=.1, sink=.0005, segs=1)
+    T.plant(110, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .012), browway, lambda p: .0095 + 0 * p[:, 0], width=.0024, lift=11, droop=.10, face=.1, sink=.0006, segs=1, tiles=range(6))
     T.plant(340, at(boxmask(MOU, .003)), way, lambda p: .0120 - .06 * np.abs(np.abs(p[:, 0]) - .012), width=.0046, lift=24, droop=.5, face=.3, sink=.0008)
 
 def hat(c):
