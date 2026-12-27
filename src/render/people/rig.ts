@@ -32,7 +32,7 @@ abstract class Rig {
   boneAt(i: number): THREE.Bone { return this.bones[i]!; }
   /** The solved pose, in the guest's own axes, and where the guest sits. */
   get pose(): { x: readonly THREE.Vector3[]; q: readonly THREE.Quaternion[]; G: THREE.Matrix4 } { return { x: this.x, q: this.q, G: this.G }; }
-  protected flush(): void { this.G.compose(_a.set(this.place[0], 0, this.place[1]), _q.setFromAxisAngle(Y, this.place[2]), _one); for (let i = 0; i < this.bones.length; i++) this.bones[i]!.matrixWorld.compose(this.x[i]!, this.q[i]!, this.hidden && !this.keep.includes(i) ? _zero : _one).premultiply(this.G); }
+  protected flush(): void { this.G.compose(_a.set(this.place[0], 0, this.place[1]), _q.setFromAxisAngle(Y, this.place[2]), _one); for (let i = 0; i < this.bones.length; i++) this.bones[i]!.matrixWorld.compose(this.hidden && !this.keep.includes(i) ? this.x[1]! : this.x[i]!, this.q[i]!, this.hidden && !this.keep.includes(i) ? _zero : _one).premultiply(this.G); }
 }
 const _zero = new THREE.Vector3(1e-5, 1e-5, 1e-5);
 const euler = new THREE.Euler();
@@ -42,6 +42,10 @@ const rot = (x: number, y: number, z: number, o: THREE.Quaternion): THREE.Quater
 export class PersonRig extends Rig {
   private seed: number; private next = 0; private aim = W3(); private aimId = ''; private gy = new Ease(); private gp = new Ease(-0.1); private ey = new Ease(); private ep = new Ease(); private roll = new Ease(); private lean = new Ease(); private twist = new Ease(); private side = new Ease(); private talk = new Ease(); private smile = new Ease(0.3); private brow = new Ease(); private lift = [new Ease(), new Ease()];
   private post = [0, 0, 0]; private postAt = 0; private blink = 1; private blinkT = 0; private sipT = -1; private sipAt: number; private rs: () => number; private rest: [THREE.Vector3, THREE.Vector3]; private poles: [THREE.Vector3, THREE.Vector3]; private prop: THREE.Vector3; private first = true; private chew = new Ease(); private clapE = new Ease();
+  /** What the guest is up to, for an avatar that moves with captured motion: gaze (radians, own axes), face and gestures (0..1). */
+  readonly brain = { dt: 0, yaw: 0, pitch: 0, roll: 0, aimYaw: 0, aimPitch: 0, open: 0, lid: 0, brow: 0, smile: 0, talk: 0, clap: 0, sip: 0, eat: 0 };
+  /** Place of what the right hand holds, resting on the table (own axes). */
+  get propRest(): THREE.Vector3 { return this.p[B.prop]!; }
   constructor(readonly L: Layout, bones: THREE.Bone[]) {
     super(bones, L.k.p.map(v3), L.place); this.seed = L.c.hair.seed; let s = this.seed * 7919; this.rs = () => ((s = Math.imul(s ^ (s >>> 13), 1597334677) + 12345) >>> 0) / 4294967296; for (let i = 0; i < 4; i++) this.rs();
     this.rest = [v3(L.k.W[0]), v3(L.k.W[1])]; this.poles = [0, 1].map((i) => v3(L.b.poles[i]!).normalize()) as [THREE.Vector3, THREE.Vector3]; this.prop = v3(L.k.p[B.prop]!).sub(this.rest[1]); this.sipAt = 3 + this.rs() * 16; this.blink = 1 + this.rs() * 3; void HOLD;
@@ -75,6 +79,7 @@ export class PersonRig extends Rig {
     this.brow.to((me ? 0.55 * Math.max(0, drift(t * 1.2, sd + 25)) : 0) + Math.max(0, drift(t * 0.3, sd + 26) - 0.3) * 0.8, dt, 1.6); this.hang(B.brow, B.head); x[B.brow]!.add(_b.set(0, 0.0045 * this.brow.x * hs, 0).applyQuaternion(q[B.head]!));
     this.blink -= dt; if (this.blink <= 0) { this.blinkT = 0.0001; this.blink = 1.6 + this.rs() * 4.6; } if (this.blinkT > 0) { this.blinkT += dt; if (this.blinkT > 0.22) this.blinkT = 0; } const lid = this.blinkT > 0 ? Math.sin(Math.PI * Math.min(1, this.blinkT / 0.22)) ** 0.7 : 0;
     this.hang(B.lids, B.head, _r.setFromAxisAngle(X, clamp(-this.ep.x * 0.55, -0.16, 0.30) * (1 - lid) + lid * 0.66 + 0.05 * sm)); for (const b of [B.eyeL, B.eyeR]) this.hang(b, B.head, rot(-this.ep.x, this.ey.x, 0, _r));
+    { const b = this.brain; b.dt = dt; b.yaw = this.gy.x; b.pitch = this.gp.x; b.roll = this.roll.x; b.aimYaw = yaw0; b.aimPitch = pit0; b.open = open; b.lid = lid; b.brow = this.brow.x; b.smile = sm; b.talk = this.talk.x; b.clap = this.clapE.x; b.sip = sip; b.eat = this.chew.x; }
     // ---- arms: the hands stay where they rest while the trunk moves; a free one talks
     for (const i of [0, 1] as const) {
       const sg = i ? -1 : 1, cl = B.clavL + i, free = !(i === 1 && c.holds !== 'nada') && !(id === 'vieja' && i === 1), g2 = this.lift[i]!.to(me && free && drift(t * 0.33, sd + 31 + i) > -0.35 ? 1 : 0, dt, 0.9), W0 = this.rest[i]!; rot(0, 0, sg * (0.012 * up + 0.05 * g2 + 0.03 * laugh), _r); this.hang(cl, B.chest, _r); this.hang(B.uarL + i, cl); const S = x[B.uarL + i]!, tgt = _c.copy(W0); const hq = q[B.hanL + i]!; hq.identity();

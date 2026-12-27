@@ -65,7 +65,7 @@ export class Cacho {
   useHead(h: { head: THREE.Group; jaw: THREE.Group }): void {
     this.face.removeFromParent(); this.jaw.clear(); this.brows.clear(); this.head.add(h.head); this.jaw.add(h.jaw);
   }
-  private avatar: Avatar | null = null; private apron: THREE.Group | null = null; private G = new THREE.Matrix4();
+  private avatar: Avatar | null = null; private apron: THREE.Group | null = null; private G = new THREE.Matrix4(); private gest = 0; private blink = 2;
   /** A scanned avatar (docs/ASSETS.md) takes over from the solid-modelled body; this class still decides where he looks and reaches. */
   useAvatar(a: Avatar, wrap?: (m: THREE.Material) => THREE.Material): void { this.avatar = a; this.torso.visible = false; for (const m of a.mesh) this.root.add(m); this.root.add(a.addHat([0.84, 0.84, 0.82], 'gorro')); this.apron = a.addApron([0.82, 0.81, 0.78]); this.root.add(this.apron); if (wrap) { a.relight(wrap); this.apron.traverse((x) => { const mm = x as THREE.Mesh; if (mm.isMesh) { const o = mm.material as THREE.MeshStandardMaterial, k = new THREE.MeshStandardNodeMaterial(); k.setValues({ color: o.color, roughness: 0.95, side: o.side, vertexColors: true }); mm.material = wrap(k); } }); } }
   /** Moves the mouth and nods while he says something. */
@@ -76,7 +76,7 @@ export class Cacho {
     const tx = work ? work.x : lookX, tz = work ? work.z : 1.1, ty = work ? work.y : 1.62, dx = tx - this.root.position.x, dz = tz - CACHO.z, yaw = Math.max(-0.75, Math.min(0.75, Math.atan2(dx, dz) * 0.8)), pit = Math.max(-0.25, Math.min(0.42, -Math.atan2(ty - 1.68, Math.hypot(dx, dz)) * 0.75)); this.head.rotation.y += (yaw - this.head.rotation.y) * k * 0.7; this.head.rotation.x += (pit + this.nod * 0.10 * Math.sin(t * 9) - this.head.rotation.x) * k; this.head.rotation.z = 0.03 * Math.sin(t * 0.7);
     const sp = this.talk > 0 ? Math.abs(Math.sin(t * 11)) * (0.6 + 0.4 * Math.sin(t * 4.7)) : 0; this.jaw.position.y = -0.0022 * sp; this.jaw.scale.y = 1 + 0.05 * sp; this.brows.position.y = 0.0024 * sp + 0.0015 * Math.max(0, Math.sin(t * 0.35));
     if (this.apron) this.apron.rotation.x = 0.04 + this.torso.rotation.x * 0.5;
-    if (this.avatar) { const h = (A: Cacho['arms'][number]) => A.at.clone().add(this.a.set(0, 0.048, -0.075)); this.avatar.driveStanding(this.G, this.head.rotation.y, this.head.rotation.x, sp, [h(this.arms.find((A) => A.side > 0)!), h(this.arms.find((A) => A.side < 0)!)], 0.04 + this.torso.rotation.x); }
+    if (this.avatar) { const h = (A: Cacho['arms'][number]) => A.at.clone().add(this.a.set(0, 0.048, -0.075)); this.gest += ((this.talk > 0 && !work ? 1 : 0) - this.gest) * (1 - Math.exp(-dt * 3.5)); this.blink -= dt; if (this.blink < -0.2) this.blink = 1.8 + 3.5 * Math.abs(Math.sin(t * 7.7)); this.avatar.driveStanding(this.G, dt, { yaw: this.head.rotation.y, pitch: -this.head.rotation.x, open: sp, talk: this.gest, hands: [h(this.arms.find((A) => A.side > 0)!), h(this.arms.find((A) => A.side < 0)!)], reach: !!work, lean: 0.05, lid: this.blink < 0 ? Math.sin(Math.PI * Math.min(1, -this.blink / 0.2)) : 0, smile: 0.55, brow: 0.5 * sp }); }
     for (const A of this.arms) { this.c.copy(A.rest); if (work && A.side > 0) { this.c.copy(work).sub(this.root.position); this.c.y += 0.045; } else if (work) { this.c.copy(work).sub(this.root.position); this.c.x -= 0.16; this.c.y += 0.015; if (this.c.distanceTo(A.sh) > UP + FORE + 0.1) this.c.copy(A.rest); } A.at.lerp(this.c, k); this.solve(A); }
   }
   private solve(A: Cacho['arms'][number]): void {
