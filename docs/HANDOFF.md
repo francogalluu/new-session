@@ -66,3 +66,9 @@ Real voices, if any, go in `/voices/<character>/<line-id>.mp3`; the script is ex
 - Software renderer only: low opens in 45 to 90 s, then 3 to 5 s per frame; high needs ~4 min for the first picture. Run captures in the background with `tools/cap.sh`; it writes to `shots/` (ignored by git).
 - `tools/serve.sh` does not watch files: restart it after edits. Under load, tests can hit their 5 s limit; rerun alone before believing a failure.
 - To drive a capture: `asador.game.phase='cocinando'`, then `setTool`, `setView`, `aim`. Specs cannot contain "/" inside the script.
+
+## People: how they move (27 Dec)
+- `public/models/people/clips.bin` (0.6 MB) holds captured motion from Rocketbox, packed by `tools/blender/clips.py`; `render/people/mocap.ts` plays it (`Clips`, `Player`, `REPERTOIRE`: who does what, how often). The avatars share the clips' skeleton, so any new avatar with `Bip01` joints works as it is.
+- `PersonRig` is only the brain now (`rig.brain`: gaze, talk, sip, clap, face); `Avatar.drive` corrects the clip: seat height, hands on the cloth and clear of the plate, elbows over the table's edge, the glass from the table to the lips with the hand round it, head towards what they look at. Heights, lean and smile are tables at the top of `avatar.ts`. Don Cacho uses `driveStanding`.
+- The boy and Caro swapped seats: he faces the player, she sits half turned near the cook.
+- Check motion: `node tools/lab/gente_mov.cjs <port> 120` (speeds, jumps, hands in the table), `gente.html?ver=tira&id=ruben&habla=ruben` (frames in a row; also `aplauso=1`, `brinda=1`), `ver=puestos` (everybody in place).
