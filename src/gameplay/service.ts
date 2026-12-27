@@ -92,7 +92,7 @@ export class Service {
       const w = this.speed / 0.30, n = (a: number) => (fbm3(this.t * 0.8, a, 0, 3, 41) - 0.5) * 2; this.roll.to(n(1) * 0.34 * w + 0.03 * Math.sin(this.t * 6.2) * w - mx * 0.20, dt); this.pitch.to(n(7) * 0.22 * w - my * 0.14 - 0.03, dt);
       this.v.camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); this.yaw = Math.atan2(-_f.x, -_f.z); const up = clamp((this.t - 0.6) / 0.8), e = up * up * (3 - 2 * up); _v.copy(this.v.camera.position).addScaledVector(_f, 0.50); _v.y -= 0.40 + Math.abs(Math.sin(this.t * 3.1)) * 0.006 * w; this.at.lerpVectors(_r.set(T0.x, T0.y, T0.z), _v, e);
       for (const [c, s] of this.slide) this.move(c, s, dt);
-      if (this.k >= 1) { this.state = 'llega'; this.t = 0; this.hud.hint(null); this.rig.shot = 'mesa'; for (const s of this.slide.values()) s.vx = s.vz = 0; _r.copy(this.at); this.from.copy(this.at); this.yaw0 = this.yaw; this.audio?.play('apoyar', TABLE.x, TABLE.y, TABLE.z, 0.7); }
+      if (this.k >= 1) { this.state = 'llega'; this.t = 0; this.picada(false); this.hud.hint(null); this.rig.shot = 'mesa'; for (const s of this.slide.values()) s.vx = s.vz = 0; _r.copy(this.at); this.from.copy(this.at); this.yaw0 = this.yaw; this.audio?.play('apoyar', TABLE.x, TABLE.y, TABLE.z, 0.7); }
     } else {
       const u = clamp(this.t / 0.8), e = u * u * (3 - 2 * u); if (this.state === 'llega') { this.at.lerpVectors(this.from, _v.set(TABLE.x, TABLE.y + 0.032, TABLE.z), e); this.at.y += 0.05 * Math.sin(Math.PI * u); this.yaw = this.yaw0 + Math.atan2(Math.sin(TABLE.rot - this.yaw0), Math.cos(TABLE.rot - this.yaw0)) * e; this.roll.to(0, dt); this.pitch.to(0, dt); if (u >= 1) { this.state = 'sirve'; this.rig.kick(0.05); } }
       else if (this.state === 'sirve') { this.wait -= dt; if (this.wait <= 0 && !this.opts.length) this.next(); }
@@ -134,7 +134,9 @@ export class Service {
   }
   readonly fixed = new Map<Cut, [number, number, number]>();
   get score(): number { return this.served.length ? this.served.reduce((a, s) => a + s.score, 0) / this.served.length : 0; }
-  dispose(): void { this.v.sunOn(false); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.cuts) c.view.group.visible = true; }
+  /** The picada leaves the middle of the table to the meat. */
+  private picada(on: boolean): void { const p = this.v.scene.getObjectByName('picada'); if (p) p.visible = on; }
+  dispose(): void { this.v.sunOn(false); this.picada(true); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.cuts) c.view.group.visible = true; }
 }
 
 /** The table's opinion counts as much as the cooking: who got what matters. */

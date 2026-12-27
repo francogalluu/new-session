@@ -13,7 +13,6 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 | `public/models/people/primo.glb` | El primo | Microsoft Rocketbox, `Children/Male_Child_01` | MIT |
 | `public/models/people/cacho.glb` | Don Cacho (clothes recoloured to a white work jacket; cap modelled here) | Microsoft Rocketbox, `Adults/Male_Adult_05` | MIT |
 | `public/models/props/plastic_monobloc_chair_01/` | the table's chairs | Poly Haven, plastic_monobloc_chair_01 | CC0 |
-| `public/models/props/wine_bordeaux.glb` | the wine bottle (one bottle cut out with `tools/blender/prop_part.py`, glass tinted green) | Poly Haven, wine_bottles_01 | CC0 |
 | scanned PBR textures used by the materials | ground, wood, brick and the like | Poly Haven | CC0 |
 | `public/models/carne/fibra.jpg`, `fibra_n.jpg` | raw lean with its grain: detail on the vacío and matambre faces, the hanging flank and rib racks | "Meat - Object Capture" by mtaesiri, https://sketchfab.com/3d-models/55a5a5afa9ce4a13acb14f52638f8fab | CC BY 4.0 |
 | `public/models/carne/membrana.jpg`, `membrana_n.jpg` | silver skin over grained muscle: where the cuts show membrane | same scan (mtaesiri) | CC BY 4.0 |
@@ -57,3 +56,16 @@ SOFTWARE.
 | public/env/qwantani_patio_1k.hdr | Poly Haven, "Qwantani Patio" (polyhaven.com/a/qwantani_patio), 1k HDR | CC0 |
 
 The yard's fill light and reflections come from this photographed sky, turned so its sun sits where the game's sun is. `?sinhdri=1` falls back to the old generated sky. The butcher shop keeps its own light probe built from the room, since a photo of another interior would show the wrong walls in the glass.
+
+## The family table
+
+Cut out of the scans, reduced and rebaked by `tools/blender/mesa_food.py` and `tools/blender/mesa_sifon.py`; placed by `src/render/tableprops.ts`. Everything else on the table (china, cutlery, glasses, the "Zaguán" bottle and its label, siphon glass and net, sauces, salame, cheese, olives, onion, tomato wedges, napkins, boards) is made in code.
+
+| File | What | Source | Licence |
+|---|---|---|---|
+| `public/models/props/pan.glb` (crust) | three loaves and the cut one | "Bread object capture" by alban, https://sketchfab.com/3d-models/1e439d130092410a9abb5c9822b39881 | CC BY 4.0 |
+| `public/models/props/pan.glb` (crumb) | the open faces of the cut bread | "Sliced Bread" by Smallpoly, https://sketchfab.com/3d-models/5e8f3d6175d24aab97266f0cad5f1b7f | CC BY 4.0 |
+| `public/models/props/ensalada.glb` | the salad (lifted off its plate) | "salad" by vijeth, https://sketchfab.com/3d-models/5ba444a224244edcae89d58b11161b4d | CC BY 4.0 |
+| `public/models/props/jamon.glb` | cured ham on the picada board | "Prosciutto and cheese board" by alban, https://sketchfab.com/3d-models/5350e6ec2afa48ca864cc216fa4af76e | CC BY 4.0 |
+| `public/models/props/sifon.glb` | head, ring and lever of the soda siphon (net and glass redrawn in code after it) | "Sifón de soda retro", https://sketchfab.com/3d-models/c8046cebe42049868e82a4c7cd40c12b, by Remedio Chino | CC BY 4.0 |
+| `public/models/props/cucharita.glb` | the sauce spoons | "Golden tablespoon, dessert spoon and teaspoon" by Leon_dp, https://sketchfab.com/3d-models/5047ccda4b1246768087975057209630 | CC BY 4.0 |

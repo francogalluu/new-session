@@ -168,7 +168,7 @@ export class Backyard {
       clutter(this.mats, this.time, this.wind).then((g) => { this.gardenRoot.add(g); }),
       Promise.resolve().then(() => { const T = this.chairs[0]?.parent; if (T) T.add(grounded([[0, 0, 1.25, 0.95, 0, 0.55], ...this.chairs.map((c) => [c.position.x, c.position.z, 0.42, 0.42, c.rotation.y, 0.55] as [number, number, number, number, number, number])])); }),
       choppingBoard(BOARD.w, 0.03, BOARD.d).then((b) => { if (!b || !this.board) return; this.board.geometry = b.geometry; this.board.material = b.material; }),
-      prop('wine_bordeaux.glb').then((g) => { const b = g.getObjectByName('wine_bottles_01_bordeaux')?.clone(true) ?? g.clone(true); b.position.set(0, 0, 0); const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
+      (this.root.getObjectByName('mesa')?.userData.dress as (() => Promise<void>) | undefined)?.() ?? Promise.resolve(),   /* the family table's scanned food: render/tableprops.ts */
     ].map((p) => p.catch((e) => console.warn('prop', e))));
   }
   readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];
@@ -335,7 +335,7 @@ export class Backyard {
     wood.push(this.tree(14, v3(2.6, 0.3, -5.42), 1.55, 0.80, 0.030, 2, (p, out) => { this.santaRita.push({ p: p.clone(), out: out.clone() }); }));
     const bt2 = texture(t, vec2(positionWorld.x.add(positionWorld.z).mul(3.1), positionWorld.y.mul(0.7))), bark = m.make({ color: mix(vec3(0.030, 0.023, 0.018), vec3(0.185, 0.150, 0.118), smoothstep(0.30, 0.68, bt2.r)).mul(mix(float(0.55), 1, smoothstep(0, 0.12, bt2.b))), rough: float(0.95), embers: false, spec: false }); g.add(mesh(merge(wood), bark));
     // the family table, waiting: cloth, plates, bread, bottle, chairs
-    const T = layTable(m, quality); T.position.set(TABLE.x, 0, TABLE.z); T.rotation.y = TABLE.rot;
+    const T = layTable(m, quality); T.position.set(TABLE.x, 0, TABLE.z); T.rotation.y = TABLE.rot; T.name = 'mesa';
     const wd = m.world(m.tex.wood, 0.7, (s) => ({ color: s.color.mul(0.75), embers: false })); for (const [x, z] of [[-0.7, -0.33], [0.7, -0.33], [-0.7, 0.33], [0.7, 0.33]] as const) T.add(mesh(new THREE.BoxGeometry(0.06, 0.77, 0.06), wd, x, 0.385, z));
     for (const [x, z, a] of CHAIRS) { const c = new THREE.Group(); c.name = 'silla'; this.chairs.push(c); c.position.set(x, 0, z); c.rotation.y = a; c.add(mesh(rbox(0.40, 0.025, 0.40, 0.008), wd, 0, 0.45, 0)); for (const [i, j] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]] as const) c.add(mesh(new THREE.BoxGeometry(0.035, j > 0 ? 0.92 : 0.45, 0.035), wd, i, j > 0 ? 0.46 : 0.225, j)); for (const y of [0.62, 0.74, 0.86]) c.add(mesh(new THREE.BoxGeometry(0.36, 0.06, 0.018), wd, 0, y, 0.17)); T.add(c); }
     g.add(T);
