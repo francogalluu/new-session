@@ -13,7 +13,7 @@ const WHO = Object.fromEntries(Object.entries(NAMES).map(([id, name]) => [name, 
 import { DialogueDirector } from './dialogue/director';
 import { makeFeast, settle } from './dialogue/verdict';
 import { kilosFor } from './career';
-import { Cut, ON_BOARD, ON_GRILL, ON_TRAY, Spring, freeSpot, layOut, stackHeight } from './piece';
+import { Cut, covered, ON_BOARD, ON_GRILL, ON_TRAY, Spring, freeSpot, layOut, stackHeight } from './piece';
 import { INFO, cap, faceWord, g, plural, inner, innerWord, isRaw, isReady, limits, lo, the } from './cuts';
 import { BOARD, FIREBOX, GRILL, counterY } from '../config/layout';
 import { HEAT_H, HEAT_W, type MeatPose, type Snapshot } from '../shared/protocol';
@@ -37,7 +37,6 @@ export class Game {
   constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[], private table: { target: 'jugoso' | 'punto' | 'cocido'; hurry: number; guests: number } = { target: 'punto', hurry: 1, guests: 6 }, private onVerdict: (v: Verdict) => Verdict = (v) => v) {
     this.cuts = pieces.map((p) => new Cut(p)); layOut(this.cuts); this.order = [...this.cuts].sort((a, b) => a.base - b.base);
     this.last = this.cuts.reduce((a, c) => (c.spec.massKg > a.spec.massKg ? c : a)); for (const c of this.cuts) { c.view = v.meats.get(c.id)!; c.view.setCut(null); c.stats = sim.latest.meats.find((m) => m.id === c.id)!.stats; }
-    if (v.yard.pile) v.yard.pile.onImpact = (x, y, z, k, kind) => { if (kind === 'cae') this.audio?.play('leno', x, y, z, 0.35 + 0.65 * k); else if (kind === 'quiebra') this.audio?.play('crujido', x, y, z, 0.8); if (sim.latest.fire.lit && k > 0.25) v.vfx.spark(x, y, z, Math.round(3 + 11 * k), 0.6 + 0.5 * k); };
     hud.onLine = (l) => { const id = WHO[l.who]; if (id && id !== 'pancho') this.audio?.mumble(id, l.text); };
     this.rig = new CameraRig(v.camera); this.dir = new DialogueDirector(seed); this.gh.set(this.grillH); this.hx.set(0.9); this.hy.set(1.1); this.hz.set(0.3);
   }
@@ -77,7 +76,7 @@ export class Game {
     if (this.realT - this.askedT < 6) return this.serve(); this.askedT = this.realT;
     this.note(on.length === 1 ? `Queda ${the(on[0]!.kind)} en la parrilla. Enter otra vez y servís igual.` : on.length ? `Quedan ${on.length} cosas en la parrilla. Enter otra vez y servís igual.` : `${raw === 1 ? 'Queda una cosa' : `Quedan ${raw} cosas`} sin cocinar. Enter otra vez y servís igual.`);
   }
-  private askedT = -99;
+  private askedT = -99; private bedOk = false;
   get canServe(): boolean { return this.playing && !this.held && this.cuts.some((c) => c.cooked) && this.cuts.every((c) => c.pose.place === 'tabla'); }
   private point(y: number): THREE.Vector3 { this.ray.setFromCamera(_v2.set(this.mx, -this.my), this.v.camera); this.plane.constant = -y; this.ray.ray.intersectPlane(this.plane, this.hit); this.hit.y = y; return this.hit; } // looking above the horizon keeps the last point
   /** What the cursor is on; near misses count, and the piece on top wins. */
@@ -100,12 +99,12 @@ export class Game {
     if (this.view3 !== 'brasas') this.setView('brasas');
     if (f === 'diario') { if (F.paper > 0.99) return this.note('Con ese diario alcanza.'); if (!F.paperLeft) return this.lend(); this.sim.send({ t: 'paper' }); this.audio?.play('soplar', -0.78, 1, 0, 0.4); }
     else if (f === 'astillas') { if (F.kindling > 0.99) return this.note('Ya hay astillas de sobra.'); if (!F.kindlingLeft) return this.lend(); this.sim.send({ t: 'kindling' }); this.audio?.play('leno', -0.78, 1, 0, 0.35); }
-    else if (f === 'lenio') { if (F.logs.length >= 8) return this.note('No entra más leña en el brasero. Esperá que baje.'); if (!F.logsLeft) return this.lend(); this.sim.send({ t: 'log' }); /* heard when it lands */ }
+    else if (f === 'lenio') { if (F.logs.length >= 8) return this.note('No entra más leña en el brasero. Esperá que baje.'); if (!F.logsLeft) return this.lend(); this.sim.send({ t: 'log' }); this.audio?.play('leno', -0.78, 1.0, 0); if (F.lit) this.v.vfx.spark(-0.78, 1.02, 0, 14, 1.1); }
     else { if (F.small > 0.02 || F.logs.some((l) => l.flame > 0.02)) return this.note('Ya está prendido. Dale tiempo.'); if (F.paper <= 0) return this.note(F.kindling > 0 ? 'La astilla sola no agarra con un fósforo. Metele diario abajo.' : 'No hay nada para prender. Primero el diario (D) y las astillas (A).'); this.sim.send({ t: 'match' }); this.audio?.play('crujido', -0.78, 0.95, 0.05, 0.9); this.v.vfx.spark(-0.76, 0.95, 0.05, 8, 0.6); }
     this.act('log'); void B;
   }
   /** Out of something: the neighbour hands it over the wall, so a run never gets stuck. */
-  private lend(): void { this.sim.send({ t: 'fuel', paper: 2, kindling: 2, logs: 3 }); this.note('No quedaba más. El vecino te pasó diario, astillas y leña por la medianera.'); }
+  private lend(): void { this.sim.send({ t: 'fuel', paper: 2, kindling: 2, logs: 4 }); this.note('No quedaba más. El vecino te pasó diario, astillas y leña por la medianera.'); }
   /** The step that is due to get the fire going. */
   private fuelNext(s: Snapshot): Fuel | null {
     const F = s.fire; if (F.small > 0.02 || s.bed.logsBurning > 0 || s.bed.massTotal > 0.7) return null;
@@ -205,30 +204,30 @@ export class Game {
   private hint(t: string | null): void { if (this.realT < this.noteT) return; const k = t ?? ''; if (k !== this.hintKey) { this.hintKey = k; this.hud.hint(t); } }
   /** One line: the most urgent thing first. */
   private advice(s: Snapshot): string | null {
-    const on = this.cuts.filter((c) => c.pose.place === 'parrilla'), raw = this.cuts.filter((c) => c.pose.place === 'tabla' && !c.cooked && c !== this.held), dn = (c: Cut) => (c.pose.flipped ? 1 : 0), n = (c: Cut) => cap(the(c.kind)), beef = this.main, next = this.fuelNext(s), dry = this.cuts.find((c) => INFO[c.kind].salt && !salty(c) && !c.cooked), idle = !on.length && s.bed.massTotal < 2;
+    const on = this.cuts.filter((c) => c.pose.place === 'parrilla'), raw = this.cuts.filter((c) => c.pose.place === 'tabla' && !c.cooked && c !== this.held), dn = (c: Cut) => (c.pose.flipped ? 1 : 0), n = (c: Cut) => cap(the(c.kind)), beef = this.main, next = this.fuelNext(s), dry = raw.find((c) => INFO[c.kind].salt && !salty(c) && !covered(c, raw)), idle = !on.length && s.bed.massTotal < 2;
     if (next && (idle || !s.fire.lit) && s.bed.massTotal < 0.7) return `${on.length ? 'Se murió el fuego. ' : ''}${{ diario: 'Primero el fuego: hacé bollos de diario y ponelos en el brasero (D).', astillas: 'Encima del diario, dos puñados de astillas (A).', lenio: `Arriba, la leña: ${s.fire.logs.length === 0 ? 'cinco leños' : s.fire.logs.length === 4 ? 'un leño más' : `${['', 'cuatro', 'tres', 'dos'][s.fire.logs.length]} más`} (L).`, fosforo: 'Listo el armado. Prendé el fósforo (P).' }[next]}`;
-    if (this.phase === 'previa' && s.bed.massUnderGrill < 2) {
+    /* BED: kilos of embers worth starting with, by how much there is to cook; they halve in some three minutes. Once there was enough to start with it stays "ready": otherwise a player who takes his time would be sent back to the shovel for ever while the embers burn out */
+    const under = s.bed.massUnderGrill, left = s.bed.massTotal - under, BED = clamp(0.8 + 0.6 * raw.reduce((a, c) => a + c.spec.massKg, 0), 1.2, 2.5); if (under >= BED || (this.realT > 240 && under > 1) || (under > 1.5 && left < 0.9)) this.bedOk = true; else if (under < 1.2) this.bedOk = false;
+    if (this.phase === 'previa' && !this.bedOk) {
       if (dry && s.bed.massTotal < 1.2) return this.view3 === 'tabla' ? `Con la sal (3), mantené apretado sobre ${the(dry.kind)}.` : 'Está agarrando. Mientras, andá a la tabla (E) y salá la carne.';
-      if (s.bed.massTotal < 2.2 && (s.bed.massTotal < 1.2 || s.bed.logsBurning)) return s.bed.logsBurning || s.fire.small > 0.05 ? 'Todavía es pura llama: se cocina con brasas, no con fuego. Aguantá un cachito, o poné ×2.' : 'Son pocas brasas: echale otro leño (L).';
+      if (s.bed.massTotal < Math.min(2.2, BED) && (s.bed.massTotal < 1.2 || s.bed.logsBurning)) return s.bed.logsBurning || s.fire.small > 0.05 ? 'Todavía es pura llama: se cocina con brasas, no con fuego. Aguantá un cachito, o poné ×2.' : 'Son pocas brasas: echale otro leño (L).';
+      if (s.bed.massTotal < BED + 0.1 && s.fire.logs.length < 2) return `Se van consumiendo antes de empezar: echá ${s.fire.logs.length ? 'otro leño' : 'dos leños'} (L) y arrastrá lo que ya hay.`;
       return 'Ya hay brasas. Con la pala (2), arrastralas desde el brasero hasta abajo de la parrilla.';
     }
     if (this.phase === 'previa') return dry ? `Elegí la sal (3) y mantené apretado sobre ${the(dry.kind)}. O arrancá directo.` : 'Con la pinza (1), arrastrá la carne hasta la parrilla, a la izquierda.';
     if (s.flares.length && s.flares[0]!.s > 0.35) return '¡Se prendió la grasa! Subí la parrilla con la rueda o corré la carne.';
-    const burnt = on.find((c) => c.stats.char[0] > 0.22 && c.stats.char[1] > 0.22); if (burnt) return `${n(burnt)} se quemó de los dos lados: saca${lo(burnt.kind)} ya.`;
-    const burn = on.find((c) => c.stats.char[dn(c)]! > 0.20); if (burn) return `${n(burn)} se está quemando abajo: apuntale y da${lo(burn.kind)} vuelta con F.`;
+    const burnt = on.find((c) => c.stats.char[0] > 0.18 && c.stats.char[1] > 0.18); if (burnt) return `${n(burnt)} se quemó de los dos lados: saca${lo(burnt.kind)} ya.`;
+    /* only when turning it helps: the side on top has to be the less burnt one, or the cook flips for ever */ const burn = on.find((c) => c.stats.char[dn(c)]! > 0.20 && c.stats.char[1 - dn(c)]! < c.stats.char[dn(c)]! - 0.05); if (burn) return `${n(burn)} se está quemando abajo: apuntale y da${lo(burn.kind)} vuelta con F.`;
     const ready = on.filter((c) => isReady(c.kind, c.stats, this.table.target)), done = ready.find((c) => c.kind === 'provoleta' || (c.flips > 0 && tan(c) > 0.20) || inner(c.kind, c.stats) > limits(c.kind, this.table.target).over - 6); if (done) return `${n(done)} ya está: arrastra${lo(done.kind)} a la derecha, hasta la tabla.`;
     if (on.length && s.bed.massTotal < 0.7 && s.bed.logsBurning === 0 && !s.fire.logs.length) return 'Se está muriendo el fuego: echá dos leños (L) y esperá las brasas.';
-    /* a log takes about a minute to become embers, so the warning comes while there is still something to cook with */ if (on.length + raw.length > 0 && s.bed.massTotal < 2.2 && s.fire.logs.length < 2) return `El fuego se va consumiendo: echá ${s.fire.logs.length ? 'otro leño' : 'dos leños'} (L), que tardan un rato en hacerse brasa.`;
+    /* a log takes about a minute to become embers, so the warning comes while there is still something to cook with */ if (on.length + raw.length > 0 && s.bed.massTotal < 3.2 && s.fire.logs.length < 2) return `El fuego se va consumiendo: echá ${s.fire.logs.length ? 'otro leño' : 'dos leños'} (L), que tardan un rato en hacerse brasa.`;
     const turn = on.find((c) => c.kind !== 'provoleta' && ((c.stats.brown[dn(c)]! > 0.42 && c.stats.brown[1 - dn(c)]! < 0.30) || (c.flips === 0 && inner(c.kind, c.stats) > limits(c.kind, this.table.target).low - 6))); if (turn) return `${n(turn)} ${turn.stats.brown[dn(turn)]! > 0.42 ? 'ya tomó color abajo' : 'ya pide vuelta'}: apuntale y apretá F. Con G das vuelta todo.`;
-    const pale = ready[0]; if (pale) { const ck = `${n(pale)} está ${g(pale.kind, 'cocido', 'cocida')} pero ${g(pale.kind, 'pálido', 'pálida')}`;
-      /* with the grill already at the bottom, "lower it" is advice nobody can follow: more embers, or take it off before it dries */
-      if (this.grillH > GRILL.minH + 0.01) return `${ck}: bajá la parrilla con la rueda para que tome color.`;
-      if (s.bed.massTotal - s.bed.massUnderGrill > 0.4) return `${ck} y la parrilla ya está abajo del todo: con la pala (2), arrastrá más brasas debajo.`;
-      return `${ck}: no hay brasas para dorar${lo(pale.kind)}. Arrastra${lo(pale.kind)} a la derecha, hasta la tabla, antes de que se seque, y echá leña (L).`; }
-    if (on.length && s.bed.massUnderGrill < 1.5 && s.bed.massTotal - s.bed.massUnderGrill > 0.5 && beef.grilled > 40) return 'Quedan pocas brasas: con la pala (2) arrastralas desde el brasero.';
+    const pale = ready[0]; if (pale) return `${n(pale)} está ${g(pale.kind, 'cocido', 'cocida')} pero ${g(pale.kind, 'pálido', 'pálida')}: ${this.grillH > GRILL.minH + 0.015 ? 'bajá la parrilla con la rueda para que tome color' : s.bed.massTotal - s.bed.massUnderGrill > 0.5 ? 'arrimale brasa con la pala (2)' : `con esta brasa no toma más color. Lleva${lo(pale.kind)} a la derecha, hasta la tabla`}.`;
+    if (on.length && s.bed.massUnderGrill < 1.9 && s.bed.massTotal - s.bed.massUnderGrill > 0.6) return 'Quedan pocas brasas abajo de la carne: con la pala (2), arrastrá las que quedaron en el brasero, también las de los bordes.';
+    const slow = this.grillH > 0.175 ? on.find((c) => c.flipT < 0 && c.grilled > 45 && c.flips === 0 && c.stats.brown[dn(c)]! < 0.16) : undefined; if (slow) return `A ${the(slow.kind)} no le agarra color: bajá un poco la parrilla con la rueda.`.replace('A el ', 'Al ');
     const chori = this.choris.length < 2 && !this.canServe ? this.cuts.find((c) => c.kind === 'chorizo' && c.pose.place === 'tabla' && c.cooked && isReady('chorizo', c.stats) && c.cutX === null) : undefined;
     if (chori && this.hunger > 0.15) return `${this.view3 === 'tabla' ? 'La mesa tiene hambre: apuntale al chorizo y apretá C' : 'La mesa tiene hambre: en la tabla (E), apretá C sobre el chorizo'} y sale un choripán.`;
-    if (raw.length && this.started) return on.length ? `Falta poner ${raw.length === 1 ? the(raw[0]!.kind) : raw.length + ' cosas'}. Lo grande va primero, lo chico tarda menos.` : `La parrilla quedó vacía y falta cocinar ${raw.length === 1 ? the(raw[0]!.kind) : raw.length + ' cosas'}: con la pinza (1), ${raw.length === 1 ? 'lleva' + lo(raw[0]!.kind) : 'llevalas'} al fuego.`;
+    if (raw.length && this.started) return on.length ? `Falta poner ${raw.length === 1 ? the(raw[0]!.kind) : raw.length + ' cosas'}. ${dry ? `Antes, sal (3) sobre ${the(dry.kind)}.` : 'Lo grande va primero, lo chico tarda menos.'}` : `La parrilla quedó vacía y falta cocinar ${raw.length === 1 ? the(raw[0]!.kind) : raw.length + ' cosas'}: con la pinza (1), ${raw.length === 1 ? 'lleva' + lo(raw[0]!.kind) : 'llevalas'} al fuego.`;
     if (on.length && this.cuts.every((c) => c.grilled < 14)) return 'La rueda del mouse sube y baja la parrilla. Con la mano (5) medís el calor.';
     if (this.canServe) { const r = this.cuts.filter((c) => c.cooked && INFO[c.kind].beef && c.cutX === null && s.simTime - c.restStart < 150); return r.length ? 'Dejá descansar la carne un cachito, que se acomodan los jugos.' : this.cuts.some((c) => c.cutX !== null) ? 'Mirá ese corte. Enter para servir en la mesa.' : 'Agarrá el cuchillo (6) y cortá por donde quieras. O Enter para servir.'; }
     return null;
@@ -348,7 +347,7 @@ export class Game {
       S.position.set(x, FIREBOX.floorY + (this.down ? 0.004 : 0.07), z); const yaw = clamp(Math.sin(this.shA) * 0.6 - 1.15, -1.9, -0.5); S.rotation.set(0, yaw, 0);
       const lean = -Math.sin(yaw), run = (GRILL.z1 + 0.05 - z) / lean - 0.09, room = this.gh.x - 0.06 - (S.position.y - FIREBOX.floorY + 0.012); // the rod ducks under the front channel, then rises to the hands
       Y.shovelRod.rotation.z = run > 0.02 ? clamp(Math.atan2(room, run), 0.03, 0.62) : 0.62; H.hold(Y.shovelRod, GRIPS.pala, cam);
-      if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.v.yard.pile?.nudge(cur.x, cur.z, dx, dz); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
+      if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
     }
     if (play && this.tool === 'sal') { const j = this.down ? 1 : 0; _a.set(x + Math.sin(this.time * 23) * 0.006 * j, planeFloor + 0.120 + Math.sin(this.time * 31) * 0.004 * j, z + Math.cos(this.time * 19) * 0.007 * j); H.hold(null, GRIPS.sal, cam, _a); }
     if (play && this.tool === 'mano') { const j = this.handT >= 0 ? 1 : 0, tr = Math.max(0, this.v.post.sting.value) * 0.004; const q = this.touchT >= 0 && this.touched ? this.touched : null; if (q) { this.touchT += dt; if (this.touchT > 0.7) this.touchT = -1; } const poke = q ? Math.sin(Math.PI * clamp(this.touchT / 0.7)) : 0;
@@ -361,7 +360,7 @@ export class Game {
     }
     if (play && this.tool === 'abanico') {
       const F = Y.fan; F.visible = true; const ph = (this.time * 2.7 + 0.02 * Math.sin(this.time * 5.3)) % 1, w = this.down ? (ph < 0.4 ? Math.cos((ph / 0.4) * Math.PI) : -Math.cos(((ph - 0.4) / 0.6) * Math.PI)) : 0; F.position.set(x, 1.07, z + 0.20); F.rotation.set(-0.6 + w * 0.5, 0, w * 0.15); H.hold(F, GRIPS.abanico, cam);
-      if (this.down) { this.blowAcc += dt; if (this.blowAcc > 0.12) { this.blowAcc = 0; this.sim.send({ t: 'blow', x, z, strength: 0.8 }); this.v.yard.pile?.nudge(x, z, 0, -0.008); this.act('blow'); this.audio?.play('soplar', x, 0.95, z, 0.7); if (this.v.time.value * 7 % 1 < 0.6) this.v.vfx.spark(x, 0.85, z, 2, 0.7); } }
+      if (this.down) { this.blowAcc += dt; if (this.blowAcc > 0.12) { this.blowAcc = 0; this.sim.send({ t: 'blow', x, z, strength: 0.8 }); this.act('blow'); this.audio?.play('soplar', x, 0.95, z, 0.7); if (this.v.time.value * 7 % 1 < 0.6) this.v.vfx.spark(x, 0.85, z, 2, 0.7); } }
     }
     if (play && this.tool === 'cuchillo' && this.view3 === 'tabla') { const K = Y.knife; const cc = this.last; if (this.cutT >= 0 && this.cutT < 1.05 && cc.cutX !== null) { const u = clamp(this.cutT / 0.95), pull = Math.sin(u * Math.PI * 4) * 0.045, top = this.floorOf(cc) + cc.spec.thickness; K.position.set(cc.sx.x + cc.cutX * cc.shrink, top + 0.012 - (cc.spec.thickness + 0.004) * smooth(0, 1, u), cc.sz.x + 0.115 + pull); K.rotation.set(0, Math.PI / 2, -0.10 + 0.05 * Math.cos(u * Math.PI * 4), 'YXZ'); } else if (this.rig.shot !== 'corte') { K.position.set(x, BOARD.y + 0.075, z + 0.10); K.rotation.set(0, Math.PI / 2, 0.22, 'YXZ'); } if (this.rig.shot !== 'corte' || (this.cutT >= 0 && this.cutT < 1.05)) H.hold(K, GRIPS.cuchillo, cam); }
     if (this.handT >= 0) {
@@ -372,9 +371,9 @@ export class Game {
   }
   private gap = new Spring(900, 0.55); private edgeT = 0; private shA = 0; private rakeN = 0; private saltSnd = 0;
 }
-/** Seconds from the squeeze of the tongs to the slap. */
 /** Enough coarse salt for its weight. */
 const salty = (c: Cut): boolean => (c.saltedG * 3) / Math.max(0.4, c.spec.massKg) > 10;
 const tan = (c: Cut): number => (c.stats.brown[0] + c.stats.brown[1]) / 2;
+/** Seconds from the squeeze of the tongs to the slap. */
 const flipTime = (c: Cut): number => 0.44 + 0.26 * clamp(c.spec.massKg / 1.4);
 const _tip = new THREE.Vector3(); const _v2 = new THREE.Vector2(), _a = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3(); void isRaw;

@@ -24,7 +24,7 @@ exports.jugar = async (level, style, { direct = false, query = '', W = 1280, H =
     const s = await st(), c = s.cuts.find((q) => q.id === id), ok = c?.place === want; if (!ok) { acts.push(`llevar ${c?.kind}${id} a ${want}: ${got ? 'no quedó' : 'no la agarró'} (${s.hint})`); } return ok;
   };
   const flip = async (id) => { await look('parrilla'); await key('1', 0.1); const ok = await point(id); await key('f', 0.8); return ok; };
-  const rake = async () => { await key('2', 0.8); for (const z of [-0.12, 0, 0.12]) { await p.mouse.move(...clip(await at(-0.85, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.6, -0.4, -0.2, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); await run(0.1); } };
+  const rake = async () => { await key('2', 0.8); for (const z of [-0.2, -0.07, 0.06, 0.18]) { await p.mouse.move(...clip(await at(-1, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.8, -0.6, -0.4, -0.2, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); await run(0.1); } };
   const wheel = async (up, n) => { await look('parrilla'); await p.mouse.move(W / 2, H / 2); for (let i = 0; i < n; i++) { await p.mouse.wheel(0, up ? -100 : 100); await run(0.06, 0.03); } };
   const click = (name) => p.evaluate((n) => { const b = [...document.querySelectorAll('#ui button')].find((b) => b.getAttribute('aria-label') === n && b.offsetParent); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, name).then(async (q) => { if (!q) { acts.push('no hay botón ' + name); return false; } await p.mouse.click(...q); return true; });
 

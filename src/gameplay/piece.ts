@@ -52,6 +52,8 @@ export function freeSpot(c: Cut, x: number, z: number, yaw: number, others: Cut[
 }
 /** Height at which a piece ends up lying on the ones already there. */
 export function stackHeight(c: Cut, others: Cut[]): number { let h = 0; const f = foot(c, c.pose.x, c.pose.z, c.pose.yaw); for (const o of others) if (overlap(f, foot(o, o.pose.x, o.pose.z, o.pose.yaw)) > 0.006) h = Math.max(h, o.base + o.spec.thickness * 0.86); return h; }
+/** Something lies on top of most of it: no hand, salt or tongs gets to it before that is moved. */
+export const covered = (c: Cut, others: Cut[]): boolean => { const f = foot(c, c.pose.x, c.pose.z, c.pose.yaw); return others.some((o) => o !== c && o.base > c.base && overlap(f, foot(o, o.pose.x, o.pose.z, o.pose.yaw)) > Math.min(c.spec.width, c.spec.length) * 0.4); };
 /** Raw pieces waiting on the counter: big ones on the board, the rest in the tray. */
 export function layOut(cuts: Cut[]): void {
   const done: Cut[] = [];
