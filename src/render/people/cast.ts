@@ -27,7 +27,7 @@ const glass = (x: number, z: number, o: Partial<HandRest> = {}): HandRest => res
 
 export const CAST: Person[] = [
   // La vieja: 58, runs the table. Dyed bob, blouse with rolled sleeves, striped apron. Never sits: she stands behind the viejo and the boy, and her place across the table stays empty.
-  { id: 'vieja', back: 0.42, turn: -0.10, chair: [0, -0.10, 0.22], stand: [-0.285, -0.84, 0.16], headScale: 0.922, skin: [0.460, 0.300, 0.225], iris: [0.10, 0.052, 0.022],
+  { id: 'vieja', back: 0.42, turn: -0.10, chair: [0, -0.10, 0.22], stand: [-0.26, -1.04, 0.16], headScale: 0.922, skin: [0.460, 0.300, 0.225], iris: [0.10, 0.052, 0.022],
     build: { scale: 0.925, rows: WOMAN, sit: false, lean: 0.10, stoop: 0.012, shoulder: 0.150, arm: 0.94, leg: 1.02, hand: 0.90, bust: 0.75, belly: 0.25 },
     face: F({ wide: 0.985, long: 0.955, jaw: -0.005, fat: 0.46, age: 0.66, fem: 1, noseL: 0.92, noseW: 0.98, lips: 0.92, mouthW: 0.0240, brow: 0.35, browArch: 0.75, browThick: 0.62, browY: 0.0015, smile: 0.62, neck: 0.049, ears: 0.9, open: 1.0 }),
     hair: { style: 'melena', recede: 0, thick: 0.017, colour: [0.085, 0.034, 0.016], second: [0.215, 0.098, 0.042], mix: 0.42, strands: 520, strandL: 0.045, seed: 3 },

@@ -145,8 +145,8 @@ export class Avatar {
       } else {
         const yc = (W.y - X[0]!.y) / s + S.p.y, t = W.clone(); let moved = 0;
         if (T && o.seat !== null) {
-          const low = (1 - smooth(0.06, 0.28, yc - 0.785)) * (1 - (o.grip ? 0 : o.clap)) * (1 - 0.85 * g), palm = _a.set(0.075 * s, 0, 0).applyQuaternion(hq).add(t);
-          t.y += (T.y + 0.006 + (yc - 0.745) * s - t.y) * low;
+          const low = Math.max((1 - smooth(0.06, 0.28, yc - 0.785)) * (1 - (o.grip ? 0 : o.clap)) * (1 - 0.85 * g), o.grip ? o.clap : 0), palm = _a.set(0.075 * s, 0, 0).applyQuaternion(hq).add(t);
+          t.y += (T.y + 0.006 + (yc - 0.745) * (o.grip ? 1 - o.clap : 1) * s - t.y) * low;
           for (let it = 0; it < 3; it++) {   /* sideways round the plate, and the wrist never behind the edge: a palm rests on cloth, not on air */
             palm.set(0.075 * s, 0, 0).applyQuaternion(hq).add(t); let nx = palm.x - T.plate.x + sg * 0.06, nz = palm.z - T.plate.z; const r = Math.hypot(nx, nz) || 1, need = 0.175 - r; if (need > 0) { nx /= r; nz /= r; if (nz < 0) nz *= 0.2; if (Math.abs(nx) < 0.5) nx = Math.sign(nx || sg) * 0.5; t.x += nx * need * low; t.z += nz * need * low; }
             const out = T.out(t) + 0.012; if (out > 0) { const e = 0.01, gx = (T.out(_d.set(t.x + e, t.y, t.z)) + 0.012 - out) / e, gz = (T.out(_d.set(t.x, t.y, t.z + e)) + 0.012 - out) / e; t.x -= gx * out * low; t.z -= gz * out * low; }
