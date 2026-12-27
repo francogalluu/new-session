@@ -13,7 +13,7 @@ export interface Cloth { a: V; b: V; pat: Pattern; patB?: Pattern; }
 /** A hand at rest. `at` is the wrist, or the middle of the glass when shape is 'vaso'. 'plato': axes at the plate, z from the guest to the table's middle, x to the guest's left, y from the ground. 'cuerpo': the guest's own axes. */
 export interface HandRest { at: V; space: 'plato' | 'cuerpo'; fingers: V; back: V; shape: HandShape; pole: V; }
 export interface Person {
-  id: PersonId; back: number; shift?: number; turn: number; chair?: [number, number, number];   // metres behind the plate, sideways, twist of the whole body; chair offset and twist
+  id: PersonId; back: number; shift?: number; turn: number; chair?: [number, number, number]; stand?: [number, number, number];   // metres behind the plate, sideways, twist of the whole body; chair offset and twist
   headScale: number; skin: V; build: Omit<Build, 'wrists' | 'poles'>; face: Face; hair: Hair; iris: V;
   top: Top; topCloth: Cloth; over?: 'saco' | 'delantal'; bottom: Bottom; bottomCloth: Cloth; shoe: V;
   hands: [HandRest, HandRest]; holds: 'mate' | 'vino' | 'fernet' | 'pan' | 'nada'; glasses?: boolean; boina?: V;
@@ -26,8 +26,8 @@ const rest = (x: number, y: number, z: number, side: 1 | -1, o: Partial<HandRest
 const glass = (x: number, z: number, o: Partial<HandRest> = {}): HandRest => rest(x, 0.052, z, -1, { shape: 'vaso', fingers: [0.35, 0.02, 0.92], back: [-0.90, 0.28, 0.30], pole: [-0.55, -0.75, -0.45], ...o });
 
 export const CAST: Person[] = [
-  // La vieja: 58, runs the table. Dyed bob, blouse with rolled sleeves, striped apron. Stands at the end by the salad.
-  { id: 'vieja', back: 0.42, turn: -0.10, chair: [0.30, -0.30, 0.5], headScale: 0.922, skin: [0.460, 0.300, 0.225], iris: [0.10, 0.052, 0.022],
+  // La vieja: 58, runs the table. Dyed bob, blouse with rolled sleeves, striped apron. Never sits: she stands behind the viejo and the boy, and her place across the table stays empty.
+  { id: 'vieja', back: 0.42, turn: -0.10, chair: [0, -0.10, 0.22], stand: [-0.285, -0.84, 0.16], headScale: 0.922, skin: [0.460, 0.300, 0.225], iris: [0.10, 0.052, 0.022],
     build: { scale: 0.925, rows: WOMAN, sit: false, lean: 0.10, stoop: 0.012, shoulder: 0.150, arm: 0.94, leg: 1.02, hand: 0.90, bust: 0.75, belly: 0.25 },
     face: F({ wide: 0.985, long: 0.955, jaw: -0.005, fat: 0.46, age: 0.66, fem: 1, noseL: 0.92, noseW: 0.98, lips: 0.92, mouthW: 0.0240, brow: 0.35, browArch: 0.75, browThick: 0.62, browY: 0.0015, smile: 0.62, neck: 0.049, ears: 0.9, open: 1.0 }),
     hair: { style: 'melena', recede: 0, thick: 0.017, colour: [0.085, 0.034, 0.016], second: [0.215, 0.098, 0.042], mix: 0.42, strands: 520, strandL: 0.045, seed: 3 },
@@ -66,14 +66,14 @@ export const CAST: Person[] = [
     top: { grow: 0.011, sleeve: 0.62, hem: -0.13, folds: 1, neck: 0.484, neckV: 0.028, seed: 45 }, topCloth: { a: [0.335, 0.100, 0.052], b: [0.1, 0.1, 0.1], pat: 'liso' },
     bottom: { kind: 'pantalon', end: 2, grow: 0.007, folds: 1, seed: 46 }, bottomCloth: { a: [0.040, 0.062, 0.110], b: [0.15, 0.20, 0.28], pat: 'jean' }, shoe: [0.50, 0.48, 0.44],
     hands: [{ at: [0.165, 0.625, 0.235], space: 'cuerpo', fingers: [-0.25, -0.28, 0.92], back: [0.25, 0.95, 0.25], shape: 'suelta', pole: [0.75, -0.25, -0.6] }, glass(-0.175, -0.070)], holds: 'fernet', energy: 1.1 },
-  // La Caro: 27, counts minutes. Long chestnut hair over one shoulder, sleeveless vermilion dress. Sits half turned from the table, towards the grill.
-  { id: 'caro', back: 0.37, turn: 0.66, chair: [0, 0, 0.45], headScale: 0.912, skin: [0.500, 0.320, 0.235], iris: [0.110, 0.085, 0.034],
+  // La Caro: 27, counts minutes. Long chestnut hair over one shoulder, sleeveless vermilion dress. Sits across from the cook.
+  { id: 'caro', back: 0.37, turn: -0.14, headScale: 0.912, skin: [0.500, 0.320, 0.235], iris: [0.110, 0.085, 0.034],
     build: { scale: 0.945, rows: WOMAN, sit: true, lean: 0.05, stoop: 0.004, shoulder: 0.143, arm: 0.80, leg: 0.90, hand: 0.86, bust: 0.62 },
     face: F({ wide: 0.945, long: 0.950, jaw: -0.008, chin: -0.002, fat: 0.42, age: 0.24, fem: 1, noseL: 0.90, noseW: 0.88, tipUp: 0.5, lips: 1.22, mouthW: 0.0244, brow: 0.15, browArch: 0.62, browThick: 0.74, browY: 0.0015, smile: 0.58, neck: 0.045, ears: 0.9, open: 1.12, tilt: 0.09 }),
     hair: { style: 'largo', recede: 0, thick: 0.014, colour: [0.052, 0.024, 0.012], second: [0.150, 0.074, 0.032], mix: 0.40, strands: 900, strandL: 0.085, seed: 53, curl: 0.006 },
     top: { grow: 0.004, sleeve: 0, hem: -0.05, folds: 0.55, neck: 0.425, neckV: 0.085, tight: 0.3, seed: 55 }, topCloth: { a: [0.480, 0.058, 0.030], b: [0.1, 0.1, 0.1], pat: 'liso' },
     bottom: { kind: 'pollera', end: 1.25, grow: 0.008, folds: 0.9, seed: 56 }, bottomCloth: { a: [0.480, 0.058, 0.030], b: [0.1, 0.1, 0.1], pat: 'liso' }, shoe: [0.24, 0.13, 0.07],
-    hands: [{ at: [0.120, 0.600, 0.200], space: 'cuerpo', fingers: [-0.25, -0.30, 0.90], back: [0.2, 0.95, 0.3], shape: 'suelta', pole: [0.75, -0.3, -0.6] }, rest(-0.195, 0.019, -0.060, -1, { fingers: [0.25, -0.12, 0.95] })], holds: 'nada', energy: 1 },
+    hands: [rest(0.185, 0.019, -0.100, 1), rest(-0.195, 0.019, -0.060, -1, { fingers: [0.25, -0.12, 0.95] })], holds: 'nada', energy: 1 },
   // El primo chico: 9, seven breads and still hungry. Mop of hair, striped T-shirt, sits across from the cook, eyes on the grill.
   { id: 'primo', back: 0.34, turn: -0.10, headScale: 0.893, skin: [0.490, 0.310, 0.235], iris: [0.105, 0.062, 0.026],
     build: { scale: 0.735, rows: CHILD, sit: true, lean: 0.06, stoop: 0.006, shoulder: 0.148, arm: 0.82, leg: 0.80, hand: 0.76 },
@@ -85,7 +85,7 @@ export const CAST: Person[] = [
 ];
 
 /** Body of a guest in table axes: x, z, yaw (0 faces +z). */
-export function bodyPlace(c: Person): [number, number, number] { const p = SEATS[c.id]!, y = seatYaw(p), s = Math.sin(y), k = Math.cos(y), u = c.shift ?? 0; return [p[0] - s * c.back + k * u, p[1] - k * c.back - s * u, y + c.turn]; }
+export function bodyPlace(c: Person): [number, number, number] { if (c.stand) return [...c.stand]; const p = SEATS[c.id]!, y = seatYaw(p), s = Math.sin(y), k = Math.cos(y), u = c.shift ?? 0; return [p[0] - s * c.back + k * u, p[1] - k * c.back - s * u, y + c.turn]; }
 /** From plate axes to the guest's own axes, for points and for directions. */
 export function plateToBody(c: Person, v: V, point: boolean): V { const s = Math.sin(-c.turn), k = Math.cos(-c.turn), x = v[0] - (point ? c.shift ?? 0 : 0), z = v[2] + (point ? c.back : 0); return [x * k + z * s, v[1], z * k - x * s]; }
 /** Chairs for the garden, in table axes: x, z, rotation (0 = back rest toward +z). */

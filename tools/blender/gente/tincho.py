@@ -1,8 +1,8 @@
-"""El Tincho, 30: dark messy hair, full short beard, plain brick T-shirt, jeans."""
+"""El Tincho, 30: dark messy hair, full short beard, plain olive-grey T-shirt, jeans."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _hombres import *
 
-TONE = col(196, 146, 116); TEE = col(150, 66, 48)
+TONE = col(196, 146, 116); TEE = col(98, 104, 88)
 BEARD = mirror([(.5, .4300)] + K(262, 470, 215, 462, 205, 425, 170, 405, 110, 330, 50, 220, 14, 190, 4, 330, 30, 460, 100, 580, 210, 660) + [(.5, .520)])
 MOU = mirror([(.5, .3660)] + K(300, 384, 258, 398, 222, 432, 212, 466, 230, 470, 252, 446, 282, 430) + [(.5, .3860)])
 BROW = mirror(K(300, 168, 262, 150, 215, 138, 150, 154, 112, 180, 150, 172, 200, 164, 290, 184))
