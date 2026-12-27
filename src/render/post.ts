@@ -60,8 +60,8 @@ export class Post {
     const a = vec3(FIREBOX.x0, FIREBOX.floorY + 0.03, FIREBOX.z0).sub(cp).mul(inv), b = vec3(GRILL.x1, 1.75, FIREBOX.z1).sub(cp).mul(inv), lo = min(a, b), hi = max(a, b), t0 = max(max(lo.x, lo.y), max(lo.z, 0)), t1 = min(min(hi.x, hi.y), min(hi.z, dist)), path = t1.sub(t0).max(0), mid = cp.add(rd.mul(t0.add(t1).mul(0.5)));
     const h1 = texture3D(noise.vol, vec3(mid.x.mul(2.6), mid.y.mul(1.5).sub(time.mul(0.62)), mid.z.mul(2.6))), h2 = texture3D(noise.vol, vec3(mid.x.mul(7), mid.y.mul(3.6).sub(time.mul(1.35)), mid.z.mul(7)));
     const off = vec2(h1.r.sub(0.5).add(h2.r.sub(0.5).mul(0.5)), h1.a.sub(0.5).add(h2.a.sub(0.5).mul(0.5))).mul(smoothstep(0.02, 0.45, path)).mul(this.haze).mul(0.0075).mul(this.q === 'baja' ? 0.7 : 1), hu = U.add(off);
-    // 3x3 box on the reduced-size effects buffer: interleaved gradient noise averages out over exactly that block
-    const fu = U.add(off.mul(0.6)), px = vec2(1).div(vec2(fx.size(0))), fxs = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j])).reduce((acc: N, [i, j]) => acc.add(fx.sample(fu.add(px.mul(vec2(i!, j!)))).mul(1 / 9)), vec4(0)); const ap = vec2(1).div(vec2(aaTex.size(0))), tap = (x: number, y: number) => aaTex.sample(hu.add(ap.mul(vec2(x, y)))).rgb.max(0), s0 = tap(0, 0), sN = [tap(1, 0), tap(-1, 0), tap(0, 1), tap(0, -1)] as [N, N, N, N];
+    // the smoke is filmed, not dithered, so the reduced effects buffer needs no box filter: one soft tap keeps sparks as points
+    const fxs = fx.sample(U.add(off.mul(0.6))) as N; const ap = vec2(1).div(vec2(aaTex.size(0))), tap = (x: number, y: number) => aaTex.sample(hu.add(ap.mul(vec2(x, y)))).rgb.max(0), s0 = tap(0, 0), sN = [tap(1, 0), tap(-1, 0), tap(0, 1), tap(0, -1)] as [N, N, N, N];
     const lo4 = min(min(sN[0], sN[1]), min(sN[2], sN[3])), hi4 = max(max(sN[0], sN[1]), max(sN[2], sN[3])), av4 = sN[0].add(sN[1]).add(sN[2]).add(sN[3]).mul(0.25), crisp = s0.add(s0.sub(av4).mul(this.sharp)).clamp(min(lo4, s0).mul(0.86), max(hi4, s0).mul(1.14));
     let col: N = vec4(crisp.mul(fxs.a.oneMinus()).add(fxs.rgb), 1);
     // tools in the hand stay readable: blur toward the lens grows at a third of the rate

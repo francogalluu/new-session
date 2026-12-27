@@ -42,7 +42,7 @@ const post = new Post(r, scene, camera, Q), vfx = new Vfx(mats, time, post.scene
 const apply = () => { light.update(snap.heat, Math.max(snap.bed.flame, snap.fire.small * 0.5), snap.flares, time.value); bed?.update(snap.embers, snap.emberCount); if (con.includes('brasero')) yard.setFire(snap.fire); snap.meats.forEach((m, i) => meats[i]?.update(m, 0)); };
 window.lab = { THREE, tsl, r, scene, camera, mats, noise, light, yard, meats, bed, vfx, post, sim, pieces, sun, time, get snap() { return snap; }, set snap(s) { snap = s; }, apply,
   async tick(n = 1) { snap = await sim.step(n); apply(); },
-  async frames(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { time.value += dt; light.update(snap.heat, Math.max(snap.bed.flame, snap.fire.small * 0.5), snap.flares, time.value); if (P.has('fuego')) vfx.update(dt, time.value, snap); camera.updateMatrixWorld(); post.render(); await new Promise((q) => requestAnimationFrame(q)); } const gl = r.backend.gl; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },
+  async frames(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { time.value += dt; yard.pile?.update(dt); light.update(snap.heat, Math.max(snap.bed.flame, snap.fire.small * 0.5), snap.flares, time.value); if (P.has('fuego')) vfx.update(dt, time.value, snap); camera.updateMatrixWorld(); post.render(); await new Promise((q) => requestAnimationFrame(q)); } const gl = r.backend.gl; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },
   look(x, y, z, a, b, c, fov = 40) { camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(x, y, z); camera.lookAt(a, b, c); post.focus.value = Math.hypot(x - a, y - b, z - c); } };
 apply(); log('listo'); window.LISTO = true;
 </script>

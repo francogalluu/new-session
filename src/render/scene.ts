@@ -5,7 +5,7 @@ import type { FireSnap } from '../shared/protocol';
 import { hedge, layTable } from './table'; import { choppingBoard, clutter, grounded, greenery, lawn, loadSky, neighbours, photoSky, yardWalls, type Greenery } from './yardprops'; import { prop } from './props'; import { CHAIRS } from './people/cast';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft } from './geo';
 import type { Materials } from './materials';
-import { Firewood } from './wood';
+import { Firewood } from './wood'; import { LogPile, type LogHearth } from './logpile';
 import { Rng, fbm3, hash3, smooth } from '../shared/rng';
 import { SUN_DIR } from './lighting';
 const { vec2, vec3, float, mix, smoothstep, positionWorld, normalWorld, texture, uniform, positionLocal, attribute, positionGeometry, hash, instanceIndex, dot, cameraPosition, normalLocal, faceDirection, abs, sin, uv, fract, pow } = tsl;
@@ -27,7 +27,7 @@ export class Backyard {
   readonly shovel = new THREE.Group(); readonly shovelRod = new THREE.Group();
   readonly knife = new THREE.Group();
   readonly fan = new THREE.Group();
-  readonly logs = new THREE.Group(); private paperBalls: THREE.Mesh[] = []; private sticks!: THREE.InstancedMesh; private uTinder: N = uniform(0); private uStick: N = uniform(0); private slots: (string | null)[] = Array(8).fill(null);
+  /** The logs in the basket. */ pile: LogPile | null = null; private paperBalls: THREE.Mesh[] = []; private sticks!: THREE.InstancedMesh; private uTinder: N = uniform(0); private uStick: N = uniform(0);
   readonly saltBowl = new THREE.Group();
   readonly wind: N = uniform(0.4);
   private chains: THREE.InstancedMesh; private links = 0;
@@ -136,9 +136,8 @@ export class Backyard {
     for (let i = 1; i < 5; i++) { const z = B.z0 + (i / 5) * (B.z1 - B.z0); rod(v3(B.x0, B.barsY, z), v3(B.x0, B.barsY + 0.19, z)); rod(v3(B.x1, B.barsY, z), v3(B.x1, B.barsY + 0.19, z)); }
     this.root.add(mesh(merge(parts), iron));
     // quebracho split with an axe, each billet its own wedge
-    const lm = this.fire.burning(this.time), shapes = Firewood.shapes(8, 21, 0.42, 0.034, 20); 
-    this.tinder(); const y0 = B.barsY; ([[0.44, 0.036, 1, -0.78, y0 + 0.045, 0.05, 0.10, 0.06], [0.42, 0.031, 2, -0.79, y0 + 0.042, -0.09, -0.14, -0.03], [0.46, 0.033, 3, -0.77, y0 + 0.108, -0.015, 0.55, 0.13], [0.38, 0.027, 4, -0.80, y0 + 0.155, 0.02, -0.65, -0.22], [0.42, 0.034, 5, -0.785, y0 + 0.048, 0.135, 0.02, 0.0], [0.40, 0.030, 6, -0.77, y0 + 0.112, -0.115, -0.42, -0.05], [0.42, 0.033, 7, -0.78, y0 + 0.172, 0.09, 0.18, 0.05], [0.39, 0.030, 8, -0.79, y0 + 0.215, -0.03, 0.75, -0.04]] as const).forEach(([l, r, s, x, y, z, ry, rz]) => { const o = mesh(shapes[s - 1]!.rotateZ(Math.PI / 2).rotateX(s * 2.1).scale(l / 0.42, r / 0.034, r / 0.034), lm); o.position.set(x, y, z); o.rotation.set(0, ry, rz); o.userData.burnt = 1; o.userData.id = s; this.logs.add(o); this.hearths.push({ x, y: y + r * 0.75, z, yaw: ry, half: l * 0.36, level: 0, size: 1 }); });
-    this.root.add(this.logs);
+    const shapes = Firewood.shapes(8, 21, 0.42, 0.034, 20), size = [[0.365, 0.036], [0.350, 0.031], [0.370, 0.033], [0.335, 0.027], [0.355, 0.034], [0.345, 0.030], [0.365, 0.033], [0.340, 0.030]] as const;
+    this.tinder(); this.pile = new LogPile(shapes.map((g, i) => g.rotateZ(Math.PI / 2).rotateX((i + 1) * 2.1).scale(size[i]![0] / 0.42, size[i]![1] / 0.034, size[i]![1] / 0.034)), this.fire.burning(this.time)); this.hearths = this.pile.hearths; this.root.add(this.pile.group);
   }
   /** Newspaper balls and thin sticks waiting in the basket. */
   private tinder(): void {
@@ -153,7 +152,6 @@ export class Backyard {
     for (let i = 0; i < 44; i++) { const a = hash3(i, 1, 5) * 6.283, t = 1.05 + hash3(i, 2, 5) * 0.42, r = 0.03 + hash3(i, 3, 5) * 0.10; Q.setFromEuler(new THREE.Euler(0, a, t, 'YXZ')); S.setScalar(0.75 + hash3(i, 4, 5) * 0.5); M.compose(v3(cx + Math.cos(a * 3) * r, B.barsY + 0.035 + hash3(i, 5, 5) * 0.075, -0.02 + Math.sin(a * 3) * r), Q, S); this.sticks.setMatrixAt(i, M); }
     this.root.add(this.sticks);
   }
-  /** Where flame stands on each log of the picture. One entry per slot, always the same objects. */
   /** How wet the paving is after a drizzle, 0..1: darker tiles, puddles shining in the hollows. */
   readonly wet = uniform(0);
   readonly chairs: THREE.Group[] = [];
@@ -171,11 +169,10 @@ export class Backyard {
       (this.root.getObjectByName('mesa')?.userData.dress as (() => Promise<void>) | undefined)?.() ?? Promise.resolve(),   /* the family table's scanned food: render/tableprops.ts */
     ].map((p) => p.catch((e) => console.warn('prop', e))));
   }
-  readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];
-  /** The basket as the sim has it: each log keeps its place until it has burnt away. */
+  /** Where flame stands on each log of the picture. One entry per log, always the same objects. */
+  hearths: LogHearth[] = [];
   setFire(f: FireSnap): void {
-    const keys = f.logs.map((l) => l.x.toFixed(4) + l.z.toFixed(4)); this.slots.forEach((k, i) => { if (k && !keys.includes(k)) this.slots[i] = null; }); keys.forEach((k) => { if (!this.slots.includes(k)) { const i = this.slots.indexOf(null); if (i >= 0) this.slots[i] = k; } });
-    this.logs.children.forEach((o, i) => { const k = this.slots[i], l = k ? f.logs[keys.indexOf(k)] : undefined; o.visible = !!l; this.hearths[i]!.level = l ? l.flame : 0; if (l) { const b = Math.min(1, l.burnt * 1.6 + l.flame * 0.35); o.userData.burnt = b; o.scale.setScalar(1 - 0.38 * Math.max(0, l.burnt - 0.35) / 0.65); } });
+    this.pile?.set(f);
     const lit = Math.min(1, f.small * 1.5); this.uTinder.value = f.paper > 0 ? lit : 0; this.uStick.value = lit; this.paperBalls.forEach((o, i) => { o.visible = f.paper > (i < 2 ? i * 0.5 : 9); o.scale.setScalar(0.55 + 0.45 * Math.min(1, Math.max(0, f.paper * 2 - i))); }); this.sticks.count = Math.round(44 * Math.min(1, f.kindling)); this.sticks.visible = this.sticks.count > 0;
   }
 
