@@ -63,6 +63,8 @@ const BY_KIND: Record<CutKind, Omit<CutThermal, 'spec'>> = {
   vacio: V,
   tira: { ...V, brown: { ...V.brown, rate: V.brown.rate * 1.45 }, bone: { alpha: 2.3e-7, rhoC: 2.9e6 }, waterKgM3: 730, shrinkK: 0.12, curlK: 0.005 },
   matambre: { ...V, waterFilm: 0.07, shrinkK: 0.20, curlK: 0.013 },
+  // rib eye: marbled, juicy, cooks a little faster on its fat; the rib is a poor conductor that soaks heat, so the meat along it stays rarer
+  bife: { ...V, fat: { alpha: 0.95e-7, rhoC: 2.2e6 }, bone: { alpha: 0.95e-7, rhoC: 2.9e6 }, grainRatio: 1.0, waterKgM3: 740, juiceLoss: 0.9, shrinkK: 0.10, curlK: 0.004 },
   chorizo: {
     ...V, ...CASED, brown: CASED_BROWN, muscle: { alpha: 1.3e-7, rhoC: 3.4e6 }, waterKgM3: 600, shrinkK: 0.07,
     casing: { leak: 0.14, ventS: 70, holdKgM2: 0.10, charWeak: 0.75 },

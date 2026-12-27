@@ -27,6 +27,7 @@ export const SAY = {
   lleva_provoleta: ['Provoleta. Un minuto de más y la comés con cuchara.', 'Queso va. Es la entrada que se come al asador.'],
   lleva_matambre: ['Matambre. Tiernizalo con paciencia o con un chiste.', 'Finito y noble, el matambre. Como mi tío, pero al revés.'],
   lleva_vacio: ['Vacío. El único vacío que llena.', 'Cuidame ese vacío. Primero del lado de la grasa, y no lo toquetees.'],
+  lleva_bife: ['Bife con hueso. Eso no es un corte, es un regalo de cumpleaños.', 'Fuego fuerte, una sola vuelta y no lo aplastes, que no es una hamburguesa.', 'Pegadito al hueso queda jugoso. Esa parte se come con la mano y sin testigos.'],
   lleva_tira: ['Tira de asado. Clásico, como discutir de fútbol.', 'El hueso para abajo primero. El hueso es la calefacción.'],
   lleva_vieja: ['¡Esa! ¡Esa llevate! Y... prendela hoy, ¿sí? Hoy.', 'Te hice precio. No preguntes por qué te hice precio.', 'Ay, qué alegría me das. Le estaba tomando cariño ahí adentro.'],
   devuelve: ['¿No? Bueno. La carne no se ofende. Yo un poco.', 'Vuelve a la bandeja. Ya se había ilusionado.', 'Está bien, el corazón también se devuelve.', 'Dejalo, dejalo. Ya va a venir alguien que lo quiera.'],

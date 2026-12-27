@@ -39,7 +39,7 @@ export function giScene(): GiScene {
 export interface Slot { kind: CutKind; x: number; z: number; yaw: number; }
 export interface Tray { kind: CutKind; x0: number; x1: number; z0: number; z1: number; }
 export const TRAYS: Tray[] = (() => {
-  const w: [CutKind, number][] = [['tira', 0.42], ['vacio', 0.45], ['matambre', 0.46], ['molleja', 0.21], ['chorizo', 0.36], ['morcilla', 0.23], ['provoleta', 0.22]], gap = 0.033; let x = CASE.x0 + 0.055; const out: Tray[] = [];
+  const w: [CutKind, number][] = [['tira', 0.39], ['vacio', 0.42], ['bife', 0.21], ['matambre', 0.45], ['molleja', 0.20], ['chorizo', 0.31], ['morcilla', 0.20], ['provoleta', 0.20]], gap = 0.021; /* eight trays: the bifes lie with their long side toward the customer */ let x = CASE.x0 + 0.055; const out: Tray[] = [];
   for (const [kind, k] of w) { out.push({ kind, x0: x, x1: x + k, z0: -1.10, z1: -0.46 }); x += k + gap; } return out;
 })();
 export function slots(kind: CutKind, n: number): Slot[] {
@@ -47,6 +47,7 @@ export function slots(kind: CutKind, n: number): Slot[] {
   for (let i = 0; i < n; i++) {
     if (kind === 'tira') out.push({ kind, x: cx + j(i, 0.02), z: t.z1 - 0.085 - i * ((D - 0.16) / (n - 1)), yaw: j(i + 3, 0.10) });
     else if (kind === 'vacio' || kind === 'matambre') out.push({ kind, x: cx + j(i, 0.02), z: cz + (i ? -1 : 1) * D * 0.245, yaw: j(i + 1, 0.10) + (i ? Math.PI : 0) });
+    else if (kind === 'bife') out.push({ kind, x: cx + j(i, 0.012), z: cz + (i ? -1 : 1) * D * 0.225, yaw: Math.PI / 2 + j(i + 2, 0.12) + (i ? Math.PI : 0) });
     else if (kind === 'molleja' || kind === 'provoleta') out.push({ kind, x: cx + j(i, 0.03), z: t.z1 - D * ((i + 0.5) / n), yaw: j(i, 1.2) });
     else { const c = Math.max(2, Math.ceil(n / 2)), r = Math.floor(i / c), m = i % c; out.push({ kind, x: t.x0 + W * ((m + 0.5) / c), z: cz + (r ? -0.165 : 0.115), yaw: Math.PI / 2 + j(i, 0.16) }); }
   }

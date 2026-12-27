@@ -11,6 +11,7 @@ export const INFO: Record<CutKind, Info> = {
   vacio: { name: 'vacío', art: 'el', many: 'Vacío', beef: true, salt: true, low: 46, ready: 56, over: 67 },
   tira: { name: 'tira de asado', art: 'la', many: 'Tira de asado', beef: true, salt: true, low: 48, ready: 60, over: 75 },
   matambre: { name: 'matambre', art: 'el', many: 'Matambre', beef: true, salt: true, low: 52, ready: 64, over: 80 },
+  bife: { name: 'bife con hueso', art: 'el', many: 'Bifes con hueso', beef: true, salt: true, low: 46, ready: 55, over: 66 },
   chorizo: { name: 'chorizo', art: 'el', many: 'Chorizos', beef: false, salt: false, low: 62, ready: 72, over: 91 },
   morcilla: { name: 'morcilla', art: 'la', many: 'Morcillas', beef: false, salt: false, low: 42, ready: 58, over: 88 },
   molleja: { name: 'molleja', art: 'la', many: 'Mollejas', beef: false, salt: true, low: 60, ready: 72, over: 90 },

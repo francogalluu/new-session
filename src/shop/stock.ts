@@ -12,6 +12,7 @@ export const CUTS: Record<CutKind, CutInfo> = {
   morcilla: { name: 'Morcilla', one: 'la morcilla', many: 'morcillas', el: 'la', base: 8300, unit: true },
   molleja: { name: 'Molleja', one: 'la molleja', many: 'mollejas', el: 'la', base: 23800, unit: true },
   provoleta: { name: 'Provoleta', one: 'la provoleta', many: 'provoletas', el: 'la', base: 14800, unit: true },
+  bife: { name: 'Bife con hueso', one: 'el bife con hueso', many: 'bifes con hueso', el: 'el', base: 21900, unit: false },   // last, so the older cuts keep their seeded prices and pieces
 };
 
 export interface Good { id: GoodId; name: string; base: number; per: string; kind: 'fuel' | 'extra'; stock: number; note: string; logs?: number; wood?: 'quebracho' | 'comun' | 'humeda'; charcoalKg?: number; }
@@ -52,8 +53,10 @@ export interface Prices { cut: Record<CutKind, number>; good: Record<GoodId, num
 export function makePrices(seed: number): Prices {
   const r = new Rng(seed * 7 + 101), mood = r.range(0.92, 1.1);                                   // the whole board drifts, then each line on its own
   const cut = {} as Record<CutKind, number>, good = {} as Record<GoodId, number>;
-  for (const k of Object.keys(CUTS) as CutKind[]) cut[k] = Math.round((CUTS[k].base * mood * r.range(0.9, 1.12)) / 100) * 100;
+  const line = (k: CutKind) => { cut[k] = Math.round((CUTS[k].base * mood * r.range(0.9, 1.12)) / 100) * 100; };
+  for (const k of Object.keys(CUTS) as CutKind[]) if (k !== 'bife') line(k);
   for (const g of GOODS) good[g.id] = round50(g.base * mood * r.range(0.93, 1.08));
+  line('bife');
   return { cut, good };
 }
 /** A piece for sale. `spec` never changes unless Cacho cuts it on request, and then it is a new object. */
@@ -63,11 +66,12 @@ export const isOld = (s: CutSpec): boolean => s.freshness < YESTERDAY && s.kind 
 export const kiloPrice = (s: CutSpec, p: Prices): number => round50(p.cut[s.kind] * (isOld(s) ? 0.78 - 0.25 * (YESTERDAY - s.freshness) : 1));
 export const piecePrice = (s: CutSpec, p: Prices): number => round50(kiloPrice(s, p) * s.massKg);
 
-export const COUNT: Record<CutKind, number> = { tira: 4, vacio: 2, matambre: 2, chorizo: 9, morcilla: 4, molleja: 3, provoleta: 2 };
+export const COUNT: Record<CutKind, number> = { tira: 4, vacio: 2, matambre: 2, chorizo: 9, morcilla: 4, molleja: 3, provoleta: 2, bife: 2 };
 export function makeStock(seed: number, firstId = 1): Offer[] {
   const r = new Rng(seed * 13 + 7), out: Offer[] = []; let id = firstId;
   const add = (kind: CutKind, size: number, wish: PieceWish = {}) => { const s = makeSpec(kind, r, size, wish); if (CUTS[kind].unit) s.freshness = clamp(0.66 + 0.34 * r.next()); out.push({ id: id++, spec: s, origin: 'mostrador' }); };
   for (const k of Object.keys(COUNT) as CutKind[]) for (let i = 0; i < COUNT[k]; i++) {
+    if (k === 'bife') continue;
     if (k === 'tira') add(k, r.range(0.86, 1.08), { thickness: [0.050, 0.037, 0.032, 0.020][i]! * r.range(0.95, 1.05) });
     else if (k === 'vacio') add(k, [0.62, 0.80][i]! * r.range(0.96, 1.05));
     else if (k === 'matambre') add(k, r.range(0.84, 1.02));
@@ -76,18 +80,20 @@ export function makeStock(seed: number, firstId = 1): Offer[] {
   // at least one big cut is from yesterday, and one is a beauty
   const big = out.filter((o) => !CUTS[o.spec.kind].unit), old = r.pick(big); old.spec.freshness = r.range(0.40, 0.55); old.spec.fatHue = clamp(old.spec.fatHue + 0.35);
   const good = r.pick(big.filter((o) => o !== old)); good.spec.freshness = r.range(0.93, 1); good.spec.marbling = clamp(good.spec.marbling + 0.15);
+  // the bifes come from their own draw, so the rest of the counter stays as it was before they arrived: one thick, one of two fingers
+  const rb = new Rng(seed * 29 + 3); for (let i = 0; i < COUNT.bife; i++) { const s = makeSpec('bife', rb, rb.range(0.93, 1.05), { thickness: [0.043, 0.033][i]! * rb.range(0.96, 1.04) }); s.freshness = clamp(0.70 + 0.30 * rb.next()); out.push({ id: id++, spec: s, origin: 'mostrador' }); }
   return out;
 }
 
 export type Thick = 'fino' | 'medio' | 'grueso';
-export const THICK: Record<'tira' | 'vacio', Record<Thick, number>> = { tira: { fino: 0.019, medio: 0.034, grueso: 0.050 }, vacio: { fino: 0.033, medio: 0.043, grueso: 0.054 } };
+export const THICK: Record<'tira' | 'vacio' | 'bife', Record<Thick, number>> = { tira: { fino: 0.019, medio: 0.034, grueso: 0.050 }, vacio: { fino: 0.033, medio: 0.043, grueso: 0.054 }, bife: { fino: 0.025, medio: 0.035, grueso: 0.046 } };
 /** Heaviest single piece that still fits the grill and the solver's grid; bigger orders come in several pieces. */
-const MAXKG: Record<CutKind, number> = { tira: 1.9, vacio: 2.9, matambre: 1.35, chorizo: 0.15, morcilla: 0.16, molleja: 0.3, provoleta: 0.3 };
+const MAXKG: Record<CutKind, number> = { tira: 1.9, vacio: 2.9, matambre: 1.35, bife: 1.25, chorizo: 0.15, morcilla: 0.16, molleja: 0.3, provoleta: 0.3 };
 /**
  * Cuts an order by weight. A butcher's hand is good but not perfect, and errs upward ("me fui un cachito").
  */
 export function cutOrder(kind: CutKind, kg: number, thick: Thick, rng: Rng): CutSpec[] {
-  const wish: PieceWish = {}; if (kind === 'tira' || kind === 'vacio') wish.thickness = THICK[kind][thick] * rng.range(0.97, 1.03);
+  const wish: PieceWish = {}; if (kind === 'tira' || kind === 'vacio' || kind === 'bife') wish.thickness = THICK[kind][thick] * rng.range(0.97, 1.03);
   const flat = kind === 'tira' ? TYPICAL.tira.width * 0.42 * wish.thickness! * DENSITY.tira * 0.8 : MAXKG[kind];
   const max = Math.min(MAXKG[kind], flat), n = Math.max(1, Math.ceil(kg / max - 0.12)), out: CutSpec[] = [];
   for (let i = 0; i < n; i++) {

@@ -3,7 +3,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, fbm3, hash3, Rng, smooth, vnoise3 } from '../shared/rng';
 import { VACIO } from '../shared/vacio';
-import { boneAt, fatAt, fatCapAt, lowerAt, outline, ribAxis, thicknessAt, type CutSpec } from '../shared/cuts';
+import { B as BIFE, boneAt, fatAt, fatCapAt, lowerAt, meatOutline, outline as fullOutline, ribAxis, thicknessAt, type CutSpec } from '../shared/cuts';
+/** What is drawn as meat: the bife's rib is a mesh of its own (bifeBoneGeometry), every other cut is drawn to its whole outline. */
+const outline = meatOutline; void fullOutline;
 
 export const rbox = (w: number, h: number, d: number, r: number, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
 
@@ -189,7 +191,7 @@ export function meatGeometry(c: CutSpec = VACIO, rings = 64, segs = 240): MeatGe
   for (let f = 0; f < 2; f++) for (let j = 1; j <= rings; j++) weld(f * off + j * row, f * off + j * row + segs);
   for (let k = 0; k <= segs; k++) weld(rings * row + k, off + rings * row + k);
   for (let f = 0; f < 2; f++) for (let k = 0; k <= segs; k++) N.setXYZ(f * off + k, 0, f ? 1 : -1, 0);
-  if (c.kind === 'vacio' || c.kind === 'matambre') for (let i = 0; i < N.count; i++) side[i * 3 + 2] = smooth(0.80, 0.42, Math.abs(N.getY(i)));
+  if (c.kind === 'vacio' || c.kind === 'matambre' || c.kind === 'bife') for (let i = 0; i < N.count; i++) side[i * 3 + 2] = smooth(0.80, 0.42, Math.abs(N.getY(i)));
   g.setAttribute('side', new THREE.Float32BufferAttribute(side, 3));
   return { geo: g, maxT };
 }
@@ -213,6 +215,10 @@ export function sideFieldTexture(c: CutSpec, w = 768, h = 48): THREE.DataTexture
     const n = 360, { R, s, per } = rimPath(c, n); let k = 0;
     for (let x = 0; x < w; x++) {
       const S = ((x + 0.5) / w) * per; while (k < n - 1 && s[k + 1]! < S) k++; const a = ((k + (S - s[k]!) / (s[k + 1]! - s[k]! || 1)) / n) * Math.PI * 2, q = 0.90 * R[k]!, u = 0.5 + Math.cos(a) * 0.5 * q, v = 0.5 + Math.sin(a) * 0.5 * q, T = Math.max(0.006, thicknessAt(c, u, v)), cap = fatCapAt(c, u, v) * 1.05;
+      if (c.kind === 'bife') {   // a steak's edge: the fat cap round the outside, cut muscle and the fat seams where they reach the edge, no silver skin
+        const q2 = 0.975 * R[k]!, u2 = 0.5 + Math.cos(a) * 0.5 * q2, v2 = 0.5 + Math.sin(a) * 0.5 * q2;
+        for (let y = 0; y < h; y++) { const H = (y + 0.5) / h; put(x, y, fatAt(c, u2, v2, H), 1, 0, 0.3); } continue;
+      }
       const seam = 0.40 + 0.22 * (fbm3(u * 7, v * 7, 0, 3, c.seed + 41) - 0.4), sk = smooth(0.42, 0.58, fbm3(u * 6, v * 6, 1.5, 3, c.seed + 47));
       for (let y = 0; y < h; y++) { const H = (y + 0.5) / h, dep = (1 - H) * T; put(x, y, Math.max(cap > 2e-4 ? 1 - smooth(cap * 0.8, cap * 1.1 + 0.0005, dep) : 0, (1 - smooth(0.02, 0.07, Math.abs(H - seam))) * sk * 0.9), 1, (1 - smooth(0.05, 0.16, H)) * smooth(0.40, 0.55, fbm3(u * 5, v * 5, 4, 3, c.seed + 81)), Math.abs(Math.sin(a) * c.width / Math.hypot(Math.sin(a) * c.width, Math.cos(a) * c.length)) > 0.25 ? 1 : 0.3); }
     }
@@ -226,6 +232,9 @@ export function meatFieldTexture(c: CutSpec = VACIO, w = 384, h = 220): THREE.Da
   for (let f = 0; f < 2; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const u = (x + 0.5) / w, v = (y + 0.5) / h, q = (x + (y + f * h) * w) * 4, o = outline(c, u, v);
     if (o < -0.35) continue;
+    if (c.kind === 'bife') {   // both faces are cut faces: the fat band round the edge shows on each, as a cap would; no silver skin, no ribs
+      d[q] = (1 - smooth(c.fatCap * 0.85, c.fatCap * 1.12 + 0.0005, BIFE.outer(c, u, v))) * 255; d[q + 1] = fatAt(c, u, v, f ? 0.985 : 0.03) * 255; continue;
+    }
     const cap = f ? fatCapAt(c, u, v) : 0;
     d[q] = Math.min(255, (cap / Math.max(1e-5, c.fatCap)) * 200); d[q + 1] = fatAt(c, u, v, f ? 0.985 : 0.03) * (f && cap > 0 ? 0.12 + 0.88 * smooth(0.35, 0.95, cap / Math.max(1e-5, c.fatCap)) : 1) * 255;   /* a thin film of fat lets the lean show through */ d[q + 3] = c.bones ? Math.max(0, 1 - Math.abs(ribAxis(c, u).d) / 0.02) * 255 : 0;
     d[q + 2] = f ? 0 : Math.max(0, Math.min(1, (fbm3(u * 2.6 + 5, v * 2.1, 9.1, 4, c.seed + 81) - 0.44) * 6)) * 255;
@@ -278,4 +287,28 @@ export function billet({ R, len, arc, seed, rows = 14, bark = 0.8 }: Billet): TH
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setAttribute('pith', new THREE.Float32BufferAttribute(pith, 3)); g.setIndex(idx); g.computeVertexNormals();
   const s0 = r.range(-0.1, 0.1) * len, bu = new Float32Array(kind.length); for (let i = 0; i < bu.length; i++) bu[i] = 0.95 * clamp(1 - Math.abs(pos[i * 3 + 1]! + s0) / (len * 0.62)); g.setAttribute('burn', new THREE.BufferAttribute(bu, 1)); return g;
+}
+
+/**
+ * The rib of a bife con hueso, as its own part: the bone sawn through lengthwise, lying along the v=0 side of the cut, the full height of the steak.
+ * `bq` = (local x, 0..1 from the rim of a sawn face to its middle, part: 0 the rounded outside, 1 the two sawn faces and the meat side, 2 the sawn ends).
+ */
+export function bifeBoneGeometry(c: CutSpec, n = 64, m = 10): THREE.BufferGeometry {
+  const pos: number[] = [], bq: number[] = [], idx: number[] = [], u0 = 0.06, u1 = 0.985, L = c.length, W = c.width;
+  const at = (s: number) => { const u = u0 + (u1 - u0) * s, bw = BIFE.boneW(c, u), z0 = (BIFE.bot(c, u) - 0.5) * W; return { u, bw, z0, x: (u - 0.5) * L }; };
+  // cross-section: up the outer side (rounded), across the top, down the meat side, back across the bottom; each point = [across 0..1, height 0..1, kind]
+  const prof: [number, number, number][] = [];
+  for (let j = 0; j <= m; j++) { const a = -Math.PI / 2 + (j / m) * Math.PI; prof.push([0.5 - 0.5 * Math.cos(a) * 0.30, 0.5 + 0.5 * Math.sin(a), 0]); }   // outer side: a soft round
+  for (let j = 1; j < m; j++) prof.push([0.15 + 0.85 * (j / m), 1, 1]);                                                                            // top face
+  prof.push([1, 0.97, 1], [1, 0.03, 1]);                                                                                                          // meat side: flat against the muscle
+  for (let j = m - 1; j > 0; j--) prof.push([0.15 + 0.85 * (j / m), 0, 1]);                                                                       // bottom face
+  const P = prof.length;
+  for (let i = 0; i <= n; i++) {
+    const s = i / n, { u, bw, z0, x } = at(s), th = thicknessAt(c, clamp(u, 0.02, 0.98), clamp(BIFE.bot(c, u) + (bw * 0.5) / W, 0, 1)), H = Math.max(0.006, th * 0.93), lo = 0.0014 + lowerAt(c, u, BIFE.bot(c, u) + (bw * 0.6) / W) * 0.5;
+    for (const [a, hh, k] of prof) { const z = z0 + a * bw, wob = k ? 0.00025 * (vnoise3(x * 300, a * 9, hh * 3, c.seed + 61) - 0.5) : 0; pos.push(x, lo + hh * H + (hh > 0.5 ? wob : -wob), z); bq.push(x, k ? clamp(Math.min(a - 0.15, 1 - a) / 0.425) : 0, k); }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < P; j++) { const a = i * P + j, b = i * P + ((j + 1) % P), d = a + P, e = b + P; idx.push(a, b, d, b, e, d); }
+  // sawn ends
+  for (const e of [0, n]) { const o = pos.length / 3; let cx = 0, cy = 0, cz = 0; for (let j = 0; j < P; j++) { const q = (e * P + j) * 3; pos.push(pos[q]!, pos[q + 1]!, pos[q + 2]!); bq.push(pos[q]!, 0, 2); cx += pos[q]!; cy += pos[q + 1]!; cz += pos[q + 2]!; } pos.push(cx / P, cy / P, cz / P); bq.push(cx / P, 1, 2); for (let j = 0; j < P; j++) { const a = o + j, b = o + ((j + 1) % P); if (e) idx.push(a, b, o + P); else idx.push(b, a, o + P); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('bq', new THREE.Float32BufferAttribute(bq, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }

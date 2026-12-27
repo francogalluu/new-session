@@ -62,7 +62,7 @@ export class ShopCore {
       case 'raiz': return [
         C('corte', 'Quiero que me cortes algo', 'Por kilo y a tu gusto'), C('siempre', 'Dame lo de siempre', 'Carne, fuego, sal y pan en un minuto'), C('recomienda', '¿Qué me recomendás?'),
         C('cuenta', '¿Cuánto llevo para todos?'), ...(this.fiadoAsked ? [] : [C('fiado', '¿Me fiás?')]), C('chisme', '¿Qué se cuenta en el barrio?'), C('cerrar', 'Sigo mirando')];
-      case 'corte': return [...(['tira', 'vacio', 'matambre', 'chorizo', 'morcilla', 'molleja'] as CutKind[]).map((k) => C('k:' + k, CUTS[k].name, `${pesos(this.prices.cut[k])} el kilo`)), C('volver', 'Mejor no')];
+      case 'corte': return [...(['tira', 'vacio', 'bife', 'matambre', 'chorizo', 'morcilla', 'molleja'] as CutKind[]).map((k) => C('k:' + k, CUTS[k].name, `${pesos(this.prices.cut[k])} el kilo`)), C('volver', 'Mejor no')];
       case 'kilos': { const o = this.kind === 'vacio' ? [1, 1.5, 2, 2.5] : [0.75, 1, 1.5, 2]; return [...o.map((x) => C('kg:' + x, x === 0.75 ? 'Tres cuartos' : x === 1 ? 'Un kilo' : x === 1.5 ? 'Kilo y medio' : x === 2 ? 'Dos kilos' : 'Dos kilos y medio', 'unos ' + pesos(this.prices.cut[this.kind] * x))), C('volver', 'Otro corte')]; }
       case 'grosor': return [C('g:fino', this.kind === 'tira' ? 'Finita, banderita' : 'Más bien finito', 'Se hace volando'), C('g:medio', 'Dos dedos', 'Lo clásico'), C('g:grueso', 'Tres dedos', 'Lento y jugoso')];
       case 'unidades': { const free = this.free(this.kind).length; return [...[1, 2, 4, 6, 8].filter((n) => n <= free).map((n) => C('n:' + n, n === 1 ? (fem({ kind: this.kind }) ? 'Una' : 'Uno') : ['Dos', 'Cuatro', 'Seis', 'Ocho'][n / 2 - 1]!)), C('volver', 'Otro corte')]; }
@@ -78,7 +78,7 @@ export class ShopCore {
   choose(id: string): { said: Said[]; fx: Effect[] } {
     const said: Said[] = [], fx: Effect[] = [], b = this.basket, S = (t: Tag, f?: Record<string, string>) => said.push(this.line(t, f)), [op, arg = ''] = id.split(':');
     const show = (list: Offer[]): void => { this.pending = list; this.node = 'pieza'; };
-    const cut = (th: Thick): void => { const l = cutOrder(this.kind, this.kg, th, this.r).map((s) => this.offer(s)); show(l); S(this.kind === 'tira' ? 'sierra' : 'corta'); fx.push({ t: 'cortar', offers: l }); };
+    const cut = (th: Thick): void => { const l = cutOrder(this.kind, this.kg, th, this.r).map((s) => this.offer(s)); show(l); S(this.kind === 'tira' || this.kind === 'bife' ? 'sierra' : 'corta'); fx.push({ t: 'cortar', offers: l }); };
     switch (op) {
       case 'corte': this.node = 'corte'; S('corte'); break;
       case 'volver': this.node = this.node === 'kilos' || this.node === 'unidades' ? 'corte' : 'raiz'; break;
@@ -89,7 +89,7 @@ export class ShopCore {
       case 'n': { const l = this.free(this.kind).slice(0, Number(arg)); show(l); S('pesa'); for (const o of l) fx.push({ t: 'mostrar', offer: o }); break; }
       case 'si': { const l = this.pending, r = b.addAll(l); if (r !== 'ok') { S('sin_plata', { plata: pesos(b.spent + l.reduce((t, o) => t + b.priceOf(o.spec), 0) - b.budget - b.credit) }); break; } this.pending = []; this.node = 'raiz'; this.praise(l[0]!, said); fx.push({ t: 'embolsar', offers: l, goods: [] }); break; }
       case 'grasa': { const l = this.pending.map((o) => (canTrim(o.spec) ? this.replace(o, trimFat(o.spec)) : o)); this.pending = l; S('grasa'); fx.push({ t: 'recortar', offers: l }); break; }
-      case 'otro': { const k = this.pending[0]!.spec.kind, old = this.pending; if (old[0]!.origin === 'pedido') { this.pending = []; S('otro'); const kg = old.reduce((s, o) => s + o.spec.massKg, 0), th = old[0]!.spec.thickness; const g: Thick = k === 'tira' ? (th < 0.026 ? 'fino' : th < 0.042 ? 'medio' : 'grueso') : th < 0.038 ? 'fino' : th < 0.049 ? 'medio' : 'grueso'; const l = cutOrder(k, this.kg || kg, g, this.r).map((s) => this.offer(s)); show(l); fx.push({ t: 'devolver', offers: old }, { t: 'cortar', offers: l }); break; }
+      case 'otro': { const k = this.pending[0]!.spec.kind, old = this.pending; if (old[0]!.origin === 'pedido') { this.pending = []; S('otro'); const kg = old.reduce((s, o) => s + o.spec.massKg, 0), th = old[0]!.spec.thickness; const g: Thick = k === 'tira' ? (th < 0.026 ? 'fino' : th < 0.042 ? 'medio' : 'grueso') : k === 'bife' ? (th < 0.030 ? 'fino' : th < 0.041 ? 'medio' : 'grueso') : th < 0.038 ? 'fino' : th < 0.049 ? 'medio' : 'grueso'; const l = cutOrder(k, this.kg || kg, g, this.r).map((s) => this.offer(s)); show(l); fx.push({ t: 'devolver', offers: old }, { t: 'cortar', offers: l }); break; }
         for (const o of old) this.shown.add(o.id); const n = this.free(k).find((o) => !this.shown.has(o.id)); if (!n) { S('no_hay_otro'); break; } S('otro'); fx.push({ t: 'devolver', offers: old }, { t: 'mostrar', offer: n }); show([n]); break; }
       case 'no': { const l = this.pending; this.pending = []; this.node = 'raiz'; S('devuelve'); fx.push({ t: 'devolver', offers: l }); break; }
       case 'recomienda': { const all = this.stock.filter((o) => !CUTS[o.spec.kind].unit && !b.pieces.includes(o) && !this.shown.has(o.id)), old = all.filter((o) => isOld(o.spec)), pool = old.length && this.r.next() < 0.6 ? old : all.filter((o) => !isOld(o.spec)).sort((x, y) => y.spec.freshness + y.spec.marbling - x.spec.freshness - x.spec.marbling), o = pool[0] ?? all[0]; if (!o) { S('no_hay_otro'); break; }
