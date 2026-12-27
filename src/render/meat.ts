@@ -162,7 +162,7 @@ export class MeatView {
     add(new THREE.LatheGeometry(pts, 72)); for (const s of [-1, 1]) add(new THREE.TorusGeometry(0.013, 0.0038, 10, 24, Math.PI).rotateX(Math.PI / 2).rotateY(s > 0 ? -Math.PI / 2 : Math.PI / 2).scale(1.1, 0.8, 1.35), s * (R + 0.005), 0.019);
     this.dish = g; this.group.add(g);
   }
-  dispose(): void { this.group.removeFromParent(); this.setCut(null); this.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) q.geometry.dispose(); }); for (const d of [...this.detail, this.flank]) d.dispose(); this.skinA.dispose(); this.skinB.dispose(); this.vox.dispose(); }
+  dispose(): void { this.group.removeFromParent(); this.setCut(null); this.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && !q.userData.scan) q.geometry.dispose(); }); for (const d of [...this.detail, this.flank]) d.dispose(); this.skinA.dispose(); this.skinB.dispose(); this.vox.dispose(); }
 
   /** Juice left on the board: seeps while resting, runs when cut. Spreads by raising the level of a noise field. */
   private puddleMat(): THREE.Material {
