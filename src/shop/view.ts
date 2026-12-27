@@ -1,6 +1,7 @@
 /** Everything visible in the shop. No rules in here: the game says what happens, the view acts it out. */
 import { Avatar } from '../render/people/avatar';
 import * as THREE from 'three/webgpu';
+import { loadMeatScans } from '../render/meatscans';
 import { tsl, type N } from '../render/tsl';
 import type { Materials } from '../render/materials';
 import { MeatView, type MeatKit } from '../render/meat';
@@ -51,7 +52,7 @@ export class ShopView implements Stage {
     const gen = new THREE.PMREMGenerator(renderer), env = gen.fromScene(ps, 0, 0.05, 20, { size: 256, position: new THREE.Vector3(0, 1.5, 0.1) } as N).texture; pg.dispose(); pm.dispose(); await p(0.22);
     v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); const S = v.S = new ShopMats(renderer, mats, grid, env, v.L.tex);
     v.lights(); await p(0.34); v.world.position.x = AT; v.scene.add(v.world); v.scene.background = new THREE.Color(0, 0, 0);
-    v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const noModels = new URLSearchParams(location.search).has('sinmodelos'), model = (n: string) => noModels ? Promise.resolve(null) : loadBaked(n).catch((e) => { console.warn(n, e); return null; }), [ribs, flank] = await Promise.all([model('costillar'), model('vacio')]);
+    v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const noModels = new URLSearchParams(location.search).has('sinmodelos'), model = (n: string) => noModels ? Promise.resolve(null) : loadBaked(n).catch((e) => { console.warn(n, e); return null; }), [ribs, flank] = await Promise.all([model('costillar'), model('vacio'), loadMeatScans()]);
     v.room = buildRoom(S, v.L, v.props, inCase, !ribs, !flank); v.world.add(v.room.root);
     // the rib racks, modelled and baked in Blender: hung from the rail like the procedural ones they replace
     if (ribs) { const m = S.make(rawMeatInputs(ribs)); for (const [x, yaw, s] of RACKS) { const o = new THREE.Mesh(ribs.geo, m); o.scale.setScalar(s); o.position.set(x, RACK_RAIL.y - 0.17 - 0.74 * s * 0.47, RACK_RAIL.z + 0.055); o.rotation.set(0.05, yaw, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); } }

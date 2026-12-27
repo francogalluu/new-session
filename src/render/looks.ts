@@ -12,7 +12,7 @@ export interface Look {
   insideFat: C;
 }
 const beef = {
-  rawM0: [0.078, 0.0040, 0.0075], rawM1: [0.230, 0.022, 0.028], rawF0: [0.33, 0.165, 0.095], rawF1: [0.50, 0.335, 0.20], /* deeper purple-red lean; grass-fed fat is cream to yellow, not white */ sil: [0.56, 0.30, 0.29],
+  rawM0: [0.078, 0.0040, 0.0075], rawM1: [0.230, 0.022, 0.028], rawF0: [0.36, 0.25, 0.165], rawF1: [0.57, 0.45, 0.315], /* deeper purple-red lean; fat ivory to cream (more yellow with fatHue), as in the scans, not orange */ sil: [0.56, 0.30, 0.29],
   greyM0: [0.155, 0.080, 0.048], greyM1: [0.29, 0.170, 0.108], greyF0: [0.36, 0.225, 0.105], greyF1: [0.54, 0.395, 0.225],
   b1M: [0.120, 0.044, 0.019], b2M: [0.046, 0.0130, 0.0045], b1F: [0.175, 0.064, 0.016], b2F: [0.078, 0.024, 0.0062],
   casing: 0, bone: 0, relief: 1,

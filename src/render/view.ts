@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { loadMeatScans } from './meatscans';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tsl, type N } from './tsl';
 import { makeNoise, type NoiseSet } from './noise';
@@ -45,7 +46,7 @@ export class View {
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
     v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); await wearAvatars(v.people); }
     v.surroundings(); if (!new URLSearchParams(location.search).has('sinhdri')) await v.photoLight().catch((e) => console.warn('hdri', e));
-    v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
+    await loadMeatScans(); v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
     v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh, v.vfx.rainMesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
     return v;
