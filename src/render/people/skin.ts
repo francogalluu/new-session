@@ -14,7 +14,7 @@
 import * as THREE from 'three/webgpu';
 import { tsl, type N } from '../tsl';
 import { SUN_DIR } from '../lighting';
-const { attribute, uv, vec2, vec3, vec4, float, property, mix, smoothstep, step, dot, max, min, pow, normalize, sin, atan, sqrt, positionView, positionWorld, positionViewDirection, normalView, normalViewGeometry, normalWorldGeometry, tangentView, faceDirection, varying, materialReference, interleavedGradientNoise, screenCoordinate, uniform, diffuseColor, reflect, cameraViewMatrix } = tsl;
+const { attribute, uv, vec2, vec3, vec4, float, property, mix, smoothstep, step, dot, max, min, pow, normalize, sqrt, positionView, positionWorld, positionViewDirection, normalView, normalViewGeometry, normalWorldGeometry, faceDirection, varying, materialReference, interleavedGradientNoise, screenCoordinate, uniform, diffuseColor, reflect, cameraViewMatrix } = tsl;
 
 export type SkinQuality = 'alta' | 'media' | 'baja';
 /** The preset new avatars are built for; the view sets it once, before anybody is loaded. */
@@ -56,6 +56,8 @@ function frame(n: N): { T: N; B: N } {
   const q0 = positionView.dFdx(), q1 = positionView.dFdy(), a = uv().dFdx(), b = uv().dFdy(), p1 = q1.cross(n), p0 = n.cross(q0), T = p1.mul(a.x).add(p0.mul(b.x)), B = p1.mul(a.y).add(p0.mul(b.y)), k = max(dot(T, T), dot(B, B)).max(1e-20).inverseSqrt();
   return { T: T.mul(k), B: B.mul(k) };
 }
+/** Combing direction as interpolated: it shrinks where neighbours disagree (a whorl), and the highlight fades there with it. */
+const combed = varying(tsl.modelViewMatrix.mul(vec4(tsl.tangentLocal, 0)).xyz, 'vPeine') as N;
 function ggx(nh: N, nl: N, nv: N, vh: N, r: N, f0: N): N {
   const a = r.mul(r), a2 = a.mul(a), d = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(d.mul(d).mul(Math.PI)), k = a2.oneMinus(), V = float(0.5).div(nl.mul(sqrt(nv.mul(nv).mul(k).add(a2))).add(nv.mul(sqrt(nl.mul(nl).mul(k).add(a2)))).max(1e-4));
   return D.mul(V).mul(f0.add(f0.oneMinus().mul(pow(vh.oneMinus(), 5))));
@@ -66,8 +68,8 @@ class PersonLight extends THREE.PhysicalLightingModel {
   override direct({ lightDirection: L, lightColor: C, reflectedLight: R }: N): void {
     const V = positionViewDirection, n = normalView, g = property('vec3', 'pNormal'), H = L.add(V).normalize().toVar(), nl = dot(n, L).toVar(), nv = dot(n, V).clamp(0.02, 1).toVar(), nh = dot(n, H).clamp(0, 1), vh = dot(V, H).clamp(0, 1), gl = dot(g, L).toVar(), alb = diffuseColor.rgb.div(Math.PI);
     const strands = (k: N): N => {   // two highlights that slide along the fibres: the mirror one off the cuticle, a coloured one through the hair
-      const T = normalize(tangentView), sh = S.strand.sub(0.5).mul(0.55), lobe = (s: N, e: number): N => { const t = dot(normalize(T.add(g.mul(s))), H); return smoothstep(-1, 0, t).mul(pow(t.mul(t).oneMinus().max(1e-3), e * 0.5)); };
-      return vec3(1, 0.93, 0.84).mul(lobe(sh.add(0.08), 90)).mul(0.030).add(diffuseColor.rgb.mul(lobe(sh.sub(0.14), 16)).mul(0.30)).mul(smoothstep(-0.10, 0.60, gl)).mul(S.strand.mul(1.3).add(0.15)).mul(k);
+      const T = normalize(combed), agree = smoothstep(0.80, 0.97, combed.length()), sh = S.strand.sub(0.5).mul(0.55), lobe = (s: N, e: number): N => { const t = dot(normalize(T.add(g.mul(s))), H); return smoothstep(-1, 0, t).mul(pow(t.mul(t).oneMinus().max(1e-3), e * 0.5)); };
+      return vec3(1, 0.93, 0.84).mul(lobe(sh.add(0.08), 90)).mul(0.030).add(diffuseColor.rgb.mul(lobe(sh.sub(0.14), 16)).mul(0.30)).mul(smoothstep(-0.10, 0.60, gl)).mul(S.strand.mul(1.3).add(0.15)).mul(agree).mul(k);
     };
     if (this.kind === 'pelo') {
       R.directDiffuse.addAssign(alb.mul(C).mul(soft(gl.mul(0.8).add(0.06), float(0.3))));
@@ -81,8 +83,8 @@ class PersonLight extends THREE.PhysicalLightingModel {
       // eye: the white scatters, the iris is a bowl lit from the far side through the cornea
       const bowl = dot(normalize(g.sub(n.sub(g).mul(1.6))), L).clamp(0, 1), dEye = mix(soft(gl, float(0.35)), bowl.mul(1.5).add(0.12), S.iris).mul(S.lid), hairD = soft(gl.mul(0.85).add(0.03), float(0.22));
       R.directDiffuse.addAssign(alb.mul(C).mul(mix(mix(vec3(hairD), dSkin, S.piel), vec3(dEye), S.ojo)));
-      const r1 = S.gloss.mul(-0.62).add(0.56).clamp(0.27, 0.6).toVar(), wet = S.ojo.oneMinus();
-      const lobe = mix(ggx(nh, nlc, nv, vh, r1, float(0.028)), ggx(nh, nlc, nv, vh, r1.mul(1.55).min(0.9), float(0.028)), 0.36).mul(S.piel).mul(S.ao).mul(wet), cornea = ggx(nh, nlc, nv, vh, float(0.11), float(0.030)).min(14).mul(S.lid).mul(S.ojo);
+      const r1 = S.gloss.mul(-0.75).add(0.54).sub(S.det.w.sub(0.5).mul(0.16)).sub(S.det.z.sub(0.5).mul(0.10)).clamp(0.27, 0.6).toVar(), wet = S.ojo.oneMinus();
+      const lobe = mix(ggx(nh, nlc, nv, vh, r1, float(0.028)), ggx(nh, nlc, nv, vh, r1.mul(1.55).min(0.9), float(0.028)), 0.36).mul(1.45).mul(S.piel).mul(S.ao).mul(wet), cornea = ggx(nh, nlc, nv, vh, float(0.11), float(0.030)).min(14).mul(S.lid).mul(S.ojo);
       R.directSpecular.addAssign(C.mul(nlc).mul(lobe.add(cornea)).add(strands(S.piel.oneMinus().mul(wet).mul(S.ao)).mul(C)));
     } else {
       // cloth: threads catch light a little past the edge, fuzz glows at grazing angles, nothing mirrors
@@ -113,33 +115,34 @@ function graph(kind: Kind, q: SkinQuality): Graph {
     const m = read('color', uv()), px = uv().mul(1024), lod = max(dot(px.dFdx(), px.dFdx()), dot(px.dFdy(), px.dFdy())).max(1).log2().mul(0.5), a = m.a.mul(lod.mul(0.22).add(1)), lash = step(0.5, dat.z);
     // strands stay strands when small: the edge is sharpened to one pixel and the threshold moves every frame for the temporal filter
     const turn = uniform(0).onFrameUpdate(({ frameId }: { frameId: number }) => frameId % 64) as N, dither = interleavedGradientNoise(screenCoordinate.xy.add(turn.mul(5.588238))) as N, cut = a.sub(mix(float(0.42), 0.52, lash)).div(a.fwidth().max(mix(float(0.10), 0.85, lash))).add(0.5);
-    const c = m.rgb.mul(ref('tint', 'color')).mul(ref('pelo', 'color')).mul(mix(float(0.34), 1.08, dat.x)).mul(mix(float(0.55), 1, dat.y));
+    const c = m.rgb.mul(vec3(0.80, 0.82, 0.85)).mul(ref('tint', 'color')).mul(ref('pelo', 'color')).mul(mix(float(0.34), 1.08, dat.x)).mul(mix(float(0.55), 1, dat.y));
     G = { color: vec4(mix(c, vec3(0.012, 0.008, 0.006), lash), 1), normal: g, rough: float(0.52), ao: dat.y, cut: cut.greaterThan(dither.mul(0.7).add(0.15)), assign: () => { g.assign(back); S.piel.assign(lash); S.ojo.assign(0); S.ao.assign(dat.y.mul(dat.x.mul(0.5).add(0.5))); S.strand.assign(lum(m.rgb).div(lum(ref('pelo', 'color')).max(0.05)).mul(4).clamp(0, 1)); } };
     graphs.set(id, G); return G;
   }
   const head = kind === 'cabeza', eye = head ? step(1.5, dat.w) : float(0), F = frame(back), D = read('data', uv());
   // the iris lies about 2.5 mm behind the cornea
   const tv = vec3(dot(F.T, positionViewDirection), dot(F.B, positionViewDirection), dot(back, positionViewDirection)), q0 = uv().sub(vec2(IRIS.u, IRIS.v)).div(IRIS.r), dome = q0.length().oneMinus().max(0).sqrt(), q1 = q0.sub(tv.xy.div(tv.z.max(0.4)).mul(dome).mul(0.42).mul(eye)).toVar();
-  const M = read('color', uv()), detail = q === 'baja' ? vec4(0.5, 0.5, 0.5, 0.5) : read('detail', uv().mul(mix(ref('clothK', 'float'), ref('skinK', 'float'), head ? float(1) : step(0.5, S.data.w))));
+  const M = read('color', head ? uv().add(q1.sub(q0).mul(IRIS.r)) : uv()), detail = q === 'baja' ? vec4(0.5, 0.5, 0.5, 0.5) : read('detail', uv().mul(mix(ref('clothK', 'float'), ref('skinK', 'float'), head ? float(1) : step(0.5, S.data.w))));
   const skin = head ? S.data.w.mul(eye.oneMinus()) : S.data.w;
   const assign = (): void => {
     S.data.assign(D); S.det.assign(detail); S.ojo.assign(eye); S.piel.assign(skin); S.gloss.assign(D.z); g.assign(back.normalize());
     S.blood.assign(dat.x.mul(eye.oneMinus())); S.ao.assign(mix(dat.y, 1, eye)); S.thin.assign(dat.z.mul(eye.oneMinus())); S.curv.assign(mix(dat.w, 0, eye).clamp(0, 1));
-    if (head) { const r = q1.length(); S.eyeUv.assign(q0); S.iris.assign(smoothstep(1.06, 0.94, r).mul(eye)); S.pupil.assign(smoothstep(0.44, 0.34, r).mul(S.iris)); const y = dat.y, x = dat.x.abs();
+    if (head) { const r = q1.length(); S.eyeUv.assign(q0); S.iris.assign(smoothstep(1.06, 0.94, r).mul(eye)); S.pupil.assign(smoothstep(0.40, 0.30, r).mul(S.iris)); const y = dat.y, x = dat.x.abs();
       // lids and lashes shade the ball: most under the upper one, some in the corners
-      S.lid.assign(mix(float(1), smoothstep(0.40, 0.06, y).mul(0.80).add(0.20).mul(smoothstep(-0.52, -0.16, y).mul(0.45).add(0.55)).mul(smoothstep(0.80, 0.34, x).mul(0.6).add(0.4)), eye)); S.strand.assign(lum(M.rgb).mul(6).clamp(0, 1)); }
+      S.lid.assign(mix(float(1), smoothstep(0.36, 0.0, y).mul(0.80).add(0.20).mul(smoothstep(-0.52, -0.16, y).mul(0.45).add(0.55)).mul(smoothstep(0.80, 0.34, x).mul(0.6).add(0.4)), eye)); S.strand.assign(lum(M.rgb).mul(6).clamp(0, 1)); }
   };
   const mottle = S.det.w.sub(0.5), pore = S.det.z.sub(0.5);
-  let c: N = M.rgb.mul(ref('tint', 'color'));
-  // blood close to the surface takes green and blue; the skin over bone and in the hollows of the neck is paler and yellower
-  const b = S.blood.mul(ref('rubor', 'float')).add(mottle.mul(0.55)), skinC = c.mul(mix(vec3(1.02, 1.0, 0.965), vec3(1.05, 0.79, 0.77), b.clamp(0, 1))).mul(pore.mul(0.20).add(1)).mul(mottle.mul(0.12).add(1));
+  let c: N = M.rgb.mul(ref('tint', 'color')); if (head) c = c.mul(mix(vec3(1), vec3(0.74, 0.79, 0.83), max(S.piel, smoothstep(0.10, 0.26, lum(M.rgb)))));
+  // the scans are photographed bright: real skin gives back about a third of the light, not half. Blood close to the surface takes green and blue; the skin over bone and in the hollows of the neck is paler and yellower
+  const b = S.blood.mul(ref('rubor', 'float')).add(mottle.mul(0.55)), skinC = c.mul(head ? vec3(1) : vec3(0.74, 0.79, 0.83)).mul(mix(vec3(1.02, 1.0, 0.965), vec3(1.05, 0.79, 0.77), b.clamp(0, 1))).mul(pore.mul(0.14).add(1)).mul(mottle.mul(0.12).add(1));
   if (head) {
-    const a = atan(q1.y, q1.x), r = q1.length(), fib = sin(a.mul(31).add(sin(a.mul(13)).mul(2.2))).mul(0.5).add(sin(a.mul(53).add(r.mul(5))).mul(0.5)).mul(0.22).add(1), I = ref('iris', 'color'), ringed = mix(I.mul(1.75).add(vec3(0.010, 0.005, 0.0)), I, smoothstep(0.42, 0.80, r)).mul(fib).mul(mix(float(1), 0.22, smoothstep(0.74, 1.0, r)));
-    const irisC = mix(ringed, vec3(0.004), S.pupil), ball = mix(M.rgb.mul(vec3(0.92, 0.86, 0.82)), vec3(0.56, 0.49, 0.44), 0.45), white = ball.mul(mix(vec3(0.62, 0.42, 0.36), vec3(1), S.lid)), eyeC = mix(white, irisC, S.iris);
+    // the photographed iris keeps its fibres and takes this person's colour; the studio lamps caught in it are held down
+    const r = q1.length(), l = lum(M.rgb), fib = min(l.div(0.075), float(1.9)).add(max(l.sub(0.16), 0).mul(1.2)), I = ref('iris', 'color'), irisC = mix(I.mul(1.25).add(vec3(0.006, 0.003, 0)), I.mul(0.9), smoothstep(0.35, 0.75, r)).mul(fib).mul(mix(float(1), 0.30, smoothstep(0.80, 1.02, r))).mul(mix(float(1), 0.10, S.pupil));
+    const white = M.rgb.mul(vec3(1.02, 0.95, 0.90)).min(0.62).mul(mix(vec3(0.66, 0.47, 0.41), vec3(1), S.lid)), eyeC = mix(white, irisC, S.iris);
     c = mix(mix(c.mul(ref('pelo', 'color')).mul(mix(float(0.62), 1, S.ao)), skinC, S.piel), eyeC, S.ojo);
   } else c = mix(c.mul(mottle.mul(0.10).add(pore.mul(0.24)).add(1)), skinC, S.piel);
   // normals: the scan's relief plus pores or threads; both melt away with distance through the detail map's own mip levels
-  const map = S.data.xy.mul(2).sub(1), dn = S.det.xy.mul(2).sub(1), amp = mix(float(0.55), head ? 0.55 : 0.45, S.piel), xy = map.mul(1.12).add(dn.mul(amp)), nMap = normalize(F.T.mul(xy.x).add(F.B.mul(xy.y)).add(back.mul(map.dot(map).oneMinus().max(0.05).sqrt())));
+  const map = S.data.xy.mul(2).sub(1), dn = S.det.xy.mul(2).sub(1), amp = mix(float(0.55), head ? 0.36 : 0.36, S.piel), xy = map.mul(1.12).add(dn.mul(amp)), nMap = normalize(F.T.mul(xy.x).add(F.B.mul(xy.y)).add(back.mul(map.dot(map).oneMinus().max(0.05).sqrt())));
   const bulge = S.eyeUv, cornea = normalize(back.add(F.T.mul(bulge.x).add(F.B.mul(bulge.y)).mul(smoothstep(1.35, 0.7, bulge.length()).mul(0.30))));
   const normal = head ? mix(nMap, cornea, S.ojo).normalize() : nMap;
   const rough = head ? mix(mix(float(0.60), S.gloss.mul(-0.6).add(0.60).clamp(0.32, 0.65), S.piel), 0.07, S.ojo) : mix(mix(float(0.92), 0.45, smoothstep(0.13, 0.40, S.gloss)), S.gloss.mul(-0.9).add(0.62).clamp(0.36, 0.65), S.piel);
@@ -159,6 +162,8 @@ export class PersonMaterial extends THREE.MeshStandardNodeMaterial {
     if (kind !== 'pelo' && level !== 'baja') me.receivedShadowNode = (s: N) => mix(vec3(s), pow(vec3(s).max(1e-4), vec3(0.74, 1.04, 1.14)), S.piel.mul(0.9));
   }
   override setupDiffuseColor(b: N): void { graph(this.kind, this.level).assign(); (THREE.MeshStandardNodeMaterial.prototype as N).setupDiffuseColor.call(this, b); }
+  /** The post chain's contact shadows are hard and black: right for cloth and wood, wrong inside flesh and between strands. */
+  override setupLighting(b: N): N { const o = (THREE.MeshStandardNodeMaterial.prototype as N).setupLighting.call(this, b); return this.kind === 'cuerpo' ? o : tsl.vec3(o).context({ shadow: null, shadowLight: null }); }
   override setupSpecular(): void { const f = (this.kind === 'cabeza' ? mix(mix(float(0.022), 0.028, S.piel), 0.030, S.ojo) : this.kind === 'cuerpo' ? mix(float(0.016), 0.028, S.piel) : float(0.020)); (tsl.specularColor as N).assign(vec3(f)); (tsl.specularColorBlended as N).assign(vec3(f)); (tsl.specularF90 as N).assign(this.kind === 'cabeza' ? mix(mix(float(0.25), 0.7, S.piel), 1, S.ojo) : this.kind === 'cuerpo' ? mix(float(0.2), 0.7, S.piel) : float(0.25)); }
   override setupLightingModel(): THREE.PhysicalLightingModel { return new PersonLight(this.kind); }
   override customProgramCacheKey(): string { return `${super.customProgramCacheKey()}${this.kind}${this.level}${this.lit}`; }
@@ -172,7 +177,7 @@ function detail(): THREE.DataTexture {
   if (detailTex) return detailTex;
   const n = 256, h = new Float32Array(n * n), bl = new Float32Array(n * n); let s = 7; const rnd = (): number => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const put = (cx: number, cy: number, r: number, k: number, st: number, an: number): void => { const R = Math.ceil(r * 2.4 * st), c = Math.cos(an), si = Math.sin(an); for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const u = (x * c + y * si) / st, v = -x * si + y * c, d = (u * u + v * v) / (r * r); if (d < 5) h[((Math.floor(cy) + y + n * 4) % n) * n + ((Math.floor(cx) + x + n * 4) % n)]! += k * Math.exp(-d); } };
-  const cells = 26; for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) put(((i + 0.15 + 0.7 * rnd()) * n) / cells, ((j + 0.15 + 0.7 * rnd()) * n) / cells, 1.5 + 1.4 * rnd(), -(0.5 + 0.7 * rnd()), 1 + rnd() * 0.7, rnd() * 3.14);
+  const cells = 26; for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) put(((i + 0.15 + 0.7 * rnd()) * n) / cells, ((j + 0.15 + 0.7 * rnd()) * n) / cells, 1.5 + 1.4 * rnd(), -(0.5 + 0.7 * rnd()), 1 + rnd() * 0.35, rnd() * 3.14);
   for (let i = 0; i < 520; i++) put(rnd() * n, rnd() * n, 0.9, -0.22 - 0.25 * rnd(), 5 + 7 * rnd(), (rnd() < 0.5 ? 0.6 : -0.7) + (rnd() - 0.5) * 0.7);   // the criss-cross of fine lines
   for (let i = 0; i < 130; i++) { const cx = rnd() * n, cy = rnd() * n, r = 9 + 16 * rnd(), k = rnd() < 0.5 ? -1 : 1; for (let y = -40; y <= 40; y++) for (let x = -40; x <= 40; x++) { const d = (x * x + y * y) / (r * r); if (d < 4) bl[((Math.floor(cy) + y + n) % n) * n + ((Math.floor(cx) + x + n) % n)]! += k * Math.exp(-d); } }
   let v = 0; for (const x of bl) v += x * x; v = Math.sqrt(v / bl.length); const d = new Uint8Array(n * n * 4), at = (x: number, y: number): number => h[((y + n) % n) * n + ((x + n) % n)]!; let mean = 0; for (const x of h) mean += x; mean /= h.length;
@@ -197,7 +202,7 @@ const median = (a: number[]): number => { a.sort((x, y) => x - y); return a[a.le
  * Which texels are skin (1) and which are hair or cloth (0). The colour of this person's own skin is read where it is surely
  * skin (`seeds`: UVs on the cheeks and nose, or on the hands), then everything is compared with it.
  */
-function skinMask(col: Px, seeds: number[], head: boolean, sure: Float32Array | null): Float32Array {
+function skinMask(col: Px, seeds: number[], head: boolean, area: { face: Float32Array; ear: Float32Array } | null): Float32Array {
   const n = col.w, N2 = n * n, cr = new Float32Array(N2), cb = new Float32Array(N2), L = new Float32Array(N2);
   for (let i = 0; i < N2; i++) { const r = LIN[col.d[i * 4]!]!, g = LIN[col.d[i * 4 + 1]!]!, b = LIN[col.d[i * 4 + 2]!]!, s = r + g + b + 0.006; cr[i] = r / s; cb[i] = b / s; L[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b; }
   const R: number[] = [], B: number[] = [], l: number[] = []; for (let i = 0; i < seeds.length; i += 2) { const x = Math.min(n - 1, Math.max(0, Math.floor(seeds[i]! * n))), y = Math.min(n - 1, Math.max(0, Math.floor(seeds[i + 1]! * n))), k = y * n + x; R.push(cr[k]!); B.push(cb[k]!); l.push(L[k]!); }
@@ -207,16 +212,20 @@ function skinMask(col: Px, seeds: number[], head: boolean, sure: Float32Array | 
     const dc = Math.hypot(cr[i]! - r0, (cb[i]! - b0) * 1.15), dl = L[i]! / l0;
     m[i] = head ? (1 - ss(0.045, 0.13, rough[i]!)) * ss(0.20, 0.42, sm[i]! / l0) * (1 - ss(0.13, 0.22, dc)) : (1 - ss(0.055, 0.095, dc)) * ss(0.22, 0.42, dl) * (1 - ss(2.0, 2.8, dl));
   }
-  if (sure) for (let i = 0; i < N2; i++) m[i] = Math.max(m[i]!, sure[i]!);
+  if (area) for (let i = 0; i < N2; i++) { const e = area.ear[i]!; if (e > 0.02) m[i] = Math.max(m[i]!, e * ss(0.07, 0.17, sm[i]! / l0) * (1 - ss(0.20, 0.30, Math.hypot(cr[i]! - r0, (cb[i]! - b0) * 1.15))) * (1 - ss(0.10, 0.18, rough[i]!))); m[i] = Math.max(m[i]!, area.face[i]!); }
   return blur(m, n, head ? 3 : 1);
 }
 /** The part of the head map that is skin whatever its colour: everything the face's own bones move (lids, lips, nostrils, brows), and the ears where they are not under hair. */
-function faceArea(m: THREE.SkinnedMesh, n: number): Float32Array {
+function faceArea(m: THREE.SkinnedMesh, n: number): { face: Float32Array; ear: Float32Array } {
   const g = m.geometry, t = g.attributes.uv!, ix = g.index!, d = g.attributes.dat!, si = g.attributes.skinIndex!, sw = g.attributes.skinWeight!, ok = m.skeleton.bones.map((b) => !/Head|Neck|Spine|Clavicle|Tongue|Eye$/.test(b.name)), w = new Float32Array(t.count);
-  for (let i = 0; i < t.count; i++) { if (d.getW(i) > 1.5) continue; let s = 0; for (let j = 0; j < 4; j++) if (ok[si.getComponent(i, j)]) s += sw.getComponent(i, j); w[i] = Math.min(1, s * 1.6); }
+  const p = g.attributes.position!, ear = new Float32Array(t.count); let ex = 0, ey = 0, ez = 0, ne = 0; for (let i = 0; i < t.count; i++) if (d.getW(i) > 1.5) { ex += p.getX(i); ey += p.getY(i); ez += p.getZ(i); ne++; } ex /= ne || 1; ey /= ne || 1; ez /= ne || 1;
+  for (let i = 0; i < t.count; i++) {
+    if (d.getW(i) > 1.5) continue; let s = 0; for (let j = 0; j < 4; j++) if (ok[si.getComponent(i, j)]) s += sw.getComponent(i, j); const x = Math.abs(p.getX(i) - ex), y = p.getY(i) - ey, z = p.getZ(i) - ez;
+    w[i] = Math.max(Math.min(1, s * 1.6), smooth(0.062, 0.052, x) * smooth(0.034, 0.020, y) * smooth(-0.045, -0.03, z)); ear[i] = smooth(0.056, 0.064, x) * smooth(-0.065, -0.05, y) * smooth(0.045, 0.03, y) * smooth(-0.02, -0.04, z);
+  }
   const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true })!; x.fillStyle = '#000'; x.fillRect(0, 0, n, n);
-  for (let f = 0; f < ix.count; f += 3) { const a = ix.getX(f), b = ix.getX(f + 1), e = ix.getX(f + 2), k = Math.round((255 * (w[a]! + w[b]! + w[e]!)) / 3); if (k < 8) continue; x.fillStyle = x.strokeStyle = `rgb(${k},0,0)`; x.beginPath(); x.moveTo(t.getX(a) * n, t.getY(a) * n); x.lineTo(t.getX(b) * n, t.getY(b) * n); x.lineTo(t.getX(e) * n, t.getY(e) * n); x.closePath(); x.fill(); x.stroke(); }
-  const q = x.getImageData(0, 0, n, n).data, o = new Float32Array(n * n); for (let i = 0; i < o.length; i++) o[i] = q[i * 4]! / 255; return blur(o, n, 3);
+  for (let f = 0; f < ix.count; f += 3) { const a = ix.getX(f), b = ix.getX(f + 1), e = ix.getX(f + 2), k = Math.round((255 * (w[a]! + w[b]! + w[e]!)) / 3), l = Math.round((255 * (ear[a]! + ear[b]! + ear[e]!)) / 3); if (k + l < 8) continue; x.fillStyle = x.strokeStyle = `rgb(${k},${l},0)`; x.beginPath(); x.moveTo(t.getX(a) * n, t.getY(a) * n); x.lineTo(t.getX(b) * n, t.getY(b) * n); x.lineTo(t.getX(e) * n, t.getY(e) * n); x.closePath(); x.fill(); x.stroke(); }
+  const q = x.getImageData(0, 0, n, n).data, o = [0, 1].map((k) => { const a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = q[i * 4 + k]! / 255; return blur(a, n, 2); }) as [Float32Array, Float32Array]; return { face: o[0], ear: o[1] };
 }
 /** Normal x, y, gloss and skin mask in one texture. */
 function pack(nor: THREE.Texture | null, gloss: THREE.Texture | null, mask: Float32Array | null, mn: number, flat: number): THREE.DataTexture {
@@ -260,7 +269,7 @@ const plain = (n: string): string => n.replace(/_/g, ' ').replace(/^Bip0\d /, ''
  * Per-vertex knowledge the maps do not have, from the resting body: how much blood shows, how open to the sky, how thin,
  * how curved; for the eyeballs, the place on the ball; and which way the hair is combed (the tangent attribute).
  */
-function attributes(meshes: THREE.SkinnedMesh[]): { headSeeds: number[]; handSeeds: number[]; perUv: Map<THREE.SkinnedMesh, number> } {
+function attributes(meshes: THREE.SkinnedMesh[]): { headSeeds: number[]; handSeeds: number[]; perUv: Map<THREE.SkinnedMesh, number>; crown: THREE.Vector3 } {
   const sk = meshes[0]!.skeleton, names = sk.bones.map((b) => plain(b.name)), at = (n: string): THREE.Vector3 | null => { const i = names.indexOf(n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i]!.clone().invert()); };
   const P = meshes.map((m) => m.geometry.attributes.position as THREE.BufferAttribute), total = meshes.reduce((a, m) => a + (m.geometry.index?.count ?? 0), 0), tri = new Float32Array(total * 3); let o = 0;
   const cards = meshes.map((m) => /opacity/.test((m.material as THREE.Material).name)); let solid = 0;
@@ -303,12 +312,12 @@ function attributes(meshes: THREE.SkinnedMesh[]): { headSeeds: number[]; handSee
     }
     g.setAttribute('dat', new THREE.BufferAttribute(dat, 4)); g.deleteAttribute('color'); g.deleteAttribute('color_1');
   });
-  return { headSeeds, handSeeds, perUv };
+  return { headSeeds, handSeeds, perUv, crown: hc.clone().add(new THREE.Vector3(0.012, 0.125, -0.075)) };
 }
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Combing direction: strands run across the fastest change of the picture, so a structure tensor of the colour map finds them; carried onto the surface as the tangent attribute. */
-function comb(m: THREE.SkinnedMesh, col: Px | null): void {
+function comb(m: THREE.SkinnedMesh, col: Px | null, crown: THREE.Vector3, card: boolean): void {
   const g = m.geometry, p = g.attributes.position!, n = g.attributes.normal!, t = g.attributes.uv!, ix = g.index!, c = p.count, out = new Float32Array(c * 4), du = new Float32Array(c * 3), dv = new Float32Array(c * 3), N1 = col?.w ?? 1, C = 64;
   const J = new Float32Array(C * C * 3); if (col) { const L = (x: number, y: number): number => { const i = (Math.min(N1 - 1, Math.max(0, y)) * N1 + Math.min(N1 - 1, Math.max(0, x))) * 4; return (col.d[i]! * 0.3 + col.d[i + 1]! * 0.6 + col.d[i + 2]! * 0.1) * (0.3 + 0.7 * col.d[i + 3]! / 255); }, s = N1 / C; for (let y = 1; y < N1 - 1; y++) for (let x = 1; x < N1 - 1; x++) { const gx = L(x + 1, y) - L(x - 1, y), gy = L(x, y + 1) - L(x, y - 1), k = (((y / s) | 0) * C + ((x / s) | 0)) * 3, w = Math.min(1, 40 / (Math.abs(gx) + Math.abs(gy) + 1)); J[k]! += gx * gx * w; J[k + 1]! += gx * gy * w; J[k + 2]! += gy * gy * w; } }
   for (let f = 0; f < ix.count; f += 3) { const a = ix.getX(f), b = ix.getX(f + 1), d = ix.getX(f + 2), u1 = t.getX(b) - t.getX(a), v1 = t.getY(b) - t.getY(a), u2 = t.getX(d) - t.getX(a), v2 = t.getY(d) - t.getY(a), r = 1 / ((u1 * v2 - u2 * v1) || 1e-9), sg = Math.abs(r) > 1e8 ? 0 : r; for (let k = 0; k < 3; k++) { const e1 = p.getComponent(b, k) - p.getComponent(a, k), e2 = p.getComponent(d, k) - p.getComponent(a, k), U = (e1 * v2 - e2 * v1) * sg, V = (e2 * u1 - e1 * u2) * sg; for (const q of [a, b, d]) { du[q * 3 + k]! += U; dv[q * 3 + k]! += V; } } }
@@ -317,14 +326,15 @@ function comb(m: THREE.SkinnedMesh, col: Px | null): void {
     const an = 0.5 * Math.atan2(2 * b, a - d) + Math.PI / 2; let s = Math.cos(an), q = Math.sin(an); if (a + d === 0) { s = 0; q = 1; }
     let x = du[i * 3]! * s + dv[i * 3]! * q, y = du[i * 3 + 1]! * s + dv[i * 3 + 1]! * q, z = du[i * 3 + 2]! * s + dv[i * 3 + 2]! * q; if (y > 0) { x = -x; y = -y; z = -z; } const k = x * n.getX(i) + y * n.getY(i) + z * n.getZ(i); x -= k * n.getX(i); y -= k * n.getY(i); z -= k * n.getZ(i); const l = Math.hypot(x, y, z); if (l < 1e-9) { x = 0; y = -1; z = 0; } else { x /= l; y /= l; z /= l; } out.set([x, y, z, 1], i * 4);
   }
-  // neighbours agree on a direction (a strand has no sign, so opposite ones count as equal): sudden turns would shine like wire
-  const key = new Map<string, number>(), one = new Int32Array(c); for (let i = 0; i < c; i++) { const s = `${Math.round(p.getX(i) * 2e4)},${Math.round(p.getY(i) * 2e4)},${Math.round(p.getZ(i) * 2e4)}`, j = key.get(s); one[i] = j ?? i; if (j === undefined) key.set(s, i); }
-  let cur = new Float32Array(c * 3); for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) cur[i * 3 + k] = out[one[i]! * 4 + k]!;
-  for (let r = 0; r < 7; r++) { const nx = cur.slice(); for (let f = 0; f < ix.count; f += 3) for (let e = 0; e < 3; e++) { const i = one[ix.getX(f + e)]! * 3, j = one[ix.getX(f + ((e + 1) % 3))]! * 3, s = cur[i]! * cur[j]! + cur[i + 1]! * cur[j + 1]! + cur[i + 2]! * cur[j + 2]! < 0 ? -1 : 1; for (let k = 0; k < 3; k++) { nx[i + k]! += cur[j + k]! * s; nx[j + k]! += cur[i + k]! * s; } } for (let i = 0; i < c; i++) { if (one[i] !== i) continue; const l = Math.hypot(nx[i * 3]!, nx[i * 3 + 1]!, nx[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) nx[i * 3 + k]! /= l; } for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) nx[i * 3 + k] = nx[one[i]! * 3 + k]!; cur = nx; }
-  // one sense for the whole head, spread from neighbour to neighbour, or the values in between two opposite ones would point anywhere
-  const nb: number[][] = Array.from({ length: c }, () => []); for (let f = 0; f < ix.count; f += 3) for (let e = 0; e < 3; e++) { const i = one[ix.getX(f + e)]!, j = one[ix.getX(f + ((e + 1) % 3))]!; nb[i]!.push(j); nb[j]!.push(i); }
-  const seen = new Uint8Array(c); for (let r = 0; r < c; r++) { if (one[r] !== r || seen[r]) continue; const q = [r]; seen[r] = 1; for (let h = 0; h < q.length; h++) { const i = q[h]!; for (const j of nb[i]!) if (!seen[j]) { seen[j] = 1; q.push(j); if (cur[i * 3]! * cur[j * 3]! + cur[i * 3 + 1]! * cur[j * 3 + 1]! + cur[i * 3 + 2]! * cur[j * 3 + 2]! < 0) for (let k = 0; k < 3; k++) cur[j * 3 + k]! *= -1; } } }
-  for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) out[i * 4 + k] = cur[one[i]! * 3 + k]!;
+  // hair falls away from the crown: that gives every strand its sense and steadies the picture's own direction, then neighbours are averaged
+  const key = new Map<string, number>(), one = new Int32Array(c), cur = new Float32Array(c * 3); for (let i = 0; i < c; i++) { const s = `${Math.round(p.getX(i) * 2e4)},${Math.round(p.getY(i) * 2e4)},${Math.round(p.getZ(i) * 2e4)}`, j = key.get(s); one[i] = j ?? i; if (j === undefined) key.set(s, i); }
+  for (let i = 0; i < c; i++) {
+    let x = p.getX(i) - crown.x, y = p.getY(i) - crown.y, z = p.getZ(i) - crown.z; const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), k = x * nx + y * ny + z * nz; x -= k * nx; y -= k * ny; z -= k * nz; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+    const j = one[i]! * 3, q = out[i * 4]! * x + out[i * 4 + 1]! * y + out[i * 4 + 2]! * z, w = Math.sign(q || 1) * (card ? 1.6 : 0.9 * Math.min(1, Math.abs(q) * 1.6)); cur[j]! += x * 0.7 + out[i * 4]! * w; cur[j + 1]! += y * 0.7 + out[i * 4 + 1]! * w; cur[j + 2]! += z * 0.7 + out[i * 4 + 2]! * w;
+  }
+  const unit = (v: Float32Array): void => { for (let i = 0; i < c; i++) { if (one[i] !== i) continue; const l = Math.hypot(v[i * 3]!, v[i * 3 + 1]!, v[i * 3 + 2]!) || 1; for (let k = 0; k < 3; k++) v[i * 3 + k]! /= l; } }; unit(cur);
+  let v = cur; for (let r = 0; r < 4; r++) { const nx = v.slice(); for (let f = 0; f < ix.count; f += 3) for (let e = 0; e < 3; e++) { const i = one[ix.getX(f + e)]! * 3, j = one[ix.getX(f + ((e + 1) % 3))]! * 3; for (let k = 0; k < 3; k++) { nx[i + k]! += v[j + k]!; nx[j + k]! += v[i + k]!; } } unit(nx); v = nx; }
+  for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) out[i * 4 + k] = v[one[i]! * 3 + k]!;
   g.setAttribute('tangent', new THREE.BufferAttribute(out, 4));
 }
 
@@ -336,12 +346,12 @@ export function avatarMaterials(meshes: THREE.SkinnedMesh[], o: SkinOpts = {}): 
   const q = o.quality ?? skinQuality.value, A = attributes(meshes), done = new Map<THREE.Material, THREE.Material>(), out: THREE.Material[] = [], white = (): THREE.DataTexture => { const t = new THREE.DataTexture(new Uint8Array(16).fill(255), 2, 2); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   for (const m of meshes) {
     const s = m.material as THREE.MeshStandardMaterial, k = kindOf(s.name); let made = done.get(s);
-    if (k === 'cabeza' || k === 'pelo') comb(m, pixels(s.map, 512, 512));
+    if (k === 'cabeza' || k === 'pelo') comb(m, pixels(s.map, 512, 512), A.crown, k === 'pelo');
     if (!made) {
       if (k === 'lentes') { const n = new THREE.MeshStandardNodeMaterial(); n.setValues({ map: s.map, color: s.color, roughness: Math.min(s.roughness, 0.25), metalness: s.metalness, transparent: s.transparent, opacity: s.opacity, side: THREE.DoubleSide, depthWrite: !s.transparent }); made = n; }
       else {
         const seeds = k === 'cabeza' ? A.headSeeds : A.handSeeds, small = s.map && k !== 'pelo' && seeds.length ? pixels(s.map, 256, 256) : null, mask = small && !/boina|gorro|delantal/.test(s.name) ? skinMask(small, seeds, k === 'cabeza', k === 'cabeza' ? faceArea(m, 256) : null) : null, per = A.perUv.get(m) ?? 1;
-        const maps = { color: k === 'pelo' && s.map ? bleed(s.map) : s.map ?? white(), data: k === 'pelo' ? white() : pack(s.normalMap, s.roughnessMap, mask, 256, 20), detail: detail(), tint: s.color.clone(), iris: new THREE.Color(...(Array.isArray(o.iris) ? o.iris : [0.046, 0.019, 0.008]) as [number, number, number]), pelo: new THREE.Color(...((o.pelo ?? [1, 1, 1]) as [number, number, number])), skinK: per / 0.034, clothK: per / 0.022, rubor: o.rubor ?? 1 };
+        const maps = { color: k === 'pelo' && s.map ? bleed(s.map) : s.map ?? white(), data: k === 'pelo' ? white() : pack(s.normalMap, s.roughnessMap, mask, 256, 20), detail: detail(), tint: s.color.clone(), iris: new THREE.Color(...(Array.isArray(o.iris) ? o.iris : [0.034, 0.0145, 0.0065]) as [number, number, number]), pelo: new THREE.Color(...((o.pelo ?? [1, 1, 1]) as [number, number, number])), skinK: per / 0.025, clothK: per / 0.022, rubor: o.rubor ?? 1 };
         maps.color.anisotropy = 4; made = new PersonMaterial(k, q, maps);
       }
       made.name = s.name; done.set(s, made); out.push(made);
