@@ -112,7 +112,7 @@ export class Hud {
     this.buildGame();
     this.el.append(this.game, this.subs, this.stage, this.live);
     root.append(this.el);
-    window.addEventListener('keydown', this.onKey, true); window.addEventListener('blur', this.onAway); document.addEventListener('visibilitychange', this.onHide); window.addEventListener('resize', this.onSize);
+    window.addEventListener('keydown', this.onKey, true); window.addEventListener('blur', this.onAway); window.addEventListener('focus', this.onBack); document.addEventListener('visibilitychange', this.onHide); window.addEventListener('resize', this.onSize);
     try { this.seen = new Set(JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]); } catch { /* storage blocked: tips come back every time */ }
     this.timer = window.setInterval(() => this.tick(), 100);
   }
@@ -143,7 +143,11 @@ export class Hud {
     const room = S.clientHeight * (paper ? 0.985 : 0.96), need = (): number => (paper ? e.offsetHeight + e.offsetWidth * 0.02 /* it hangs a little crooked */ : [...e.children].reduce((a, c) => { const m = getComputedStyle(c); return a + (c as HTMLElement).getBoundingClientRect().height + Math.max(0, parseFloat(m.marginTop)) + Math.max(0, parseFloat(m.marginBottom)); }, 0));
     const n = need(); if (!room || n <= room) return; const least = Math.min(1, 11.5 / parseFloat(getComputedStyle(this.el).fontSize)), z = Math.max(least, (room / n) * 0.995); e.style.setProperty('zoom', z.toFixed(3)); if (n * z > room * 1.01) S.classList.add('eh-tall');
   }
-  private focusFirst(): void { this.fit(); this.menuAt = performance.now(); (this.stage.querySelector('.eh-btn') as HTMLElement | null)?.focus({ preventScroll: true }); }
+  private focusFirst(): void { this.fit(); this.menuAt = performance.now(); this.focusOn(this.stage.querySelector('.eh-btn') as HTMLElement | null); }
+  /** Focus moves only while the player is here: inside a page (or with another window in front) it would pull them out of what they are typing. It waits for them instead. */
+  private focusOn(e: HTMLElement | null): void { this.due = null; if (document.hasFocus()) e?.focus({ preventScroll: true }); else this.due = e; }
+  private due: HTMLElement | null = null;
+  private onBack = () => { const e = this.due; this.due = null; if (e?.isConnected && this.inMenu) e.focus({ preventScroll: true }); };
 
   /* ---------------------------------------------------------------- loading */
   loading(p: number, text?: string): void {
@@ -186,7 +190,7 @@ export class Hud {
       if (!l.open) b.setAttribute('aria-disabled', 'true'); if (i === c.at) b.setAttribute('aria-current', 'true'); return b;
     });
     this.side('eh-levels', h('h2', 'eh-h', lettering('¿Quiénes vienen?', 17, 3)), h('p', 'eh-motto', `En el barrio: ${c.fame.toLowerCase()}.`), h('nav', 'eh-menu', ...items, this.menuItem('Volver', () => this.titleMenu())));
-    this.fit(); (items[c.at] ?? items[0])?.focus({ preventScroll: true }); this.menuAt = performance.now();
+    this.fit(); this.focusOn(items[c.at] ?? items[0] ?? null); this.menuAt = performance.now();
   }
   private pauseMenu(): void {
     this.menuBack = () => this.togglePause(false);
@@ -398,7 +402,7 @@ export class Hud {
     this.stage.className = 'eh-stage eh-end';
     this.stage.append(paper);
     if (v.applause) this.stage.append(h('div', 'eh-applause', lettering('¡Un aplauso', 18, 2), lettering('para el asador!', 18, 6), filete()));
-    this.fit(); this.menuAt = performance.now(); again.focus({ preventScroll: true });
+    this.fit(); this.menuAt = performance.now(); this.focusOn(again);
   }
 
   /* ---------------------------------------------------------------- state */
@@ -416,7 +420,7 @@ export class Hud {
     box.setAttribute('role', 'alert'); this.stage.append(box); this.focusFirst();
   }
   hidden(b: boolean): void { this.el.classList.toggle('eh-off', b); }
-  dispose(): void { window.clearInterval(this.timer); window.removeEventListener('keydown', this.onKey, true); window.removeEventListener('blur', this.onAway); document.removeEventListener('visibilitychange', this.onHide); window.removeEventListener('resize', this.onSize); this.el.remove(); }
+  dispose(): void { window.clearInterval(this.timer); window.removeEventListener('keydown', this.onKey, true); window.removeEventListener('blur', this.onAway); window.removeEventListener('focus', this.onBack); document.removeEventListener('visibilitychange', this.onHide); window.removeEventListener('resize', this.onSize); this.el.remove(); }
 
   private get inMenu(): boolean { return this.paused || this.screen === 'title' || this.screen === 'verdict' || this.screen === 'error'; }
   private key(e: KeyboardEvent): void {
