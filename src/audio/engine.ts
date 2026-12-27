@@ -22,11 +22,11 @@ type Bank = OneShot | 'chispa' | 'chirrido' | 'derrumbe' | 'costra' | 'quemado' 
 interface ShotSpec { gain: number; prio: number; gap: number; send: number; jitter: number; }
 const spec = (gain: number, prio: number, gap: number, send: number, jitter: number): ShotSpec => ({ gain, prio, gap, send, jitter });
 export const SHOTS: Record<Bank, ShotSpec> = {
-  manivela: spec(-5, 3, 0.42, 0.3, 0.04), pala: spec(-4, 3, 0.42, 0.3, 0.06), tenazas: spec(-5, 3, 0.12, 0.35, 0.05), apoyar: spec(0, 4, 0.2, 0.25, 0.05), girar: spec(1, 4, 0.4, 0.25, 0.05), sal: spec(-6, 3, 0.3, 0.12, 0.08),
+  manivela: spec(-5, 3, 0.42, 0.3, 0.04), pala: spec(-2, 3, 0.42, 0.3, 0.06), tenazas: spec(-5, 3, 0.12, 0.35, 0.05), apoyar: spec(0, 4, 0.2, 0.25, 0.05), girar: spec(1, 4, 0.4, 0.25, 0.05), sal: spec(-6, 3, 0.3, 0.12, 0.08),
   cuchillo: spec(-3, 4, 0.5, 0.2, 0.04), soplar: spec(-7, 3, 0.7, 0.1, 0.05), abanico: spec(-6, 3, 0.3, 0.1, 0.1), crujido: spec(-2, 2, 0.03, 0.4, 0.12), chispa: spec(-13, 0, 0.02, 0.25, 0.15), gota: spec(-7, 1, 0.035, 0.15, 0.12),
-  leno: spec(-1, 4, 0.3, 0.35, 0.06), fosforo: spec(-5, 4, 0.5, 0.2, 0.03), derrumbe: spec(-7, 2, 0.2, 0.35, 0.1), chirrido: spec(-6, 4, 0.3, 0.12, 0.05), aplauso: spec(2, 4, 2, 0.4, 0.02), click: spec(-15, 5, 0.03, 0, 0.02),
+  leno: spec(-1, 4, 0.3, 0.35, 0.06), fosforo: spec(-5, 4, 0.5, 0.2, 0.03), derrumbe: spec(-7, 2, 0.2, 0.35, 0.1), chirrido: spec(-6, 4, 0.3, 0.12, 0.05), aplauso: spec(4, 4, 2, 0.4, 0.02), click: spec(-15, 5, 0.03, 0, 0.02),
   llamarada: spec(1, 5, 0.25, 0.25, 0.08), costra: spec(1, 5, 0.9, 0.2, 0.05), quemado: spec(3, 5, 0.9, 0.3, 0.05), apagar: spec(0, 5, 6, 0.3, 0.03),
-  rafaga: spec(-3, 4, 3, 0.2, 0.05), tapa: spec(0, 5, 1, 0.35, 0.02), rodar: spec(1, 5, 1.5, 0.3, 0.02), pelotazo: spec(4, 5, 0.15, 0.4, 0.05), robo: spec(3, 5, 2, 0.3, 0.02), ladrido: spec(2, 5, 1, 0.5, 0.04), plato: spec(-2, 3, 0.2, 0.3, 0.05), pasto: spec(-12, 2, 0.25, 0.1, 0.1),
+  rafaga: spec(-8, 4, 3, 0.2, 0.05), tapa: spec(-2, 5, 1, 0.35, 0.02), rodar: spec(-1, 5, 1.5, 0.3, 0.02), pelotazo: spec(4, 5, 0.15, 0.4, 0.05), robo: spec(3, 5, 2, 0.3, 0.02), ladrido: spec(-1, 5, 1, 0.5, 0.04), plato: spec(-2, 3, 0.2, 0.3, 0.05), pasto: spec(-12, 2, 0.25, 0.1, 0.1),
   timbre: spec(-9, 3, 1, 0.5, 0.01), cortina: spec(-7, 3, 0.8, 0.3, 0.05), papel: spec(-7, 3, 0.4, 0.2, 0.06), bolsa: spec(-6, 3, 0.15, 0.2, 0.08), sierra: spec(-6, 4, 0.8, 0.35, 0.03), balanza: spec(-7, 3, 0.3, 0.35, 0.03), plata: spec(-7, 4, 0.8, 0.35, 0.02), gato: spec(-6, 3, 1.2, 0.1, 0.05), paso: spec(-7, 2, 0.5, 0.3, 0.06),
 };
 /** Half-rate banks: the filter behind them hides their resampling images. */
@@ -82,7 +82,7 @@ export class AudioEngine {
   private readonly k: Record<'sparse' | 'mid' | 'dense' | 'hiss' | 'burble' | 'shelf' | 'body' | 'fire' | 'flare' | 'ember' | 'rain' | 'burn', Knob>;
   private readonly rateKnobs: Knob[] = [];
   private readonly meatPan: PannerNode[] = []; private readonly flarePan: PannerNode; private readonly burnPan: PannerNode;
-  private meatAt: [number, number, number] = [BOARD.x, BOARD.y, BOARD.z]; private meatYaw = 0; private span = 0.11; private midX: number = BOARD.x;
+  private meatAt: [number, number, number] = [BOARD.x, BOARD.y, BOARD.z]; private span = 0.18; private midX: number = BOARD.x;
   private flareAt: [number, number] = [0, 0]; private lis = new Float64Array(6).fill(NaN);
   private vol = 1; private muted = false; private hidden = false; private room: Room = 'patio'; private timer: ReturnType<typeof setInterval> | undefined; private sleep: ReturnType<typeof setTimeout> | undefined; private readonly off = new AbortController();
   private told = new Map<number, Told>(); private tick = -1; private simT = 0; private charring = 0; private dripRate = 0; private nextDrop = 0; private coals = false; private nextOut = 0; private lastT = 0; private wetness = 0; private nextHiss = 0;
@@ -91,7 +91,7 @@ export class AudioEngine {
   constructor(readonly ctx: BaseAudioContext, lib = new Library()) {
     this.lib = lib; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
 
-    // Master: level -> rumble filter -> compressor -> soft clip that cannot exceed 0.83 (-1.6 dBFS, room for the peaks between samples) -> volume.
+    // Master: level -> rumble filter -> compressor -> soft clip that cannot exceed 0.78 (-2.2 dBFS, room for the peaks between samples) -> volume.
     const sum = g(db(MASTER)), hp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), trim = g(0.25 * db(-5.3)), clip = ctx.createWaveShaper();   // trim undoes the node's built-in make-up gain; /4 because the shaper spans ±4
     hp.type = 'highpass'; hp.frequency.value = 32; hp.Q.value = 0.7;
     comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.16;
@@ -124,7 +124,8 @@ export class AudioEngine {
     // --- fire, flares, embers, dripping fat, meat turning to coal
     const at = (x: number, y: number, z: number) => { const p = this.panner(1); p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; p.connect(this.food); return p; }, gx = (GRILL.x0 + GRILL.x1) / 2;
     const fire = g(), flare = g(), ember = g(), rain = g(), burn = g(), fw = g(0.14); fw.connect(this.foodWet);
-    this.loop('fuego').connect(fire).connect(at((BRASERO.x0 + BRASERO.x1) / 2, BRASERO.barsY + 0.12, (BRASERO.z0 + BRASERO.z1) / 2)); this.loop('llama').connect(flare).connect(this.flarePan = at(gx, FIREBOX.floorY + 0.15, 0));
+    const twice = (key: Key, to: GainNode) => { for (const [o, r] of [[0, 1], [0.55, 0.89]] as const) this.loop(key, o, r).connect(to); return to; };   /* the same loop twice, at two speeds: together they do not come round for a minute */
+    twice('fuego', fire).connect(at((BRASERO.x0 + BRASERO.x1) / 2, BRASERO.barsY + 0.12, (BRASERO.z0 + BRASERO.z1) / 2)); twice('llama', flare).connect(this.flarePan = at(gx, FIREBOX.floorY + 0.15, 0));
     this.loop('brasa').connect(ember).connect(at(gx, FIREBOX.floorY, 0)); this.loop('goteo').connect(rain).connect(at(gx, FIREBOX.floorY, 0)); this.loop('quema').connect(burn).connect(this.burnPan = at(gx, FIREBOX.floorY + 0.25, 0));
     for (const n of [fire, flare, burn]) n.connect(fw);
 
@@ -195,14 +196,14 @@ export class AudioEngine {
     if (!this.awake) return; if (this.room !== 'patio') this.setRoom('patio', t);
     t = Math.max(t, this.ctx.currentTime); if (s.tick < this.tick) { this.told.clear(); this.coals = false; } const dt = clamp(t - this.lastT, 0, 0.5); this.tick = s.tick; this.lastT = t;
     const grill = s.meats.filter((m) => m.pose.place === 'parrilla'), p = grill.length ? grill.reduce((a, m) => (m.rates.sizzle > a.rates.sizzle ? m : a)).pose : s.pose, y = p.place === 'tabla' ? BOARD.y + 0.02 : FIREBOX.floorY + s.grillH + (p.place === 'aire' ? 0.16 : 0.01);
-    if (Math.abs(p.x - this.meatAt[0]) + Math.abs(y - this.meatAt[1]) + Math.abs(p.z - this.meatAt[2]) + Math.abs(p.yaw - this.meatYaw) > 0.008) { this.meatAt = [p.x, y, p.z]; this.meatYaw = p.yaw; this.placeMeat(t); }
+    if (Math.abs(p.x - this.meatAt[0]) + Math.abs(y - this.meatAt[1]) + Math.abs(p.z - this.meatAt[2]) > 0.008) { this.meatAt = [p.x, y, p.z]; this.placeMeat(t); }
     // the two ends of the sizzle: of one piece its ends, of a full grill the pieces at the sides
-    let a = Infinity, b = -Infinity; for (const m of grill) { a = Math.min(a, m.pose.x); b = Math.max(b, m.pose.x); } const w = grill.length > 1 ? clamp((b - a) / 2 + 0.11, 0.11, 0.6) : 0.11, mid = grill.length > 1 ? (a + b) / 2 : p.x; if (Math.abs(w - this.span) + Math.abs(mid - this.midX) > 0.02) { this.span = w; this.midX = mid; this.placeMeat(t); }
+    let a = Infinity, b = -Infinity; for (const m of grill) { a = Math.min(a, m.pose.x); b = Math.max(b, m.pose.x); } const w = grill.length > 1 ? clamp((b - a) / 2 + 0.11, 0.18, 0.6) : 0.18, mid = grill.length > 1 ? (a + b) / 2 : p.x; if (Math.abs(w - this.span) + Math.abs(mid - this.midX) > 0.02) { this.span = w; this.midX = mid; this.placeMeat(t); }
 
     // Sizzle. Low: separate spits. Middle: a patter. High: a dense cloud with the spits still poking through.
     const { sizzle, evap, drip } = s.rates, z = clamp(sizzle), k = this.k;
     const live = 1 + 0.16 * (vnoise3(t * 1.7, 0, 0, 5) * 2 - 1) + 0.12 * (vnoise3(t * 6.1, 3, 0, 9) * 2 - 1);
-    const L = db(lerp(-26, -6, Math.pow(z, 0.55))) * smooth(0, 0.03, z) * live * (1 - 0.45 * this.charring);   // what burns has no juice left to fry in
+    const L = db(lerp(-27, -8, Math.pow(z, 0.55))) * smooth(0, 0.03, z) * live * (1 - 0.45 * this.charring);   // what burns has no juice left to fry in
     k.sparse.to(L * lerp(0.9, 0.3, smooth(0.05, 0.7, z)), t);
     k.mid.to(L * 0.85 * smooth(0.06, 0.45, z) * lerp(1, 0.6, smooth(0.5, 1, z)), t);
     k.dense.to(L * 0.95 * smooth(0.25, 0.95, z), t);
@@ -215,12 +216,12 @@ export class AudioEngine {
 
     // Fire
     const f = clamp(s.bed.flame);
-    k.fire.to(db(-4) * Math.pow(f, 0.8), t, 0.12);
+    k.fire.to(db(-7) * Math.pow(f, 0.8), t, 0.12);
     k.ember.to(db(-21) * smooth(250, 650, s.bed.meanTempC) * clamp(0.3 + s.bed.massUnderGrill), t, 0.3);
     let sum = 0, fx = 0, fz = 0;
     for (const q of s.flares) { sum += q.s; fx += q.x * q.s; fz += q.z * q.s; }
     if (sum > 0.01) { fx /= sum; fz /= sum; if (Math.hypot(fx - this.flareAt[0], fz - this.flareAt[1]) > 0.03) { this.flareAt = [fx, fz]; this.flarePan.positionX.setTargetAtTime(fx, t, 0.08); this.flarePan.positionZ.setTargetAtTime(fz, t, 0.08); } }
-    k.flare.to(db(1) * (1 - Math.exp(-1.6 * sum)), t, sum > 0.01 ? 0.09 : 0.2);
+    k.flare.to(db(-2) * (1 - Math.exp(-1.6 * sum)), t, sum > 0.01 ? 0.09 : 0.2);
 
     // Fat: the solver runs six times real time and lets fall up to eighty drops a second. A few are fired one by one; the rest is the loop's patter.
     let n = 0; for (const e of s.events) if (e.type === 'drip') n++; if (dt > 0) this.dripRate += (n / dt - this.dripRate) * (1 - Math.exp(-dt / 0.8));
@@ -289,7 +290,7 @@ export class AudioEngine {
   /** Drizzle level 0..1; the loop starts the first time it is asked for. */
   setRain(k: number, t = this.ctx.currentTime): void {
     this.wetness = clamp(k); if (!this.rainG) { if (k <= 0) return; const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.frequency.value = LEAF_SR * 0.42; this.loop('llovizna').connect(lp).connect(g).connect(this.yard); this.rainG = g; }
-    this.rainG.gain.setTargetAtTime(clamp(k) * 0.35, t, 1.5);
+    this.rainG.gain.setTargetAtTime(clamp(k) * 0.13, t, 1.5);
   }
   /** Backyard ambience level, 0..1 (the harness solos the food with 0). */
   setAmbience(v: number, t = this.ctx.currentTime): void { for (const g of [this.yard, this.yardWet, this.radioDry]) g.gain.setTargetAtTime(YARD * clamp(v) ** 2, t, 0.05); }
@@ -349,8 +350,8 @@ export class AudioEngine {
   }
 
   private placeMeat(t: number): void {
-    const [, y, z] = this.meatAt, x = this.midX, one = this.span < 0.12, dx = one ? Math.cos(this.meatYaw) * 0.11 : this.span, dz = one ? -Math.sin(this.meatYaw) * 0.11 : 0;
-    this.meatPan.forEach((p, i) => { const s = i ? 1 : -1; p.positionX.setTargetAtTime(x + s * dx, t, 0.03); p.positionY.setTargetAtTime(y, t, 0.03); p.positionZ.setTargetAtTime(z + s * dz, t, 0.03); });
+    const [, y, z] = this.meatAt, x = this.midX, dx = this.span;
+    this.meatPan.forEach((p, i) => { const s = i ? 1 : -1; p.positionX.setTargetAtTime(x + s * dx, t, 0.03); p.positionY.setTargetAtTime(y, t, 0.03); p.positionZ.setTargetAtTime(z, t, 0.03); });
   }
   /** Equal-power on purpose: the browsers' HRTF set cuts a 20 dB step at 6 kHz and a notch at 10 kHz into the sizzle. */
   private panner(ref: number, rolloff = 1): PannerNode {
@@ -364,9 +365,9 @@ export class AudioEngine {
 /** Head height over that person's plate. */
 function seatOf(who: string): [number, number, number] { const [sx, sz] = SEATS[who] ?? [0, 0], c = Math.cos(TABLE.rot), s = Math.sin(TABLE.rot); return [TABLE.x + sx * c + sz * s, TABLE.y + 0.45, TABLE.z - sx * s + sz * c]; }
 
-/** Transparent up to 0.5, then bends smoothly toward 0.83. Input is pre-scaled by 1/4, so it stays monotonic up to +12 dBFS. */
+/** Transparent up to 0.5, then bends smoothly toward 0.78. Input is pre-scaled by 1/4, so it stays monotonic up to +12 dBFS. */
 function softClip(): Float32Array<ArrayBuffer> {
   const n = 8193, c = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 8 - 4, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.5 ? a : 0.5 + 0.33 * Math.tanh((a - 0.5) / 0.33)); }
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 8 - 4, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.5 ? a : 0.5 + 0.28 * Math.tanh((a - 0.5) / 0.28)); }
   return c;
 }

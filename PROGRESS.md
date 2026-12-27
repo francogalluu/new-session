@@ -29,7 +29,7 @@ Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/m
 | UI and dialogue (`src/ui`, `src/gameplay/dialogue`) | Integrated; 324 lines plus verdict phrases |
 | QA | Independent pass done, 20 of 23 findings fixed and the main ones re-checked on the production build |
 | Render, vfx, post (`src/render`, `src/vfx`) | Three independent critiques so far: about 5, 5.7 and 6.4 out of 10 (target 9). Inside-out swept geometry fixed after the third, not re-scored yet |
-| Audio (`src/audio`) | Integrated, measured from spectrograms; nobody has listened to it yet |
+| Audio (`src/audio`) | Integrated. Levels, cues and buffers are measured (`tools/audio`), never listened to by a person |
 
 ## Choices made on 25 Dec
 - Recovered work went to branch `recuperado` first, then to `main` once it compiled, passed the tests and the shop path played in the browser.

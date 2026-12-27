@@ -59,8 +59,8 @@ export class Library {
   start(): void {
     this.mode = 'worker'; let w: Worker; const back = () => { if (this.mode !== 'worker' || !this.todo.length) return; this.worker?.terminate(); this.worker = null; this.mode = 'page'; this.step(); };
     try { w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }); } catch { back(); return; }
-    this.worker = w; const boot = setTimeout(back, 8000);              // a blocked worker says nothing at all
-    w.onmessage = (e: MessageEvent<Raw>) => { clearTimeout(boot); this.take(e.data); if (!this.todo.length) { w.terminate(); this.worker = null; } }; w.onerror = (e) => { e.preventDefault?.(); clearTimeout(boot); back(); }; w.onmessageerror = back;
+    this.worker = w; let heard = false; const boot = setTimeout(() => setTimeout(() => { if (!heard) back(); }, 1000), 8000);   // a blocked worker says nothing at all; the second wait is for a page that was itself too busy to listen
+    w.onmessage = (e: MessageEvent<Raw>) => { heard = true; clearTimeout(boot); this.take(e.data); if (!this.todo.length) { w.terminate(); this.worker = null; } }; w.onerror = (e) => { e.preventDefault?.(); clearTimeout(boot); back(); }; w.onmessageerror = back;
   }
   private step(): void { const k = this.todo[0]; if (!k) return; this.get(k); this.slice = setTimeout(() => this.step(), 25); }
   private take(r: Raw): AudioBuffer[] {

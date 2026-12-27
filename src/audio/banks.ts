@@ -59,11 +59,11 @@ export function fireLoop(r: Rng, sr: number, sec: number): Float32Array {
   const slow = wander(r, sec, 1.3), fl = wander(r, sec, 9), fl2 = wander(r, sec, 15);
   const tongue: Env = (t) => Math.exp(0.6 * slow(t) + 0.8 * fl(t));
   const o = white(r, sr, sec, tongue);
-  biquad(o, sr, 'lp', 130, 0.7, 0, true); biquad(o, sr, 'lp', 260, 0.7, 0, true); biquad(o, sr, 'hp', 38, 0.7, 0, true); toRms(o, 0.085);
+  biquad(o, sr, 'lp', 130, 0.7, 0, true); biquad(o, sr, 'lp', 260, 0.7, 0, true); biquad(o, sr, 'hp', 38, 0.7, 0, true); toRms(o, 0.06);
   const m = white(r, sr, sec, (t) => tongue(t) * Math.exp(0.7 * fl2(t)));
-  biquad(m, sr, 'bp', 480, 0.7, 0, true); mix(o, toRms(m, 0.05));
+  biquad(m, sr, 'bp', 480, 0.7, 0, true); mix(o, toRms(m, 0.075));
   const h = white(r, sr, sec, (t) => tongue(t) ** 1.5);
-  biquad(h, sr, 'hp', 1300, 0.6, 0, true); biquad(h, sr, 'lp', 4200, 0.6, 0, true); mix(o, toRms(h, 0.009));
+  biquad(h, sr, 'hp', 1300, 0.6, 0, true); biquad(h, sr, 'lp', 4200, 0.6, 0, true); mix(o, toRms(h, 0.02));
   for (let k = 0; k < 16 * sec; k++) { const f = logRange(r, 900, 5200); burst(o, sr, r, r.next() * sec, f, 0.035 * heavy(r, 0.8), true); }
   return toRms(o, 0.1);
 }
@@ -150,7 +150,7 @@ export function chirrido(r: Rng, sr: number): Float32Array {
 function slapInto(o: Float32Array, sr: number, r: Rng, at: number, a: number): void {
   const b = buf(sr, 0.3);
   ping(b, sr, 0.002, r.range(82, 105), 0.034, 1.1); ping(b, sr, 0.002, r.range(165, 210), 0.02, 0.6); ping(b, sr, 0.003, r.range(310, 420), 0.011, 0.35);
-  const w = white(r, sr, 0.16, (t) => Math.min(1, t / 0.0012) * Math.exp(-t / 0.016)); biquad(w, sr, 'bp', 850, 0.5); mix(b, w, 1.5, 60);
+  const w = white(r, sr, 0.16, (t) => Math.min(1, t / 0.0012) * Math.exp(-t / 0.016)); biquad(w, sr, 'bp', 1050, 0.45); mix(b, w, 2.8, 60);
   for (let k = 0; k < 26; k++) bubble(b, sr, 0.006 + r.next() ** 2 * 0.09, logRange(r, 500, 2400), 0.5, 0.0022, 0.13 * r.next());
   mix(o, b, a, Math.floor(at * sr));
 }
@@ -273,10 +273,10 @@ export function derrumbe(r: Rng, sr: number): Float32Array {
   for (let k = 0; k < 48; k++) clink(o, sr, r, 0.02 + r.next() ** 1.6 * 0.95, logRange(r, 1500, 5600), 0.3 * heavy(r, 0.7), r.range(0.6, 1.6));
   return finish(o, sr);
 }
-/** A handful of people clapping politely, each with their own hands and tempo. */
+/** A long table clapping, each with their own hands and tempo. */
 export function aplauso(r: Rng, sr: number): Float32Array {
   const sec = 4.2, o = buf(sr, sec);
-  for (let p = 0; p < 4; p++) {
+  for (let p = 0; p < 9; p++) {
     const f = r.range(780, 1700), per = r.range(0.225, 0.31), a = r.range(0.45, 1), end = r.range(2.3, 3.6);
     for (let t = r.range(0.02, 0.45); t < end; t += per * (1 + r.gauss() * 0.035)) {
       const g = a * r.range(0.65, 1) * Math.min(1, (end - t) / 0.9);

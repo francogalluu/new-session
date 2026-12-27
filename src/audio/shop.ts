@@ -50,7 +50,7 @@ export function plata(r: Rng, sr: number): Float32Array {
 /** Bofe, the manager: a purr. Pulses at 25 Hz through chest and nose, breathing in and out. */
 export function gato(r: Rng, sr: number): Float32Array {
   const sec = 1.8, o = buf(sr, sec), j = wander(r, sec, 9); let t = 0.02;
-  while (t < sec - 0.08) { const br = 0.55 + 0.45 * Math.sin((t / 0.9) * Math.PI * 2 - 0.6), a = 0.5 * br * Math.min(1, t * 6, (sec - t) * 5); strike(o, sr, r, t, [[82, 0.012, 1], [165, 0.010, 0.7], [310, 0.006, 0.4], [690, 0.003, 0.2]], a, 0.05); snap(o, sr, r, t, 0.0022, a * 0.22, 0.2); t += 1 / (25.5 + 1.6 * j(t)); }
+  while (t < sec - 0.08) { const br = 0.55 + 0.45 * Math.sin((t / 0.9) * Math.PI * 2 - 0.6), a = 0.5 * br * Math.min(1, t * 6, (sec - t) * 5); strike(o, sr, r, t, [[82, 0.012, 0.6], [165, 0.010, 0.8], [310, 0.006, 0.9], [690, 0.003, 0.8], [1350, 0.002, 0.4]], a, 0.05); snap(o, sr, r, t, 0.0022, a * 0.45, 0.35); t += 1 / (25.5 + 1.6 * j(t)); }
   echo(o, Math.floor(0.0031 * sr), 0.3); return finish(o, sr);
 }
 /** A couple of steps on granite tile with sawdust. */

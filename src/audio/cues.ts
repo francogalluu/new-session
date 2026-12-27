@@ -7,10 +7,10 @@ const tick = (o: Float32Array, sr: number, r: Rng, at: number, f: number, a: num
 
 // ---------------------------------------------------------------- loops
 
-/** Fat raining on the embers: some fourteen drops a second, no two alike. Stands in for the drops too many to fire one by one. */
+/** Fat raining on the embers: some fourteen drops a second. Stands in for the drops too many to fire one by one. */
 export function goteoLoop(r: Rng, sr: number, sec: number): Float32Array {
-  const o = buf(sr, sec), n = o.length;
-  for (let k = 0; k < 14 * sec; k++) { const d = gota(r, sr), g = 0.3 * heavy(r, 0.7), at = Math.floor(r.next() * n); for (let i = 0; i < d.length; i++) o[(at + i) % n]! += d[i]! * g; }
+  const o = buf(sr, sec), n = o.length, drops = Array.from({ length: 28 }, () => gota(r, sr));
+  for (let k = 0; k < 14 * sec; k++) { const d = r.pick(drops), g = 0.3 * heavy(r, 0.7), at = Math.floor(r.next() * n); for (let i = 0; i < d.length; i++) o[(at + i) % n]! += d[i]! * g; }
   return toRms(o, 0.1);
 }
 /** Meat turning to coal: no juice left, so no steam; hard ticks in tight runs over a rough, dry breath that comes and goes. */

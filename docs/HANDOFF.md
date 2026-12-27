@@ -11,7 +11,12 @@ The owner's full brief is not in the repo; the essentials are in `PROGRESS.md`, 
 - Faces: Don Cacho carries his head 2 cm higher over an open collar with a skin neck; no loose strands beside the cheeks; skin back faces seen through gaps are dark.
 - Raw vacío: a thin fat cap lets the lean show (render only; changing the sim's `fatCapAt` broke the flare and preset tests).
 - 25-26 Dec, graphics passes with fresh critiques after each: baked Blender models for the hanging rib rack and flank in the shop (`tools/blender/*.py`, `public/models`), grill marks, cut colour thresholds, embers capped near 1000 °C with sharper cracks, Cacho's head from the family's face builder (`shop/cachohead.ts`), eye catchlights, up to four slices laid over on the board, sausages with yaw, scale and curl, molleja lobes.
-- Audio harness (`tools/audio/render.mjs`) has scenes `voces` and `llovizna`; it renders offline and prints levels and spectrograms.
+- Sound, 27 Dec. Everything below is measured from the samples; nobody has listened to it.
+  - `src/audio/library.ts` names every sound and builds it from a seeded recipe in `worker.ts` while the page loads (`AudioEngine.prepare()` in `main.ts`); if workers are blocked the page builds one sound per slice. `banks.ts`, `cues.ts`, `shop.ts`, `ambience.ts` hold the recipes, `voice.ts` the talking (a small formant voice reads the line itself), `engine.ts` mixes.
+  - The player is told by ear: `costra` (that side has its colour, turn it), `quemado` + a dry crackling loop (this side is burning now), `apagar` (the coals are going out, again every 13-19 s), `rodar`, `robo`, `tapa`, `pelotazo`, `rafaga`, `ladrido`. They come from `AudioEngine.tells()` or from `play()` calls in `gameplay/`.
+  - The solver lets fall 20 to 80 drops of fat a second (it runs six times real time): up to about six are fired one by one, the rest is a loop.
+  - Pause and hidden tab fade and suspend the audio clock. `setRoom('tienda')` keeps the fire at home while the player is at Don Cacho's.
+  - To measure again: `node tools/audio/render.mjs <out> [scene ...]` prints loudness (LUFS), true peak, octave bands, how far each cue stands over the mix on laptop speakers, and the state of every buffer. `MOTOR=node` renders without a browser (npm `node-web-audio-api` on NODE_PATH), `live` and `soak` check voices and leaked nodes in Chromium. `trace.mjs` records what the real solver sends.
 
 ## What happened on 25 Dec
 The 24-25 Dec session finished the shop connection, the career, a graphics pass and the family, then stopped on a usage limit before pushing.
