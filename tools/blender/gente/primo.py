@@ -26,5 +26,5 @@ def hair(c, T):
     T.plant(950, at(c.hair), comb, lambda p: .040 - .016 * (p[:, 2] < ce[2]), width=.0140, lift=19, droop=.42, face=.55, sink=.0015, segs=2)
     T.plant(60, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .012), browway, lambda p: .0070 + 0 * p[:, 0], width=.0018, lift=8, droop=.05, face=.1, sink=.0005, tiles=range(6), segs=1)
 
-R = hombre(dict(pre=pre, id='primo', body='Male_Child_02', head='Male_Child_01', seed=9, face={'AU_12_LipCornerPuller': .60, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .25}, neckfit=dict(out=.7, fall=.9, step=.017), refine=[('g_head', .013, .7), ('g_body', .055, .5)], head_tex=head_tex, body_tex=body_tex, hair=hair,
+R = hombre(dict(pre=pre, id='primo', body='Male_Child_02', head='Male_Child_01', seed=9, face={'AU_12_LipCornerPuller': .60, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .25}, neckfit=dict(out=.7, fall=.9, step=.017, close=1), refine=[('g_head', .013, .7), ('g_body', .055, .5)], head_tex=head_tex, body_tex=body_tex, hair=hair,
     tones=[[.25, .010, .020]] * 6 + [[.33, .016, .032]] * 3 + [[.19, .006, .012]]))

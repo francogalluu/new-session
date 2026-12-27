@@ -147,7 +147,7 @@ function graph(kind: Kind, q: SkinQuality): Graph {
   const map = S.data.xy.mul(2).sub(1), dn = S.det.xy.mul(2).sub(1), amp = mix(float(0.55), 0.46, S.piel), xy = map.mul(head ? 1.12 : mix(float(1.35), 1.5, S.piel)).add(dn.mul(amp)), nMap = normalize(F.T.mul(xy.x).add(F.B.mul(xy.y)).add(back.mul(map.dot(map).oneMinus().max(0.05).sqrt())));
   const bulge = S.eyeUv, cornea = normalize(back.add(F.T.mul(bulge.x).add(F.B.mul(bulge.y)).mul(smoothstep(1.35, 0.7, bulge.length()).mul(0.30))));
   const normal = head ? mix(nMap, cornea, S.ojo).normalize() : nMap;
-  const rough = head ? mix(mix(float(0.60), S.gloss.mul(-0.6).add(0.60).clamp(0.32, 0.65), S.piel), 0.07, S.ojo) : mix(mix(float(0.92), 0.45, smoothstep(0.13, 0.40, S.gloss)), S.gloss.mul(-0.9).add(0.62).clamp(0.36, 0.65), S.piel);
+  const rough = head ? mix(mix(float(0.60), S.gloss.mul(-0.6).add(0.60).clamp(0.32, 0.65), S.piel), 0.07, S.ojo) : mix(mix(float(0.92), 0.45, smoothstep(0.13, 0.40, S.gloss)), S.gloss.mul(-0.8).add(0.70).clamp(0.50, 0.72), S.piel);
   G = { color: vec4(c, 1), normal, rough, ao: S.ao.mul(head ? S.lid : 1), cut: null, assign }; graphs.set(id, G); return G;
 }
 

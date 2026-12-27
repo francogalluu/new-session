@@ -122,7 +122,7 @@ export class Avatar {
   /** Bends arm `i` (elbow kept on the side it already is) so the wrist lands on `T`; `lift` raises the elbow. Returns the forearm's lowest height above `table`'s cloth. */
   private bend(i: number, T: THREE.Vector3, lift: number, hang = 0): void {
     const { Q, X } = this, u = 7 + i * 4, S = X[u]!, E = X[u + 1]!, W = X[u + 2]!, a = this.off[u + 1]!.length(), b = this.off[u + 2]!.length(), e0 = E.clone().sub(S), f0 = W.clone().sub(E), d0 = W.clone().sub(S).normalize(), pole = e0.clone().addScaledVector(d0, -e0.dot(d0));
-    const d = T.clone().sub(S); let L = d.length(); const m = 0.965 * (a + b); if (L > m) { d.multiplyScalar(m / L); L = m; T.copy(S).add(d); } d.divideScalar(L || 1); pole.applyQuaternion(_q.setFromUnitVectors(d0, d)); if (hang) pole.normalize().lerp(_d.set(i ? -0.42 : 0.42, -1, -0.25).normalize(), hang).multiplyScalar(0.12); pole.y += lift * 0.12; pole.addScaledVector(d, -pole.dot(d)).normalize();
+    const d = T.clone().sub(S); let L = d.length(); const m = 0.965 * (a + b); if (L > m) { d.multiplyScalar(m / L); L = m; T.copy(S).add(d); } d.divideScalar(L || 1); pole.applyQuaternion(_q.setFromUnitVectors(d0, d)); if (hang) pole.normalize().lerp(_d.set(i ? -0.26 : 0.26, -1, -0.70).normalize(), hang).multiplyScalar(0.12); pole.y += lift * 0.12; pole.addScaledVector(d, -pole.dot(d)).normalize();
     const c = Math.min(1, Math.max(-1, (a * a + L * L - b * b) / (2 * a * L))), E1 = S.clone().addScaledVector(d, a * c).addScaledVector(pole, a * Math.sqrt(1 - c * c)), e1 = E1.clone().sub(S), f1 = T.clone().sub(E1), n0 = e0.clone().cross(f0), n1 = e1.clone().cross(f1); if (n0.length() < 1e-4) n0.crossVectors(e0, pole);
     const h0 = Math.atan2(f0.x, f0.z), h1 = Math.atan2(f1.x, f1.z); let dh = h1 - h0; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI;
     Q[u]!.premultiply(turn(e0, n0, e1, n1, new THREE.Quaternion())); Q[u + 1]!.premultiply(turn(f0, n0, f1, n1, new THREE.Quaternion())); Q[u + 2]!.premultiply(_q.setFromAxisAngle(Y, dh * 0.6)); E.copy(E1); W.copy(T);
@@ -138,14 +138,14 @@ export class Avatar {
     for (const i of [0, 1] as const) {
       const c0 = 6 + i * 4, js = [c0, c0 + 1, c0 + 2, c0 + 3], fs = Array.from({ length: 15 }, (_, k) => i * 15 + k), grip = i === 1 ? o.grip : null; let g = 0;
       if (tk && !grip) { for (const j of js) fk(j, tk.q[j]!); const y = (X[c0 + 3]!.y - X[3]!.y) / s; g = o.talk * smooth(-0.34, -0.16, y); if (g > 0.001) mixPose(S, tk, g, js, fs); }
-      if (cl && !grip) mixPose(S, cl, o.clap, js, fs);
+      if (cl && !o.grip) mixPose(S, cl, o.clap, js, fs);   /* whoever holds a glass raises it, and the other hand stays on the cloth */
       for (const j of js) fk(j, S.q[j]!); const W = X[c0 + 3]!, hq = Q[c0 + 3]!, sg = i ? -1 : 1;
       if (grip) {   // the glass decides, the hand goes with it: palm against it, thumb side up
         mixPose(S, pl.glass, 1, [], fs); hq.copy(grip.q).multiply(GRIP); const w = _c.copy(grip.at).sub(_a.set(0.088, 0, 0).applyQuaternion(hq).multiplyScalar(s)).sub(_b.set(0, grip.r + 0.012, 0).applyQuaternion(hq).multiplyScalar(s)).clone(), keep = hq.clone(); this.bend(i, w, this.raise[i]!, 0.75); hq.copy(keep); this.settle(i, w, T, o.dt, true);
       } else {
         const yc = (W.y - X[0]!.y) / s + S.p.y, t = W.clone(); let moved = 0;
         if (T && o.seat !== null) {
-          const low = (1 - smooth(0.06, 0.28, yc - 0.785)) * (1 - o.clap) * (1 - 0.85 * g), palm = _a.set(0.075 * s, 0, 0).applyQuaternion(hq).add(t);
+          const low = (1 - smooth(0.06, 0.28, yc - 0.785)) * (1 - (o.grip ? 0 : o.clap)) * (1 - 0.85 * g), palm = _a.set(0.075 * s, 0, 0).applyQuaternion(hq).add(t);
           t.y += (T.y + 0.006 + (yc - 0.745) * s - t.y) * low;
           for (let it = 0; it < 3; it++) {   /* sideways round the plate, and the wrist never behind the edge: a palm rests on cloth, not on air */
             palm.set(0.075 * s, 0, 0).applyQuaternion(hq).add(t); let nx = palm.x - T.plate.x + sg * 0.06, nz = palm.z - T.plate.z; const r = Math.hypot(nx, nz) || 1, need = 0.175 - r; if (need > 0) { nx /= r; nz /= r; if (nz < 0) nz *= 0.2; if (Math.abs(nx) < 0.5) nx = Math.sign(nx || sg) * 0.5; t.x += nx * need * low; t.z += nz * need * low; }

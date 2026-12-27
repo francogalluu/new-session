@@ -133,8 +133,8 @@ def refine(o, name, longest, bulge=.6, where=None):
         bm.normal_update()
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3 and f.material_index == i], quad_method='SHORT_EDGE'); bm.to_mesh(o.data); bm.free(); o.data.update()
 
-def neck(o, arm, rings=4, step=.014, out=.1, fall=1.2):
-    """Carry the skin of the neck on down inside the collar: the head's mesh stops where its own coat began."""
+def neck(o, arm, rings=4, step=.014, out=.1, fall=1.2, close=0):
+    """Carry the skin of the neck on down inside the collar: the head's mesh stops where its own coat began. close: how much the skin heads for the edge of a wide collar."""
     o.data.attributes.new('ext', 'FLOAT', 'POINT'); bm = bmesh.new(); bm.from_mesh(o.data); dl = bm.verts.layers.deform.verify(); xl = bm.verts.layers.float['ext']; uv = bm.loops.layers.uv.active; hi = [m.name for m in o.data.materials].index('g_head'); nk = arm.data.bones['Bip01 Neck'].head_local; B = [e for e in bm.edges if e.is_boundary and e.link_faces[0].material_index == hi]
     seen, loops = set(), []
     for e in B:
@@ -149,10 +149,19 @@ def neck(o, arm, rings=4, step=.014, out=.1, fall=1.2):
     for _ in range(12): run = {v: (run[v] + sum((run[x] for x in nb[v]), Vector())) / (1 + len(nb[v])) for v in vs}
     run = {v: r.normalized() for v, r in run.items()}; prev = {v: v for v in vs}; uvp = {(e, l.vert): l[uv].uv.copy() for e in L for l in e.link_loops[0].face.loops if l.vert in e.verts}
     way = {e: (e.link_loops[0].vert, e.link_loops[0].link_loop_next.vert) for e in L}      # read once: a new face changes which loop comes first
+    goal = {}
+    if close:
+        bf = [f for f in bm.faces if f.material_index != hi]; ix = {v: i for i, v in enumerate({v for f in bf for v in f.verts})}; tree = BVHTree.FromPolygons([tuple(v.co) for v in ix], [[ix[v] for v in f.verts] for f in bf])
+        for v in vs:      # the edge of the collar: the highest cloth met on the way out from the neck's axis
+            d = Vector((v.co.x - nk.x, v.co.y - nk.y, 0)).normalized(); goal[v] = None
+            for z in np.arange(.06, -.16, -.004):
+                h = tree.ray_cast(Vector((nk.x, nk.y, nk.z + z)), d, .14)
+                if h[0] is not None: goal[v] = h[0] + d * (.002 + .030 * abs(d.x) ** 1.5) + Vector((0, 0, -.007 - .009 * abs(d.x))); break
+        for _ in range(3): goal = {v: (g + sum((goal[x] for x in nb[v] if goal[x]), Vector())) / (1 + sum(1 for x in nb[v] if goal[x])) if g else g for v, g in goal.items()}
     for k in range(1, rings + 1):
         cur = {}
         for v in vs:
-            r = Vector((v.co.x - nk.x, v.co.y - nk.y, 0)).normalized(); q = min(1, (k - 1) / rings * fall); d = (run[v] * (1 - q) + (Vector((0, 0, -1)) + r * out) * q).normalized(); n = bm.verts.new(prev[v].co + d * step); n[xl] = 1; t = k / rings
+            r = Vector((v.co.x - nk.x, v.co.y - nk.y, 0)).normalized(); q = min(1, (k - 1) / rings * fall); d = (run[v] * (1 - q) + (Vector((0, 0, -1)) + r * out) * q).normalized(); t = k / rings; q1 = prev[v].co + d * step; n = bm.verts.new(q1.lerp(v.co.lerp(goal[v], t) + Vector((0, 0, -.012 * math.sin(math.pi * t))), close * t ** .5) if goal.get(v) else q1); n[xl] = 1
             for g, w in v[dl].items(): n[dl][g] = n[dl].get(g, 0) + w * (1 - t)
             for g, w in body[kd.query(np.array(n.co))[1]][dl].items(): n[dl][g] = n[dl].get(g, 0) + w * t
             cur[v] = n

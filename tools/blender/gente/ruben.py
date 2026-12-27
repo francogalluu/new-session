@@ -17,7 +17,7 @@ def shape(m, J, c):
     h = m.verts('g_head') & (z < J['Head'][2]); k = smooth(J['Head'][2] + .0, J['Neck'][2] + .02, z) * h; p[:, 0] *= 1 + .07 * k; p[:, 1] -= .008 * k * (p[:, 1] < J['Neck'][1])
 
 def pre(o, J):
-    strip(o, J, 'Sports_Male_02', bareskin, .09, .12)
+    strip(o, J, 'Sports_Male_02', bareskin, .09, .075)
 
 def head_tex(c):
     L, P, J = c.L, c.P, c.J; hair = smooth(.60, .44, blur(L[..., 0], 5)) * (1 - boxmask([(.33, .19), (.67, .19), (.67, .53), (.33, .53)], .01)); mou = boxmask(MOU, .004); inner = boxmask([(0, .58), (.36, .58), (.36, 1), (0, 1)], .001); edge = J['LEye'][2] + .062 + .040 * smooth(-.02, .10, P[..., 1] - J['LEye'][1] - .06) + .022 * (noise(P, 45, 6, 3) - .5); bare = smooth(-.020, .020, P[..., 2] - edge + .030 * (noise(P * [1, 1, .18], 420, 12, 2) - .5)); L = c.L = L + (TONE + np.stack([-.02 + .5 * (L[..., 0] - blur(L[..., 0], 12)), .003 + 0 * hair, .004 + 0 * hair], -1) - L) * (bare * hair * .93)[..., None]; hair = hair * (1 - bare); m = (1 - hair) * (1 - inner) * smooth(.30, .42, L[..., 0]); ref = boxmask(K(120, 260, 550, 260, 520, 360, 150, 360), .01)
@@ -45,7 +45,7 @@ def body_tex(c):
     f = cloth(c.N, 1.); uv_t = boxmask([(.34, .06), (.66, .06), (.70, .30), (.70, .60), (.68, .86), (.32, .86), (.30, .60), (.30, .30)], .002); Y, X = np.mgrid[0:S, 0:S].astype('f4') / S
     skin = skin * (1 - (uv_t > .5) * (sleeve < .5)); ang = np.arctan2(x, -(P[..., 1] - J['Spine1'][1])) * .150
     # shirt: broad stripes hang with the cloth; sleeves plain with a mustard cuff
-    fr = (uv_t > .5) & br_front(P, J); kx = ((X[fr] - .5) * x[fr]).sum() / (x[fr] ** 2).sum(); hi_ = smooth(J['Spine2'][2] + .02, J['Spine2'][2] + .10, z); XX = (X - .5) * (1 - hi_) + kx * x * hi_; s = np.abs(((XX / .040 + .5) % 2) - 1); st = smooth(.47, .53, s)[..., None]; cl = PET * (1 - st) + MUS * st; plain = np.maximum(smooth(.25, .35, sleeve + 0 * x), smooth(.175, .185, np.abs(x)) * smooth(J['Spine2'][2] + .05, J['Spine2'][2] + .09, z))[..., None]; cl = cl * (1 - plain) + PET * plain; trim = (red * (np.abs(z - J['Neck'][2]) < .14) * (np.abs(x) < .10))
+    fr = (uv_t > .5) & br_front(P, J); kx = ((X[fr] - .5) * x[fr]).sum() / (x[fr] ** 2).sum(); hi_ = smooth(J['Spine2'][2] + .02, J['Spine2'][2] + .10, z); XX = (X - .5) * (1 - hi_) + kx * x * hi_; s = np.abs(((XX / .040 + .5) % 2) - 1); st = smooth(.47, .53, s)[..., None]; cl = PET * (1 - st) + MUS * st; yoke = smooth(J['Neck'][2] - .075, J['Neck'][2] - .071, z - .10 * np.abs(x)); plain = np.maximum(np.maximum(smooth(.25, .35, sleeve + 0 * x), smooth(.175, .185, np.abs(x)) * smooth(J['Spine2'][2] + .05, J['Spine2'][2] + .09, z)), yoke)[..., None]; cl = cl * (1 - plain) + PET * plain; trim = (red * (np.abs(z - J['Neck'][2]) < .14) * (np.abs(x) < .10))
     neckring = red * smooth(.036, .030, np.abs(np.hypot((X - .5) / 1.2, Y - .478) - .012) - .012); cuff = red * smooth(.30, .5, sleeve) * smooth(.21, .23, np.abs(x)); k = np.maximum(np.clip(neckring, 0, 1), cuff)[..., None]; cl = cl * (1 - k) + MUS * k
     cl = cl + np.stack([f + .018 * (noise(P, 900, 3, 2) - .5) + .03 * (noise(P, 14, 5, 2) - .5), 0 * f, 0 * f], -1); leg = smooth(J['Pelvis'][2] - .06, J['Pelvis'][2] - .10, z) * (1 - uv_t); sh = NAVY + np.stack([f * .8, 0 * f, 0 * f], -1); foot = z < .5
     out = np.where((uv_t > .5)[..., None] | (sleeve > .3)[..., None], cl, np.where(foot[..., None], L * [1, .3, .3], sh)); crest(out); inside = (L[..., 0] < .1) & (np.hypot(X - .5, Y - .478) < .04); out[inside] = PET * .85
