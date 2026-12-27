@@ -1,0 +1,19 @@
+/* The door for phones and tablets without a mouse. Sizes in em from .pu; one column upright, two lying down. */
+.eh.pu { font-size: clamp(14px, min(4.3vw, 1.95vh), 25px); pointer-events: auto; user-select: text; -webkit-user-select: text; overflow: auto; background: radial-gradient(ellipse at 50% 108%, #6b2a12 0, #3a170b 32%, #1c0c07 62%, #120805 100%) fixed; -webkit-text-size-adjust: 100%; }
+.pu-in { min-height: 100%; box-sizing: border-box; padding: max(1.2em, env(safe-area-inset-top)) max(1.5em, env(safe-area-inset-right)) max(1.4em, env(safe-area-inset-bottom)) max(1.5em, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1em; }
+.pu-sign { width: min(100%, 25em); flex: none; }
+.pu-sign .eh-sign { max-height: none; } .pu-sign .eh-sign > g:last-child { display: none; }
+.pu-text { width: min(100%, 23em); text-align: center; }
+.pu h1 { margin: 0 0 .45em; font-weight: 400; font-size: 1.5em; line-height: 1.18; color: var(--ocre); }
+.pu p { margin: 0; text-wrap: balance; } .pu-lead { font-size: 1.16em; line-height: 1.36; } .pu .pu-what { margin-top: .6em; font-size: 1.16em; line-height: 1.36; font-style: italic; }
+.pu .eh-filete { width: 82%; margin: .7em auto .5em; }
+.eh.pu .pu-go { display: inline-block; font-size: 1.62em; min-height: 48px; padding: .42em 1.3em .36em; line-height: 1.35; }
+.pu-go .eh-line { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--oxido); } .pu-go:active .eh-line { color: #bb3a24; } .pu-go > .eh-b { position: relative; }
+.pu .pu-note { margin-top: .5em; font-size: .98em; line-height: 1.38; opacity: .92; }
+.pu .pu-keys { display: none; margin-top: .8em; font-size: .98em; font-style: italic; color: #f3cd80; }
+@media (min-width: 700px) and (min-height: 600px) { .pu .pu-keys { display: block; } }
+@media (orientation: landscape) {
+  .eh.pu { font-size: clamp(12.5px, min(1.72vw, 3.75vh), 23px); }
+  .pu-in { flex-direction: row; gap: 2em; } .pu-sign { flex: 0 1 42%; width: auto; } .pu-text { width: auto; flex: 0 1 28em; }
+  .pu h1 { font-size: 1.85em; } .pu .eh-filete { width: 58%; margin: .45em auto .3em; }
+}
