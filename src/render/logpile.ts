@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { BRASERO, FIREBOX } from '../config/layout';
 import type { FireSnap } from '../shared/protocol';
 import { hash3, smooth } from '../shared/rng';
+import { joinSeam } from './logscans';
 import { Pile, cutHull, hullOf, type Body, type Hull } from './settle';
 
 export interface LogHearth { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number; }
@@ -123,11 +124,11 @@ export class LogPile {
 
 /** The stretch of a log between x = a and x = b, snapped off: what lies beyond the break folds in and becomes its burnt, splintered end. */
 function snapped(g: THREE.BufferGeometry, a: number, b: number, seed: number): THREE.BufferGeometry {
-  const o = g.clone(), P = o.attributes.position as THREE.BufferAttribute, U = o.attributes.uv as THREE.BufferAttribute | undefined, F = o.attributes.burn as THREE.BufferAttribute | undefined, n = P.count, ref = g.attributes.position as THREE.BufferAttribute; let cy = 0, cz = 0; for (let i = 0; i < n; i++) { cy += ref.getY(i) / n; cz += ref.getZ(i) / n; }
+  const o = g.clone(), P = o.attributes.position as THREE.BufferAttribute, F = o.attributes.burn as THREE.BufferAttribute | undefined, n = P.count, ref = g.attributes.position as THREE.BufferAttribute; let cy = 0, cz = 0; for (let i = 0; i < n; i++) { cy += ref.getY(i) / n; cz += ref.getZ(i) / n; }
   for (let i = 0; i < n; i++) {
     const x = ref.getX(i), y = ref.getY(i), z = ref.getZ(i), end = x < a + 0.03 ? -1 : x > b - 0.03 ? 1 : 0; if (!end) continue; const seedE = seed * 3 + end, lean = (hash3(seedE, 1, 9) - 0.5) * 1.1, lean2 = (hash3(seedE, 2, 9) - 0.5) * 1.1, jag = (hash3(Math.round(y * 160), Math.round(z * 160), seedE) - 0.5) * 0.016;
     const cut = (end < 0 ? a : b) + (y - cy) * lean + (z - cz) * lean2 + jag, over = (x - cut) * end; if (over <= 0) { if (F) F.setX(i, Math.max(F.getX(i), 0.9 * (1 + over / 0.05))); continue; }
-    const t = Math.min(1, over / 0.045), s = Math.sqrt(1 - t); P.setXYZ(i, cut + end * 0.007 * t - end * 0.5 * jag * t, cy + (y - cy) * s, cz + (z - cz) * s); if (U) U.setX(i, U.getX(i) - (over - (1 - s) * 0.03) * (Math.sign(U.getX(i) * x) || 1)); if (F) F.setX(i, 1);
+    const t = Math.min(1, over / 0.045), s = Math.sqrt(1 - t); P.setXYZ(i, cut + end * 0.007 * t - end * 0.5 * jag * t, cy + (y - cy) * s, cz + (z - cz) * s); if (F) F.setX(i, 1);
   }
-  o.computeVertexNormals(); return o;
+  o.computeVertexNormals(); joinSeam(o); return o;
 }

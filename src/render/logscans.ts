@@ -51,6 +51,11 @@ export function scannedLog(k: number, size: number, len: number, seed: number, f
     put(m); ring.forEach(put); for (let c = 0; c < nr; c++) { const a = o + 1 + c, b = o + 1 + ((c + 1) % nr); if (e) tri(o, b, a); else tri(o, a, b); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('grain', new THREE.Float32BufferAttribute(grain, 3)); g.setIndex(idx); g.computeVertexNormals();
-  { const N = g.attributes.normal as THREE.BufferAttribute; for (let j = 0; j < RINGS; j++) { const a = j * w, b = a + w - 1, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); } }
+  g.userData.wide = w; joinSeam(g);
   const c0 = (rnd(7) - 0.5) * 0.24 * len, bu = new Float32Array(pos.length / 3); for (let i = 0; i < bu.length; i++) bu[i] = 0.95 * Math.max(0, 1 - Math.abs(pos[i * 3 + 1]! + c0) / (len * 0.62)); g.setAttribute('burn', new THREE.BufferAttribute(bu, 1)); return g;
+}
+/** The first and the last column of a log are the same line: one normal for both. */
+export function joinSeam(g: THREE.BufferGeometry): void {
+  const w = g.userData.wide as number | undefined, N = g.attributes.normal as THREE.BufferAttribute; if (!w) return;
+  for (let j = 0; j < RINGS; j++) { const a = j * w, b = a + w - 1, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
 }
