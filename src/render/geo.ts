@@ -124,13 +124,27 @@ const rackHalf = (c: CutSpec) => ({ l: c.length * 0.485, w: c.width * 0.468 });
  *  steeply there, like a real flank, instead of doming like a pillow. The heat solver keeps the plain map. */
 export const shapeT = (c: CutSpec, t: number, o: number, u = 0.5, v = 0.5): number => {
   if (t <= 0) return t;
-  if (c.kind === 'vacio' || c.kind === 'matambre') return Math.max(c.thickness * Math.pow(Math.min(1.25, t / c.thickness), 0.6), c.thickness * 0.5 * smooth(0.0, 0.010, o)) * (0.42 + 0.58 * smooth(0.0, 0.14, o));   // the flank thins toward its edges instead of ending in a wall
+  // a vacío is one thick muscle under the fat with a thin flap of the other running along its lean side, and it thins to ragged edges, not a wall
+  if (c.kind === 'vacio') { const flap = 0.42 + 0.58 * smooth(0.10, 0.62, v + 0.07 * Math.sin(u * 6.3 + c.seed) + 0.10 * (fbm3(u * 3.3, v * 2.1, 8.1, 3, c.seed + 67) - 0.5)); return Math.max(c.thickness * (0.42 + 0.40 * Math.min(1.3, t / c.thickness)) * flap, c.thickness * 0.16 * smooth(0.0, 0.010, o)) * (0.22 + 0.78 * Math.pow(smooth(0.0, 0.34, o), 0.62)); }
+  if (c.kind === 'matambre') return Math.max(c.thickness * Math.pow(Math.min(1.25, t / c.thickness), 0.6), c.thickness * 0.5 * smooth(0.0, 0.010, o)) * (0.42 + 0.58 * smooth(0.0, 0.14, o));   // the flank thins toward its edges instead of ending in a wall
   // a sweetbread is a bunch of small lobules: creased between them, swollen in the middle of each
   if (c.kind === 'molleja') { const n = fbm3(u * 19, v * 13, 2.1, 3, c.seed + 31), m = fbm3(u * 41, v * 29, 5.7, 2, c.seed + 37); return t * (0.80 + 0.30 * (1 - Math.abs(2 * n - 1)) + 0.10 * m); }
   return t;
 };
+/** Render-only outline of the flat cuts: the knife leaves a flank's edge bitten and torn in small flaps the solver has no use for. Only ever inside the solver's outline. */
+export const rimO = (c: CutSpec, u: number, v: number): number => {
+  const o = outline(c, u, v); if (c.kind !== 'vacio' && c.kind !== 'matambre') return o;
+  const a = Math.atan2((v - 0.5) * 2, (u - 0.5) * 2), r = (fbm3(Math.cos(a) * 4.6 + 11, Math.sin(a) * 4.6 + 3, 1.7, 4, c.seed + 91) - 0.5) * 0.17 + (vnoise3(Math.cos(a) * 11, Math.sin(a) * 11, 4.2, c.seed + 93) - 0.5) * 0.035;
+  return o - Math.max(0, 0.035 + r);
+};
+/** Fat over the face of a cut (1 = the full cap), for the picture only. A vacío carries its cap along one long side, the one over the thick muscle, with torn edges and scraps left on the lean. */
+export const capLayout = (c: CutSpec, u: number, v: number): number => {
+  const base = fatCapAt(c, u, v) / Math.max(1e-5, c.fatCap); if (c.kind !== 'vacio') return base;
+  const s = v + 0.09 * Math.sin(u * 6.1 + c.seed) + 0.20 * (fbm3(u * 3.1, v * 2.3, 4.4, 4, c.seed + 61) - 0.5) + 0.05 * (vnoise3(u * 19, v * 13, 1.1, c.seed + 62) - 0.5), sheet = smooth(0.36, 0.52, s), scraps = smooth(0.63, 0.75, fbm3(u * 6, v * 4.5, 6.6, 4, c.seed + 63)) * 0.85;
+  return Math.max(sheet, scraps) * (0.50 + 0.80 * fbm3(u * 8, v * 6, 2.9, 3, c.seed + 65) + 0.30 * smooth(0.50, 0.95, s)) * smooth(0.0, 0.04, outline(c, u, v) + 0.02);
+};
 function skinY(c: CutSpec, u: number, v: number): [number, number] {
-  if (!c.bones) { const lo = lowerAt(c, u, v); return [lo, lo + shapeT(c, thicknessAt(c, u, v), Math.max(0, outline(c, u, v)), u, v)]; }
+  if (!c.bones) { const lo = lowerAt(c, u, v); return [lo, lo + shapeT(c, thicknessAt(c, u, v), Math.max(0, rimO(c, u, v)), u, v)]; }
   const d = Math.abs(ribAxis(c, u).d), lo = 0.0042 * smooth(0.004, 0.019, d) + 0.0012 * fbm3(u * 14, v * 6, 2.2, 3, c.seed + 71);
   const T = thicknessAt(c, clamp(u, 0.08, 0.92), clamp(v, 0.14, 0.86)) - 0.10 * c.thickness * smooth(0.006, 0.020, Math.abs(ribAxis(c, clamp(u, 0.08, 0.92)).d)); return [lo, Math.max(lo + 0.012, T + 0.004 + 0.0016 * (fbm3(u * 26, v * 11, 3.3, 3, c.seed + 72) - 0.5))];
 }
@@ -139,7 +153,7 @@ function rimPath(c: CutSpec, segs: number): { R: number[]; s: number[]; per: num
   const R: number[] = [], s: number[] = [0];
   for (let k = 0; k < segs; k++) {
     const a = (k / segs) * Math.PI * 2, ca = Math.cos(a) / 2, sa = Math.sin(a) / 2; let lo = 0.3, hi = 1.4;
-    for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (outline(c, 0.5 + ca * m, 0.5 + sa * m) > 0) lo = m; else hi = m; }
+    for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (rimO(c, 0.5 + ca * m, 0.5 + sa * m) > 0) lo = m; else hi = m; }
     R.push(lo * 0.9995);
   }
   for (let k = 0; k < segs; k++) { const a = (k / segs) * Math.PI * 2, b = ((k + 1) / segs) * Math.PI * 2, q = R[(k + 1) % segs]!; s.push(s[k]! + Math.hypot((Math.cos(a) * R[k]! - Math.cos(b) * q) * 0.5 * c.length, (Math.sin(a) * R[k]! - Math.sin(b) * q) * 0.5 * c.width)); }
@@ -178,7 +192,7 @@ export function meatGeometry(c: CutSpec = VACIO, rings = 64, segs = 240): MeatGe
     const t = j / rings, s = 1 - Math.pow(1 - t, 2.1);
     for (let i = 0; i <= segs; i++) {
       const k = i % segs, a = (k / segs) * Math.PI * 2, u = 0.5 + Math.cos(a) * 0.5 * s * R[k]!, v = 0.5 + Math.sin(a) * 0.5 * s * R[k]!;
-      const o = Math.max(0, outline(c, u, v)), th = j === rings ? 0 : shapeT(c, thicknessAt(c, u, v), o, u, v), e = Math.pow(Math.min(1, o / 0.13), 0.46);
+      const o = Math.max(0, rimO(c, u, v)), th = j === rings ? 0 : shapeT(c, thicknessAt(c, u, v), o, u, v), e = Math.pow(Math.min(1, o / 0.13), 0.46);
       const yb = lowerAt(c, u, v), y = f ? yb + th : yb;
       maxT = Math.max(maxT, y);
       pos.push((u - 0.5) * c.length, y, (v - 0.5) * c.width); uv.push(u, v); face.push(f); rim.push(1 - e); side.push(S[i]! / per, clamp(y / Math.max(0.004, top[k]!)), 0);
@@ -220,9 +234,9 @@ export function sideFieldTexture(c: CutSpec, w = 768, h = 48): THREE.DataTexture
   } else {
     const n = 360, { R, s, per } = rimPath(c, n); let k = 0;
     for (let x = 0; x < w; x++) {
-      const S = ((x + 0.5) / w) * per; while (k < n - 1 && s[k + 1]! < S) k++; const a = ((k + (S - s[k]!) / (s[k + 1]! - s[k]! || 1)) / n) * Math.PI * 2, q = 0.90 * R[k]!, u = 0.5 + Math.cos(a) * 0.5 * q, v = 0.5 + Math.sin(a) * 0.5 * q, T = Math.max(0.006, thicknessAt(c, u, v)), cap = fatCapAt(c, u, v) * 1.05;
+      const S = ((x + 0.5) / w) * per; while (k < n - 1 && s[k + 1]! < S) k++; const a = ((k + (S - s[k]!) / (s[k + 1]! - s[k]! || 1)) / n) * Math.PI * 2, q = 0.90 * R[k]!, u = 0.5 + Math.cos(a) * 0.5 * q, v = 0.5 + Math.sin(a) * 0.5 * q, T = Math.max(0.006, thicknessAt(c, u, v)), cap = [[0, 0], [0.03, 0], [-0.03, 0], [0, 0.03], [0, -0.03]].reduce((m, [du, dv]) => m + capLayout(c, u + du!, v + dv!), 0) / 5 * c.fatCap * 1.05;   /* the cap's edge seen from the side: soft, no spikes */
       const seam = 0.40 + 0.22 * (fbm3(u * 7, v * 7, 0, 3, c.seed + 41) - 0.4), sk = smooth(0.42, 0.58, fbm3(u * 6, v * 6, 1.5, 3, c.seed + 47));
-      for (let y = 0; y < h; y++) { const H = (y + 0.5) / h, dep = (1 - H) * T; put(x, y, Math.max(cap > 2e-4 ? 1 - smooth(cap * 0.8, cap * 1.1 + 0.0005, dep) : 0, (1 - smooth(0.02, 0.07, Math.abs(H - seam))) * sk * 0.9), 1, (1 - smooth(0.05, 0.16, H)) * smooth(0.40, 0.55, fbm3(u * 5, v * 5, 4, 3, c.seed + 81)), Math.abs(Math.sin(a) * c.width / Math.hypot(Math.sin(a) * c.width, Math.cos(a) * c.length)) > 0.25 ? 1 : 0.3); }
+      const fr = c.kind === 'vacio' ? 0.46 * Math.min(1.2, cap / (c.fatCap * 1.05)) : 0; for (let y = 0; y < h; y++) { const H = (y + 0.5) / h, dep = (1 - H) * T, edge = fr * (0.80 + 0.40 * fbm3(u * 11, v * 11, H * 2.5, 3, c.seed + 95)); put(x, y, Math.max(c.kind === 'vacio' ? (edge > 0.04 ? 1 - smooth(edge * 0.8, edge, 1 - H) : 0) : cap > 2e-4 ? 1 - smooth(cap * 0.8, cap * 1.1 + 0.0005, dep) : 0, (1 - smooth(0.02, 0.07, Math.abs(H - seam))) * sk * 0.9), 1, (1 - smooth(0.05, 0.16, H)) * smooth(0.40, 0.55, fbm3(u * 5, v * 5, 4, 3, c.seed + 81)), Math.abs(Math.sin(a) * c.width / Math.hypot(Math.sin(a) * c.width, Math.cos(a) * c.length)) > 0.25 ? 1 : 0.3); }
     }
   }
   const t = new THREE.DataTexture(d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
@@ -234,8 +248,8 @@ export function meatFieldTexture(c: CutSpec = VACIO, w = 384, h = 220): THREE.Da
   for (let f = 0; f < 2; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const u = (x + 0.5) / w, v = (y + 0.5) / h, q = (x + (y + f * h) * w) * 4, o = outline(c, u, v);
     if (o < -0.35) continue;
-    const cap = f ? fatCapAt(c, u, v) : 0;
-    d[q] = Math.min(255, (cap / Math.max(1e-5, c.fatCap)) * 200); d[q + 1] = fatAt(c, u, v, f ? 0.985 : 0.03) * (f && cap > 0 ? 0.12 + 0.88 * smooth(0.35, 0.95, cap / Math.max(1e-5, c.fatCap)) : 1) * 255;   /* a thin film of fat lets the lean show through */ d[q + 3] = c.bones ? Math.max(0, 1 - Math.abs(ribAxis(c, u).d) / 0.02) * 255 : 0;
+    const cap = f ? capLayout(c, u, v) : 0;
+    d[q] = Math.min(255, cap * 200); d[q + 1] = fatAt(c, u, v, f ? 0.985 : 0.03) * (f && cap > 0 ? 0.12 + 0.88 * smooth(0.35, 0.95, cap) : 1) * 255;   /* a thin film of fat lets the lean show through */ d[q + 3] = c.bones ? Math.max(0, 1 - Math.abs(ribAxis(c, u).d) / 0.02) * 255 : 0;
     d[q + 2] = f ? 0 : Math.max(0, Math.min(1, (fbm3(u * 2.6 + 5, v * 2.1, 9.1, 4, c.seed + 81) - 0.44) * 6)) * 255;
   }
   const t = new THREE.DataTexture(d, w, h * 2); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
@@ -244,7 +258,7 @@ export function meatFieldTexture(c: CutSpec = VACIO, w = 384, h = 220): THREE.Da
 /** Cross-section polygon at local x = cx: strip between lower and upper surface. uv = (v, w). */
 export function sectionGeometry(c: CutSpec, cx: number, dir: 1 | -1, n = 90, m = 14): THREE.BufferGeometry {
   const u = cx / c.length + 0.5, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  let v0 = 0.5, v1 = 0.5; if (c.bones) { v0 = 0.5 - rackHalf(c).w / c.width; v1 = 1 - v0; } else { while (outline(c, u, v0) > 0 && v0 > -0.1) v0 -= 0.001; while (outline(c, u, v1) > 0 && v1 < 1.1) v1 += 0.001; }
+  let v0 = 0.5, v1 = 0.5; if (c.bones) { v0 = 0.5 - rackHalf(c).w / c.width; v1 = 1 - v0; } else { while (rimO(c, u, v0) > 0 && v0 > -0.1) v0 -= 0.001; while (rimO(c, u, v1) > 0 && v1 < 1.1) v1 += 0.001; }
   for (let i = 0; i <= n; i++) {
     const v = v0 + (v1 - v0) * (0.5 - 0.5 * Math.cos((i / n) * Math.PI)), [yb, yt] = skinY(c, u, v), th = yt - yb;
     for (let j = 0; j <= m; j++) { pos.push(cx, yb + (th * j) / m, (v - 0.5) * c.width); uv.push(v, j / m); }
