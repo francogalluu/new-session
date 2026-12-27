@@ -7,6 +7,7 @@ import { MATS, buildPerson, layout, type Layout, type MatId, type Parts } from '
 import { DOG_BONES, DOG_P, buildDog } from './dog';
 import { B, BONES } from './figure';
 import { Avatar } from './avatar';
+import { Clips, REPERTOIRE } from './mocap';
 import { DogRig, PersonRig, type Scene } from './rig';
 const { attribute, texture, vec2, vec3, float, mix, smoothstep, normalWorld, positionGeometry, normalGeometry, abs, fract, sin, floor, max, faceDirection } = tsl;
 
@@ -82,7 +83,7 @@ export class People {
   private avatars: { rig: PersonRig; a: Avatar }[] = [];
   /** Dress a guest in a scanned avatar; the sculpted body stays as the rig and for what the hand holds. */
   async wear(id: PersonId, url: string): Promise<void> {
-    const rig = this.rigs.find((r) => r.L.c.id === id); if (!rig) return; const a = await Avatar.load(url, rig.L);
+    const rig = this.rigs.find((r) => r.L.c.id === id); if (!rig) return; const [a, clips] = await Promise.all([Avatar.load(url, rig.L), Clips.load()]); a.move(clips, REPERTOIRE[id]!, rig.L.c.hair.seed);
     for (const m of a.mesh) this.root.add(m); if (rig.L.c.boina) this.root.add(a.addHat(rig.L.c.boina)); rig.hidden = true; rig.keep = [B.prop, B.fork]; this.avatars.push({ rig, a }); a.drive(rig);
   }
   dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const v of this.avatars) for (const m of v.a.mesh) m.geometry.dispose(); for (const k of MATS) this.mats[k].dispose(); this.skeleton.dispose(); this.root.removeFromParent(); }

@@ -43,7 +43,7 @@ export const CAST: Person[] = [
     bottom: { kind: 'pantalon', end: 2, grow: 0.010, folds: 1.2, seed: 16, bag: 1 }, bottomCloth: { a: [0.150, 0.125, 0.085], b: [0.1, 0.08, 0.06], pat: 'liso' }, shoe: [0.055, 0.028, 0.016],
     hands: [rest(0.200, 0.019, -0.080, 1), glass(-0.215, -0.040)], holds: 'mate', boina: [0.016, 0.017, 0.022], energy: 0.55 },
   // El tío Rubén: 57, expert in everything. Bald, black moustache, belly, football shirt of no club at all.
-  { id: 'ruben', back: 0.45, turn: 0.10, headScale: 0.999, skin: [0.420, 0.240, 0.170], iris: [0.060, 0.034, 0.018],
+  { id: 'ruben', back: 0.42, turn: 0.10, headScale: 0.999, skin: [0.420, 0.240, 0.170], iris: [0.060, 0.034, 0.018],
     build: { scale: 1.02, rows: MAN, sit: true, lean: -0.10, stoop: 0.014, shoulder: 0.186, arm: 1.16, leg: 1.12, hand: 1.08, belly: 1.05 },
     face: F({ wide: 1.055, long: 0.985, jaw: 0.006, chin: -0.001, fat: 0.92, age: 0.62, noseL: 1.04, noseW: 1.28, hump: 0.1, lips: 0.95, mouthW: 0.0262, brow: 1.0, browArch: 0.35, browThick: 1.35, smile: 0.60, neck: 0.064, ears: 1.05, open: 0.86, tilt: 0.0 }),
     hair: { style: 'herradura', recede: 0.04, thick: 0.0045, colour: [0.045, 0.038, 0.033], second: [0.26, 0.245, 0.225], mix: 0.50, moustache: 1.28, strands: 240, strandL: 0.014, seed: 23 },
@@ -59,29 +59,29 @@ export const CAST: Person[] = [
     bottom: { kind: 'pollera', end: 1.75, grow: 0.010, folds: 0.9, seed: 36 }, bottomCloth: { a: [0.075, 0.070, 0.135], b: [0.1, 0.1, 0.1], pat: 'flores' }, shoe: [0.030, 0.026, 0.026],
     hands: [rest(0.115, 0.052, -0.130, 1, { fingers: [-0.88, -0.12, 0.40] }), rest(-0.110, 0.019, -0.110, -1, { fingers: [0.90, -0.05, 0.35] })], holds: 'nada', glasses: true, energy: 0.45 },
   // El Tincho: 30, brought ice, arrived water. Dark quiff, full beard, plain T-shirt, jeans, a glass in his hand, standing.
-  { id: 'tincho', back: 0.46, turn: 0.62, chair: [0, 0, 0.35], headScale: 0.965, skin: [0.360, 0.215, 0.150], iris: [0.095, 0.060, 0.026],
+  { id: 'tincho', back: 0.45, shift: -0.12, turn: 0.55, chair: [0, 0, 0.35], headScale: 0.965, skin: [0.360, 0.215, 0.150], iris: [0.095, 0.060, 0.026],
     build: { scale: 1.035, rows: MAN, sit: true, lean: -0.04, stoop: 0.008, shoulder: 0.183, arm: 1.02, leg: 0.96, hand: 1.03 },
     face: F({ wide: 0.985, long: 1.01, jaw: 0.002, chin: 0.003, fat: 0.18, age: 0.32, noseL: 1.02, noseW: 1.0, hump: 0.35, lips: 1.05, mouthW: 0.0250, brow: 1.05, browArch: 0.30, browThick: 1.20, smile: 0.55, neck: 0.055, ears: 1.0, open: 0.98 }),
     hair: { style: 'jopo', recede: 0.002, thick: 0.017, colour: [0.026, 0.017, 0.011], second: [0.060, 0.036, 0.020], mix: 0.35, beard: 0.0085, moustache: 0.86, strands: 620, strandL: 0.034, seed: 41 },
     top: { grow: 0.011, sleeve: 0.62, hem: -0.13, folds: 1, neck: 0.484, neckV: 0.028, seed: 45 }, topCloth: { a: [0.335, 0.100, 0.052], b: [0.1, 0.1, 0.1], pat: 'liso' },
     bottom: { kind: 'pantalon', end: 2, grow: 0.007, folds: 1, seed: 46 }, bottomCloth: { a: [0.040, 0.062, 0.110], b: [0.15, 0.20, 0.28], pat: 'jean' }, shoe: [0.50, 0.48, 0.44],
     hands: [{ at: [0.165, 0.625, 0.235], space: 'cuerpo', fingers: [-0.25, -0.28, 0.92], back: [0.25, 0.95, 0.25], shape: 'suelta', pole: [0.75, -0.25, -0.6] }, glass(-0.175, -0.070)], holds: 'fernet', energy: 1.1 },
-  // La Caro: 27, counts minutes. Long chestnut hair over one shoulder, sleeveless vermilion dress.
-  { id: 'caro', back: 0.41, turn: -0.18, headScale: 0.912, skin: [0.500, 0.320, 0.235], iris: [0.110, 0.085, 0.034],
+  // La Caro: 27, counts minutes. Long chestnut hair over one shoulder, sleeveless vermilion dress. Sits half turned from the table, towards the grill.
+  { id: 'caro', back: 0.37, turn: 0.66, chair: [0, 0, 0.45], headScale: 0.912, skin: [0.500, 0.320, 0.235], iris: [0.110, 0.085, 0.034],
     build: { scale: 0.945, rows: WOMAN, sit: true, lean: 0.05, stoop: 0.004, shoulder: 0.143, arm: 0.80, leg: 0.90, hand: 0.86, bust: 0.62 },
     face: F({ wide: 0.945, long: 0.950, jaw: -0.008, chin: -0.002, fat: 0.42, age: 0.24, fem: 1, noseL: 0.90, noseW: 0.88, tipUp: 0.5, lips: 1.22, mouthW: 0.0244, brow: 0.15, browArch: 0.62, browThick: 0.74, browY: 0.0015, smile: 0.58, neck: 0.045, ears: 0.9, open: 1.12, tilt: 0.09 }),
     hair: { style: 'largo', recede: 0, thick: 0.014, colour: [0.052, 0.024, 0.012], second: [0.150, 0.074, 0.032], mix: 0.40, strands: 900, strandL: 0.085, seed: 53, curl: 0.006 },
     top: { grow: 0.004, sleeve: 0, hem: -0.05, folds: 0.55, neck: 0.425, neckV: 0.085, tight: 0.3, seed: 55 }, topCloth: { a: [0.480, 0.058, 0.030], b: [0.1, 0.1, 0.1], pat: 'liso' },
     bottom: { kind: 'pollera', end: 1.25, grow: 0.008, folds: 0.9, seed: 56 }, bottomCloth: { a: [0.480, 0.058, 0.030], b: [0.1, 0.1, 0.1], pat: 'liso' }, shoe: [0.24, 0.13, 0.07],
-    hands: [rest(0.185, 0.019, -0.100, 1), rest(-0.195, 0.019, -0.060, -1, { fingers: [0.25, -0.12, 0.95] })], holds: 'nada', energy: 1 },
-  // El primo chico: 9, seven breads and still hungry. Mop of hair, striped T-shirt, sits sideways to keep an eye on the grill.
-  { id: 'primo', back: 0.40, turn: 0.75, chair: [0, 0, 0.45], headScale: 0.893, skin: [0.490, 0.310, 0.235], iris: [0.105, 0.062, 0.026],
+    hands: [{ at: [0.120, 0.600, 0.200], space: 'cuerpo', fingers: [-0.25, -0.30, 0.90], back: [0.2, 0.95, 0.3], shape: 'suelta', pole: [0.75, -0.3, -0.6] }, rest(-0.195, 0.019, -0.060, -1, { fingers: [0.25, -0.12, 0.95] })], holds: 'nada', energy: 1 },
+  // El primo chico: 9, seven breads and still hungry. Mop of hair, striped T-shirt, sits across from the cook, eyes on the grill.
+  { id: 'primo', back: 0.34, turn: -0.10, headScale: 0.893, skin: [0.490, 0.310, 0.235], iris: [0.105, 0.062, 0.026],
     build: { scale: 0.735, rows: CHILD, sit: true, lean: 0.06, stoop: 0.006, shoulder: 0.148, arm: 0.82, leg: 0.80, hand: 0.76 },
     face: F({ wide: 0.975, long: 0.840, jaw: -0.009, chin: -0.006, fat: 0.44, age: 0.0, fem: 0.6, kid: 1, noseL: 0.76, noseW: 0.94, tipUp: 0.9, lips: 0.95, mouthW: 0.0215, brow: 0.0, browArch: 0.40, browThick: 0.72, browY: 0.0020, smile: 0.62, neck: 0.040, ears: 1.02, open: 1.22, tilt: 0.05 }),
     hair: { style: 'flequillo', recede: 0, thick: 0.014, colour: [0.110, 0.056, 0.026], second: [0.235, 0.135, 0.062], mix: 0.42, strands: 640, strandL: 0.036, seed: 61 },
     top: { grow: 0.012, sleeve: 0.72, hem: -0.08, folds: 1, neck: 0.484, neckV: 0.022, seed: 65 }, topCloth: { a: [0.56, 0.54, 0.48], b: [0.030, 0.060, 0.150], pat: 'rayas' },
     bottom: { kind: 'pantalon', end: 0.90, grow: 0.012, folds: 1, seed: 66 }, bottomCloth: { a: [0.035, 0.045, 0.075], b: [0.1, 0.1, 0.1], pat: 'jean' }, shoe: [0.42, 0.06, 0.05],
-    hands: [{ at: [0.120, 0.600, 0.200], space: 'cuerpo', fingers: [-0.25, -0.30, 0.90], back: [0.2, 0.95, 0.3], shape: 'suelta', pole: [0.75, -0.3, -0.6] }, rest(-0.130, 0.019, -0.115, -1, { shape: 'vaso', fingers: [0.25, -0.05, 0.96], back: [-0.70, 0.65, 0.0], pole: [-0.7, -0.5, -0.5] })], holds: 'pan', energy: 1.5 },
+    hands: [rest(0.150, 0.019, -0.110, 1), rest(-0.175, 0.019, -0.090, -1, { shape: 'vaso', fingers: [0.25, -0.05, 0.96], back: [-0.70, 0.65, 0.0], pole: [-0.7, -0.5, -0.5] })], holds: 'pan', energy: 1.5 },
 ];
 
 /** Body of a guest in table axes: x, z, yaw (0 faces +z). */
