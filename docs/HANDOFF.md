@@ -72,3 +72,10 @@ Real voices, if any, go in `/voices/<character>/<line-id>.mp3`; the script is ex
 - `PersonRig` is only the brain now (`rig.brain`: gaze, talk, sip, clap, face); `Avatar.drive` corrects the clip: seat height, hands on the cloth and clear of the plate, elbows over the table's edge, the glass from the table to the lips with the hand round it, head towards what they look at. Heights, lean and smile are tables at the top of `avatar.ts`. Don Cacho uses `driveStanding`.
 - The boy and Caro swapped seats: he faces the player, she sits half turned near the cook.
 - Check motion: `node tools/lab/gente_mov.cjs <port> 120` (speeds, jumps, hands in the table), `gente.html?ver=tira&id=ruben&habla=ruben` (frames in a row; also `aplauso=1`, `brinda=1`), `ver=puestos` (everybody in place).
+
+## People: paused, unfinished (branch `wip/familia`, not in `main`)
+- Done on the branch: seated Rocketbox mocap for the guests (`src/render/people/mocap.ts`, `tools/blender/clips.py`), skin/eye/hair/cloth shaders (`src/render/people/skin.ts`, page `tools/lab/cara.html`), head-on-body recipe script `tools/blender/gente.py`.
+- Half done: recipes for the four men and the abuela in `tools/blender/gente/`; none of their glbs has been built into `public/models/people` yet, and vieja, caro and primo have no recipe. The glbs there are the earlier swapped-head ones (the boy still has another child's head).
+- `tools/blender/gente_mujeres_wip.py` is the women's variant of `gente.py`: merge the two by hand.
+- Not done: critics' rounds, before/after pictures, a capture of motion and shaders together in the real game.
+- Sources: Microsoft-Rocketbox cloned sparse; avatars under `Assets/Avatars`, clips under `Assets/Animations/all_animations_max_motextr_static`.
