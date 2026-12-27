@@ -89,23 +89,31 @@ export function brickGeometry(w: number, h: number, d: number, seed: number): TH
   g.computeVertexNormals(); return g;
 }
 
-/** Charcoal chunk: broken along the grain, flat facets, sharp edges. Unit radius. `long` > 1 = a stub of burnt branch. */
+/**
+ * Charcoal chunk, unit radius: a piece of burnt log snapped across the grain (x). Three or four sides, blocks a little out of line with each other where the wood cracked across, ragged broken ends.
+ * uv in radii, u along the grain; `end` = 1 on the broken ends. `long` > 1 = a stub of burnt branch. About 40 triangles per unit of `detail`.
+ */
 export function charcoal(seed: number, detail: number, long = 1): THREE.BufferGeometry {
-  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4);
-  const r = new Rng(seed * 977 + 13), P = g.attributes.position as THREE.BufferAttribute, v = v3(0, 0, 0);
-  // hardwood breaks along the grain (x): long splits, near-square snapped ends, a couple of oblique chips
-  const planes: { n: THREE.Vector3; d: number }[] = [], a0 = r.next() * 6.28, sides = 3 + (seed % 3);
-  for (let i = 0; i < sides; i++) { const a = a0 + ((i + r.range(-0.30, 0.30)) / sides) * 6.283; planes.push({ n: v3(r.range(-0.16, 0.16), Math.sin(a), Math.cos(a)).normalize(), d: r.range(0.42, 0.66) }); }
-  for (const e of [1, -1]) planes.push({ n: v3(e, r.range(-0.4, 0.4), r.range(-0.4, 0.4)).normalize(), d: r.range(0.56, 0.80) });
-  for (let i = 0; i < 4; i++) planes.push({ n: v3(r.gauss(), r.gauss(), r.gauss()).normalize(), d: r.range(0.60, 0.84) });
-  const w = 1 / Math.sqrt(long), s = v3(r.range(1.20, 1.75) * long, r.range(0.86, 1.10) * w, r.range(1.0, 1.36) * w);
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i);
-    for (let k = 0; k < 2; k++) for (const pl of planes) { const q = v.dot(pl.n) - pl.d; if (q > 0) v.addScaledVector(pl.n, -q); }
-    const nn = (fbm3(v.x * 2.2 + 7, v.y * 2.2 + seed, v.z * 2.2 + 3, 3, seed) - 0.5) * 0.10 + (vnoise3(v.x * 1.4, v.y * 9, v.z * 9, seed) - 0.5) * 0.11;
-    v.multiplyScalar(1.08 + nn).multiply(s); P.setXYZ(i, v.x, v.y, v.z);
+  const r = new Rng(seed * 977 + 13), round = long > 1.5, sides = round ? 0 : 3 + (seed % 3 === 0 ? 0 : 1) + (seed % 5 === 0 ? 1 : 0), M = detail > 2 ? 12 : detail > 1 ? 10 : 6, blocks = detail > 1 ? Math.round(2 + long + r.next()) : 1, pos: number[] = [], uv: number[] = [], end: number[] = [], idx: number[] = [];
+  const L = 1.12 * Math.pow(long, 0.8) * r.range(0.92, 1.16), wy = r.range(0.62, 0.84) / Math.pow(long, 0.25), wz = r.range(0.80, 1.02) / Math.pow(long, 0.25), a0 = r.next() * 6.283;
+  // cross-section: a rounded polygon with uneven corners
+  const cor = Array.from({ length: sides }, (_, i) => a0 + ((i + r.range(-0.22, 0.22)) / sides) * 6.283), cr = cor.map(() => r.range(0.94, 1.22)), at = (a: number): number => {
+    if (!sides) return 0.96; let k = 0; const A = ((a - cor[0]!) % 6.2832 + 6.2832) % 6.2832; while (k < sides - 1 && ((cor[k + 1]! - cor[0]! + 6.2832) % 6.2832) <= A) k++;
+    const p = cor[k]! - cor[0]!, q = (k + 1 < sides ? cor[k + 1]! - cor[0]! : 6.2832), x0 = Math.cos(p) * cr[k]!, y0 = Math.sin(p) * cr[k]!, x1 = Math.cos(q) * cr[(k + 1) % sides]!, y1 = Math.sin(q) * cr[(k + 1) % sides]!, dx = Math.cos(A), dy = Math.sin(A), det = dx * (y0 - y1) - dy * (x0 - x1), t = (x0 * (y0 - y1) - y0 * (x0 - x1)) / det; return Math.min(t, 1.10);
+  };
+  const angs: number[] = []; if (sides && detail > 1) { for (let k = 0; k < sides; k++) { const p = cor[k]!, q = k + 1 < sides ? cor[k + 1]! : cor[0]! + 6.2832, m = Math.max(1, Math.round((M * (q - p)) / 6.2832)); for (let i = 0; i < m; i++) angs.push(p + ((q - p) * i) / m); } } else for (let i = 0; i < M; i++) angs.push(a0 + (i / M) * 6.2832);
+  const n = angs.length, sharp = (i: number): boolean => sides > 0 && detail > 1 && cor.some((c) => Math.abs(c - angs[i % n]!) < 1e-6);
+  const rings: { x: number; k: number; dy: number; dz: number; tw: number }[] = [], bl: number[] = [-L]; for (let b = 1; b < blocks; b++) bl.push(-L + (2 * L * (b + r.range(-0.22, 0.22))) / blocks); bl.push(L);
+  for (let b = 0; b < blocks; b++) { const x0 = bl[b]!, x1 = bl[b + 1]!, k = r.range(0.90, 1.05) * (blocks > 2 && (b === 0 || b === blocks - 1) ? r.range(0.80, 1.0) : 1), dy = r.gauss() * 0.045, dz = r.gauss() * 0.045, tw = r.gauss() * 0.05, e = 0.035; if (b) rings.push({ x: x0, k: k * r.range(0.80, 0.88), dy, dz, tw }); rings.push({ x: x0 + e, k: b ? k : k * 0.93, dy, dz, tw }, { x: x1 - e, k: b < blocks - 1 ? k : k * 0.93, dy, dz, tw }); }
+  const P = (g: (typeof rings)[number], i: number): [number, number, number] => { const a = angs[i % n]! + g.tw, q = at(angs[i % n]!) * g.k * (1 + 0.16 * (vnoise3(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2, g.x * 1.1, seed) - 0.5)); return [g.x + (Math.abs(g.x) > L - 0.06 ? 0.22 * (vnoise3(Math.cos(a) * 1.6, Math.sin(a) * 1.6, g.x, seed + 5) - 0.5) : 0), Math.cos(a) * q * wy + g.dy, Math.sin(a) * q * wz + g.dz]; };
+  const col: number[] = []; for (let i = 0; i <= n; i++) { col.push(i); if (i && i < n && sharp(i)) col.push(i + 0.5); }
+  for (const g of rings) { let d = 0, last = P(rings[1]!, 0); for (const c of col) { const i = Math.floor(c), p = P(g, i), l = P(rings[1]!, i); d += Math.hypot(l[1] - last[1], l[2] - last[2]); last = l; pos.push(...p); uv.push(g.x, d); end.push(0); } }
+  const w = col.length; for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < w - 1; i++) { if (Math.floor(col[i]!) === Math.floor(col[i + 1]!)) continue; const a = j * w + i, b = a + 1, c = a + w, d = c + 1; idx.push(a, b, c, b, d, c); }
+  for (const e of [0, rings.length - 1]) {                               // broken ends: hollow and stepped, never a clean cut
+    const o = pos.length / 3, g = rings[e]!, s = e ? 1 : -1, put = (p: [number, number, number]) => { pos.push(...p); uv.push(p[2] * 0.8 + s * 3, p[1] * 0.8 + 5); end.push(1); }; for (let i = 0; i < n; i++) put(P(g, i)); for (let i = 0; i < n; i++) { const p = P(g, i); put([p[0] + s * r.range(-0.05, 0.12), g.dy + (p[1] - g.dy) * 0.62, g.dz + (p[2] - g.dz) * 0.62]); } put([g.x + s * r.range(-0.06, 0.10), g.dy, g.dz]);
+    const f = (a: number, b: number, c: number) => { if (e) idx.push(a, b, c); else idx.push(a, c, b); }; for (let i = 0; i < n; i++) { const k = (i + 1) % n; f(o + i, o + k, o + n + i); f(o + k, o + n + k, o + n + i); f(o + n + i, o + n + k, o + 2 * n); }
   }
-  return mergeVertices(toCreasedNormals(g, 0.50), 1e-5);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('end', new THREE.Float32BufferAttribute(end, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 export interface MeatGeo { geo: THREE.BufferGeometry; maxT: number; }
@@ -243,39 +251,4 @@ export function sectionGeometry(c: CutSpec, cx: number, dir: 1 | -1, n = 90, m =
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, d = a + m + 1, e = d + 1; if (dir > 0) idx.push(a, b, d, b, e, d); else idx.push(a, d, b, b, d, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
-
-export interface Billet { R: number; len: number; arc: number; seed: number; rows?: number; bark?: number; }
-/**
- * Hardwood split with an axe, axis y, centred on its own mass. Wedge of `arc` radians cut from a trunk of radius `R`: two torn split faces, a strip of sapwood, and a loose shell of bark that lifts at its edges and is missing in places.
- * `kind` = 0 bark, 1 split wood, 2 sawn end. `pith` = position from the heart of the trunk (x, z) and that radius over R. uv in metres, u along the grain. `burn` = 1 in the middle, 0 at the tips.
- */
-export function billet({ R, len, arc, seed, rows = 14, bark = 0.8 }: Billet): THREE.BufferGeometry {
-  const pos: number[] = [], uv: number[] = [], kind: number[] = [], pith: number[] = [], idx: number[] = [], r = new Rng(seed * 131 + 7), round = arc > 5.5, cx = round ? 0 : (4 * R * Math.sin(arc / 2)) / (3 * arc), twist = r.range(-0.5, 0.5), bow = r.range(-0.03, 0.03), tb = R * 0.10 + 0.0025, r0 = R * r.range(0.04, 0.22), tilt = [r.range(-0.14, 0.14), r.range(-0.14, 0.14)] as const, taper = r.range(-0.10, 0.10);
-  const wood = (a: number, y: number) => R * (1 + taper * (y / len) + 0.13 * (fbm3(Math.cos(a) * 1.7 + 4, Math.sin(a) * 1.7, y * 4, 3, seed) - 0.5) * 2);
-  const put = (x: number, z: number, y: number, k: number, u: number, v: number, rn: number) => { const e = (2 * y) / len, Y = y + (Math.abs(e) > 0.999 ? (x * tilt[0] + z * tilt[1]) * Math.sign(e) + (hash3(x * 4000, z * 4000, seed) - 0.5) * 0.0022 : 0), q = y * twist, c = Math.cos(q), s = Math.sin(q), X = x - cx + bow * (e * e - 0.3); pos.push(X * c - z * s, Y, X * s + z * c); uv.push(u, v); kind.push(k); pith.push(x, z, rn); };
-  const strip = (nt: number, at: (t: number, y: number) => [number, number, number], k: number, width: number, flip = false) => { const o = pos.length / 3; for (let j = 0; j <= rows; j++) { const y = (j / rows - 0.5) * len; for (let i = 0; i <= nt; i++) { const t = i / nt, [x, z, rn] = at(t, y); put(x, z, y, k, y, t * width + k * 0.37, rn); } } for (let j = 0; j < rows; j++) for (let i = 0; i < nt; i++) { const a = o + j * (nt + 1) + i, b = a + 1, c = a + nt + 1, d = c + 1; if (flip) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); } };
-  const h0 = -arc / 2, h1 = arc / 2;
-  // split faces: long fibres pulled out of the wood, a couple of steps where a splinter tore away
-  const facePt = (sd: 1 | -1) => (t: number, y: number): [number, number, number] => {
-    const a = sd > 0 ? h1 : h0, rr = r0 + (wood(a, y) - r0) * t, eg = Math.min(1, t * 8, (1 - t) * 8), st = 0.32 + 0.35 * fbm3(y * 3, sd, 3, 2, seed + 1), d = ((fbm3(y * 5, t * 2.2, sd * 3, 3, seed + 2) - 0.5) * 0.20 + (vnoise3(y * 2.5, t * 9 + y * 2, sd, seed + 3) - 0.5) * 0.05 + (t > st ? 0.035 : 0)) * R * eg;
-    const n = a + (Math.PI / 2) * sd; return [Math.cos(a) * rr + Math.cos(n) * d, Math.sin(a) * rr + Math.sin(n) * d, rr / R];
-  };
-  if (!round) { strip(7, facePt(-1), 1, R); strip(7, facePt(1), 1, R, true); const p0 = facePt(-1), p1 = facePt(1); strip(1, (t, y) => { const a = p1(0, y), b = p0(0, y); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0]; }, 1, r0); }
-  const na = round ? 22 : Math.max(6, Math.round(arc * 6)); strip(na, (t, y) => { const a = h0 + arc * t, w = wood(a, y) * (bark > 0.05 ? 0.985 : 1); return [Math.cos(a) * w, Math.sin(a) * w, 0.985]; }, 1, arc * R);
-  if (bark > 0.05) {
-    const lim = (s: number, y: number) => (round ? 0 : (0.02 + 0.24 * Math.pow(fbm3(y * 7, s, 1, 3, seed + 9), 2)) * arc), gone = (a: number, y: number) => smooth(bark - 0.06, bark + 0.02, fbm3(Math.cos(a) * 1.5, Math.sin(a) * 1.5 + 2, y * 5, 3, seed + 12) * 1.25);
-    const ang = (t: number, y: number) => h0 + lim(1, y) + (arc - lim(1, y) - lim(2, y)) * t, lift = (t: number, y: number) => (round ? 0 : Math.pow(Math.abs(2 * t - 1), 5) * 0.12 * R * smooth(0.40, 0.70, fbm3(y * 9, t > 0.5 ? 1 : 0, 6, 2, seed + 11)));
-    const out = (t: number, y: number) => { const a = ang(t, y); return wood(a, y) + lift(t, y) + (tb * (0.75 + 0.9 * (fbm3(Math.cos(a) * 5, Math.sin(a) * 5, y * 11, 3, seed + 10) - 0.4))) * (1 - gone(a, y)) - gone(a, y) * R * 0.05; };
-    strip(na, (t, y) => { const a = ang(t, y), w = out(t, y); return [Math.cos(a) * w, Math.sin(a) * w, w / R]; }, 0, arc * R);
-    if (!round) for (const e of [0, 1]) strip(1, (t, y) => { const a = ang(e, y), w = out(e, y), lo = wood(a, y) * 0.97 + lift(e, y) * 0.55, q = lo + (w - lo) * t; return [Math.cos(a) * q, Math.sin(a) * q, 1.2]; }, 0, tb, e === 1);
-    for (const e of [-1, 1]) { const o = pos.length / 3, y = (e * len) / 2; for (let i = 0; i <= na; i++) for (const q of [0, 1]) { const t = i / na, a = ang(t, y), w = q ? out(t, y) : wood(a, y) * 0.97; put(Math.cos(a) * w, Math.sin(a) * w, y, 0, q * tb, t * arc * R, 1.2); } for (let i = 0; i < na; i++) { const a = o + i * 2; if (e > 0) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-  }
-  for (const e of [-1, 1]) {
-    const y = (e * len) / 2, ring: [number, number][] = [], fa = facePt(-1), fb = facePt(1); if (!round) for (let i = 0; i <= 7; i++) { const q = fa(i / 7, y); ring.push([q[0], q[1]]); } for (let i = round ? 0 : 1; i < na; i++) { const a = h0 + (arc * i) / na, w = wood(a, y) * 0.985; ring.push([Math.cos(a) * w, Math.sin(a) * w]); } if (!round) for (let i = 7; i >= 0; i--) { const q = fb(i / 7, y); ring.push([q[0], q[1]]); }
-    const o = pos.length / 3, n = ring.length, mx = round ? 0 : cx, K = 3; for (let k = 0; k <= K; k++) for (const [x, z] of ring) { const f = k / K, X = mx + (x - mx) * f, Z = z * f; put(X, Z, y, 2, X, Z, Math.hypot(X, Z) / R); }
-    for (let k = 0; k < K; k++) for (let i = 0; i < n; i++) { const a = o + k * n + i, b = o + k * n + ((i + 1) % n), c = a + n, d = b + n; if (e > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setAttribute('pith', new THREE.Float32BufferAttribute(pith, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const s0 = r.range(-0.1, 0.1) * len, bu = new Float32Array(kind.length); for (let i = 0; i < bu.length; i++) bu[i] = 0.95 * clamp(1 - Math.abs(pos[i * 3 + 1]! + s0) / (len * 0.62)); g.setAttribute('burn', new THREE.BufferAttribute(bu, 1)); return g;
 }
