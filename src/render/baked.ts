@@ -24,9 +24,10 @@ export async function loadBaked(name: string): Promise<Baked> {
 export function rawMeatInputs(b: Baked): { color: N; rough: N; normalW: N; ao: N } {
   const c0 = texture(b.color).rgb, t = texture(b.normal).xyz.mul(2).sub(1), n0 = vec3(t.x, t.z, t.y.negate()), ao = texture(b.ao).r, fat = smoothstep(0.18, 0.40, c0.g.div(c0.r.max(0.02)));
   // photo-scan detail (meatscans.ts) laid on from the front: grain and wet flecks on the lean, streaks in the fat
-  const S = meatScans(), p = positionGeometry.xy, at = (s: Scan): N => p.div(s.tile).mul(vec2(1, -1)).add(vec2(0.31, 0.17)), lum = vec3(0.2126, 0.7152, 0.0722);
-  const rat = (s: Scan): N => { const r = texture(s.c, at(s)).rgb.div(vec3(s.mean.x, s.mean.y, s.mean.z)), l = r.dot(lum); return mix(vec3(l, l, l), r, 0.5).clamp(0.3, 2.6); };
+  const S = meatScans(), p = positionGeometry.xy.mul(0.55), at = (s: Scan): N => p.div(s.tile).mul(vec2(1, -1)).add(vec2(0.31, 0.17)), lum = vec3(0.2126, 0.7152, 0.0722);   /* hung pieces are seen from metres away: a coarser repeat, read twice */
+  const two = (s: Scan): N => mix(texture(s.c, at(s)), texture(s.c, at(s).mul(vec2(0.71, 0.77)).add(vec2(0.47, 0.29))), 0.5);
+  const rat = (s: Scan): N => { const r = two(s).rgb.div(vec3(s.mean.x, s.mean.y, s.mean.z)), l = r.dot(lum); return mix(vec3(l, l, l), r, 0.5).clamp(0.3, 2.6); };
   const d = mix(rat(S.fibra), rat(S.grasa), fat), nd = mix(texture(S.fibra.n, at(S.fibra)).xy, texture(S.grasa.n, at(S.grasa)).xy, fat).mul(2).sub(1).mul(0.55);
-  const c = c0.mul(mix(vec3(1, 1, 1), d, 0.8)), n = n0.add(vec3(nd.x, nd.y.negate(), 0).mul(n0.z.abs())).normalize();
+  const c = c0.mul(mix(vec3(1, 1, 1), d, 0.6)), n = n0.add(vec3(nd.x, nd.y.negate(), 0).mul(n0.z.abs())).normalize();
   return { color: c.mul(mix(float(0.8), 1, ao)), rough: mix(float(0.34), 0.55, fat).sub(smoothstep(1.3, 2.0, d.dot(lum)).mul(0.12)), normalW: modelNormalMatrix.mul(n).normalize(), ao };
 }

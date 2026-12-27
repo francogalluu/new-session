@@ -13,7 +13,7 @@ export type MeatScans = Record<ScanId, Scan>;
 const INFO: Record<ScanId, { mean: [number, number, number]; tile: [number, number] }> = {
   fibra: { mean: [0.5307, 0.1552, 0.1196], tile: [0.15, 0.084] },     // lean muscle with its grain and a little silver skin (55a5a5af)
   membrana: { mean: [0.5457, 0.2958, 0.287], tile: [0.16, 0.050] },   // silver skin over grained muscle (55a5a5af)
-  grasa: { mean: [0.4549, 0.312, 0.2626], tile: [0.10, 0.031] },      // fat with streaks of lean (55a5a5af)
+  grasa: { mean: [0.4549, 0.312, 0.2626], tile: [0.16, 0.05] },      // fat with streaks of lean (55a5a5af)
   marmol: { mean: [0.373, 0.0449, 0.0933], tile: [0.085, 0.058] },    // marbled lean cut across the grain (8e2a4923)
   costra: { mean: [0.1341, 0.0731, 0.037], tile: [0.094, 0.10] },     // grilled crust (d072bd20)
   rodaja: { mean: [0.2949, 0.1079, 0.0859], tile: [0.108, 0.040] },   // inside of a sliced, cooked steak (ba324110)
