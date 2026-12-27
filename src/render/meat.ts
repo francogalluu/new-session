@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import type { Materials } from './materials';
 import { Baker, type Baked } from './bake';
-import { meatFieldTexture, meatGeometry, sectionGeometry, sideFieldTexture } from './geo';
+import { bifeBoneGeometry, meatFieldTexture, meatGeometry, sectionGeometry, sideFieldTexture } from './geo';
 import { VACIO } from '../shared/vacio';
 import { boneAt, fatAt, outline, type CutSpec } from '../shared/cuts';
 import { LOOKS } from './looks';
@@ -31,7 +31,7 @@ const val = <T>(value: T): N => ({ value } satisfies Val<T>);
  * The materials of every piece in a scene. Built once: each graph takes seconds to turn into a shader, and a table full of meat used to do it for every piece and every pass.
  * What differs between pieces is read, when each one is drawn, from the MeatView in `object.userData.meat`.
  */
-export interface MeatKit { skin: THREE.Material; section: THREE.Material; puddle: THREE.Material; knot: THREE.Material; string: THREE.Material; dish: THREE.Material; all: THREE.Material[]; }
+export interface MeatKit { skin: THREE.Material; section: THREE.Material; puddle: THREE.Material; knot: THREE.Material; string: THREE.Material; dish: THREE.Material; bone: THREE.Material; all: THREE.Material[]; }
 
 /** Everything visible here is a function of solver output (skinA/skinB/voxels) and of the cut's own fat fields. */
 export class MeatView {
@@ -43,12 +43,12 @@ export class MeatView {
   /** Soft body, first mode only: droop away from the grip, along world down seen from the turning body, and the squash of a landing. */
   private hang = val(0); private gripX = val(0); private down = val(new THREE.Vector2(1, 0)); private squash = val(0);
   private cutX = val(10); private melt = val(0); private burst = val(0); private toast = val(0); private time!: N;
-  readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = [];
+  readonly mesh: THREE.Mesh; private half: THREE.Mesh; private caps: THREE.Mesh[] = []; private rib: THREE.Mesh | null = null;
   private detail: [Baked, Baked]; private flank: Baked; readonly thickness: number;
   cutAmount = 0; private cutAt: number | null = null; readonly kit: MeatKit; private cutSide!: N; private sliceLo!: N; private sliceHi!: N; private slices: THREE.Group[] = [];
 
   constructor(renderer: THREE.WebGPURenderer, private mats: Materials, time: N, readonly spec: CutSpec = VACIO, kit?: MeatKit) {
-    this.time = time; const { sw, sh, vx, vy, vz } = spec.res, look = LOOKS[spec.kind], yellow = spec.kind === 'vacio' || spec.kind === 'tira' || spec.kind === 'matambre' ? spec.fatHue : 0.35;
+    this.time = time; const { sw, sh, vx, vy, vz } = spec.res, look = LOOKS[spec.kind], yellow = spec.kind === 'vacio' || spec.kind === 'tira' || spec.kind === 'matambre' || spec.kind === 'bife' ? spec.fatHue : 0.35;
     const v2 = (x: number, y: number) => val(new THREE.Vector2(x, y)), v3 = (c: readonly number[]) => val(new THREE.Vector3(c[0], c[1], c[2])), hue = (c: readonly number[]) => v3([c[0]!, c[1]! * (1.05 - 0.14 * yellow), c[2]! * (1.22 - 0.63 * yellow)]);
     this.U = { size: v2(spec.length, spec.width), scale: v2(spec.length / 0.44, spec.width / 0.25), off: v2((spec.seed * 0.137) % 1 * (spec === VACIO ? 0 : 1), (spec.seed * 0.0731) % 1 * (spec === VACIO ? 0 : 1)), cell: v2(1 / sw, 1 / sh), casing: val(look.casing), bone: val(spec.bones ? look.bone : 0), relief: val(look.relief), cheese: val(spec.kind === 'provoleta' ? 1 : 0),
       rawM0: v3(look.rawM0), rawM1: v3(look.rawM1), rawF0: hue(look.rawF0), rawF1: hue(look.rawF1), sil: v3(look.sil), greyM0: v3(look.greyM0), greyM1: v3(look.greyM1), greyF0: v3(look.greyF0), greyF1: v3(look.greyF1), b1M: v3(look.b1M), b2M: v3(look.b2M), b1F: v3(look.b1F), b2F: v3(look.b2F),
@@ -63,6 +63,7 @@ export class MeatView {
     this.kit = kit ?? this.makeKit();
     this.mesh = this.part(geo, this.kit.skin); this.half = this.part(geo, this.kit.skin); this.half.userData.half = -1;
     for (const m of [this.mesh, this.half]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.body.add(m); }
+    if (spec.kind === 'bife') { const r = this.rib = this.part(bifeBoneGeometry(spec), this.kit.bone); r.castShadow = r.receiveShadow = true; r.frustumCulled = false; this.body.add(r); }   // the rib is a part of its own: bone never browns like meat
     this.half.visible = false; this.group.add(this.body, this.puddle()); if (this.U.casing.value && spec.kind !== 'provoleta') this.knots(); if (spec.kind === 'provoleta') this.makeDish();
   }
 
@@ -75,13 +76,13 @@ export class MeatView {
     const U: Record<string, N> = {}; for (const k of Object.keys(this.U)) U[k] = live(this.U[k].value, (v) => v.U[k].value);
     const slot = (raw: (t: N) => N, get: Slot['get']): Slot => { const base = raw(get(this)); base.mergeable = false; return { base, get }; }, face = (i: 0 | 1) => ({ a: slot(rawTexture, (v) => v.detail[i].a), n: slot(rawTexture, (v) => v.detail[i].n) });
     Object.assign(W, { U, mats: this.mats, time: this.time, spec: this.spec, detail: [face(0), face(1)], flank: { a: slot(rawTexture, (v) => v.flank.a), n: slot(rawTexture, (v) => v.flank.n) }, skinA: slot(rawTexture, (v) => v.skinA), skinB: slot(rawTexture, (v) => v.skinB), vox: slot(rawTexture3D, (v) => v.vox), cutSide: (uniform(1) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.half as number | undefined) ?? 1), sliceLo: (uniform(-10) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.lo as number | undefined) ?? -10), sliceHi: (uniform(10) as N).onObjectUpdate(({ object }: { object: THREE.Object3D | null }) => (object?.userData.hi as number | undefined) ?? 10) });
-    const [knot, string] = T.knotMats(), k = { skin: T.material(), section: T.section(), puddle: T.puddleMat(), knot, string, dish: T.dishMat() }; return { ...k, all: Object.values(k) };
+    const [knot, string] = T.knotMats(), k = { skin: T.material(), section: T.section(), puddle: T.puddleMat(), knot, string, dish: T.dishMat(), bone: T.boneMat() }; return { ...k, all: Object.values(k) };
   }
 
   /** Per-face detail: muscle fibre bundles, silver skin, fat lobules. r=fat, g=fibre tone, b=membrane; normal from height. */
   private bakeFace(renderer: THREE.WebGPURenderer, field: THREE.DataTexture, face: 0 | 1): Baked {
     const t = this.mats.noise.tile, c = this.spec, up2 = (m: number) => Math.min(2048, Math.max(64, Math.round(m * 4650 / 64) * 64)), W = up2(c.length), H = up2(c.width);
-    const kind = c.kind, family = kind === 'chorizo' || kind === 'morcilla' ? 'tripa' : kind === 'molleja' || kind === 'provoleta' ? kind : 'fibra';
+    const kind = c.kind, family = kind === 'chorizo' || kind === 'morcilla' ? 'tripa' : kind === 'molleja' || kind === 'provoleta' || kind === 'bife' ? kind : 'fibra', bife = kind === 'bife';
     const B = baker(this.mats, family + face, field, (p0, fieldTex, S, O) => {
       const p = p0.mul(S).add(O), tx = (sx: number, sy: number, o = 0) => texture(t, vec2(p.x.mul(sx).add(o), p.y.mul(sy).add(o * 1.7)));
       if (kind === 'chorizo' || kind === 'morcilla') {
@@ -105,13 +106,15 @@ export class MeatView {
       const q = vec2(p.x, p.y.add(warp)), nf = (sx: number, sy: number, o = 0) => texture(t, vec2(q.x.mul(sx).add(o), q.y.mul(sy).add(o * 1.7)));
       // coarse bundles (flank grain runs lengthwise, slightly oblique), then fibres, then fibrils
       const ob = q.y.add(q.x.mul(0.10));
-      const b1 = texture(t, vec2(q.x.mul(0.9), ob.mul(7))).r, b2 = texture(t, vec2(q.x.mul(1.7).add(0.3), ob.mul(17))).r, b3 = texture(t, vec2(q.x.mul(2.2).add(0.7), ob.mul(36))).level(2.5).r, b4 = texture(t, vec2(q.x.mul(4), ob.mul(62))).level(3.2).r;
+      // a bife is sawn across the grain: the bundles show end-on, as a mosaic of small rounded cells, not as strands
+      const K = bife ? [[6.5, 3.6], [15, 8.4], [30, 17], [56, 32]] : [[0.9, 7], [1.7, 17], [2.2, 36], [4, 62]];
+      const b1 = texture(t, vec2(q.x.mul(K[0]![0]!), ob.mul(K[0]![1]!))).r, b2 = texture(t, vec2(q.x.mul(K[1]![0]!).add(0.3), ob.mul(K[1]![1]!))).r, b3 = texture(t, vec2(q.x.mul(K[2]![0]!).add(0.7), ob.mul(K[2]![1]!))).level(2.5).r, b4 = texture(t, vec2(q.x.mul(K[3]![0]!), ob.mul(K[3]![1]!))).level(3.2).r;
       const fibre = b1.mul(0.34).add(b2.mul(0.30)).add(b3.mul(0.22)).add(b4.mul(0.14)), groove = smoothstep(0.47, 0.36, b2.mul(0.6).add(b1.mul(0.4)));
       const f = fieldTex.sample(vec2(p0.x.add(n(6, 4).r.sub(0.5).mul(float(0.012).div(S.x))), p0.y.add(n(5, 6, 0.4).r.sub(0.5).mul(float(0.02).div(S.y))).add(face).mul(0.5)));
       const lob = n(3.2, 2.0, 0.2), lobF = n(8, 5, 0.1);
       // fat cap: torn, lobulated edges; thin fat lets the muscle show through
       const capD = f.r.mul(1.275).add(lob.r.sub(0.5).mul(0.75)).add(lobF.r.sub(0.5).mul(0.45)).add(b2.sub(0.5).mul(0.30));
-      const ribF = fieldTex.sample(vec2(p0.x, p0.y.clamp(0.06, 0.94).add(face).mul(0.5))).a, cap = smoothstep(0.74, 1.02, capD.add(n(19, 13, 0.3).r.sub(0.5).mul(0.22)).add(smoothstep(0.35, 0.85, ribF).mul(0.28).sub(ribF.greaterThan(0.001).select(float(0.16), float(0))))).mul(face)   /* over a rack the fat follows the ribs in bands */   /* the cap lies in islands with the muscle between them */, marb = smoothstep(0.40, 0.72, f.g.add(b3.sub(0.5).mul(0.7))).mul(face ? 0.50 : 0.70);
+      const ribF = fieldTex.sample(vec2(p0.x, p0.y.clamp(0.06, 0.94).add(face).mul(0.5))).a, cap = smoothstep(0.74, 1.02, capD.add(n(19, 13, 0.3).r.sub(0.5).mul(0.22)).add(smoothstep(0.35, 0.85, ribF).mul(0.28).sub(ribF.greaterThan(0.001).select(float(0.16), float(0))))).mul(bife ? 1 : face)   /* over a rack the fat follows the ribs in bands */   /* the cap lies in islands with the muscle between them */, marb = smoothstep(0.40, 0.72, f.g.add(b3.sub(0.5).mul(0.7))).mul(bife ? 0.75 : face ? 0.50 : 0.70);
       const fat = max(cap, marb), sil = f.b.mul(smoothstep(0.38, 0.62, n(1.6, 1.3, 0.55).r.add(b1.sub(0.5).mul(0.5)))).mul(1 - face);
       const web = texture(t, vec2(q.x.mul(5).add(lob.r.mul(0.35)), ob.mul(11).add(lob.r.mul(0.5)))).a, cells = texture(t, vec2(p.x.mul(4.4).add(lob.r.mul(0.10)), p.y.mul(2.7).add(lobF.r.mul(0.08)))).b, cells2 = texture(t, vec2(p.x.mul(9.5).add(lobF.r.mul(0.10)), p.y.mul(5.9))).b, grains = smoothstep(-0.05, 0.55, cells.add(n(13, 8, 0.8).r.sub(0.5).mul(0.25))).mul(0.62).add(smoothstep(-0.05, 0.60, cells2.add(n(21, 13, 0.3).r.sub(0.5).mul(0.25))).mul(0.38)), lobe = n(4.5, 3.4, 0.6).r.mul(0.24).add(n(11, 8, 0.2).r.mul(0.14)).add(web.mul(0.08)).add(b3.mul(0.05)).add(grains.mul(0.44)).add(n(38, 23, 0.5).r.mul(0.05));   /* the cap is a mass of lobules a centimetre or two across, each a little dome in its web of membrane */
       const vein = smoothstep(0.022, 0.004, texture(t, vec2(p.x.mul(1.35).add(lob.r.mul(0.16)), p.y.mul(0.9).add(lobF.r.mul(0.05)).add(0.37))).b).mul(smoothstep(0.50, 0.60, n(1.4, 1.1, 0.8).r)).mul(cap), rib = fieldTex.sample(vec2(p0.x, p0.y.clamp(0.06, 0.94).add(face).mul(0.5))).a.mul(1 - face), ridge = smoothstep(0.42, 0.85, rib);
@@ -123,7 +126,7 @@ export class MeatView {
 
   /** The flank unrolled: what a side view shows of a cut, which the two faces cannot. a = fat, fibre tone, bone; alpha = running juice, on bone the marrow (0 = shell, 0.3 to 1 = its sponge); n.a = silver skin. */
   private bakeSide(renderer: THREE.WebGPURenderer): Baked {
-    const c = this.spec, t = this.mats.noise.tile, fine = this.mats.noise.fine, per = 2 * (c.length + c.width) * (c.bones ? 0.95 : 0.86), T = c.thickness, plain = !(c.bones || c.kind === 'vacio' || c.kind === 'matambre'), field = plain ? null : sideFieldTexture(c);
+    const c = this.spec, t = this.mats.noise.tile, fine = this.mats.noise.fine, per = 2 * (c.length + c.width) * (c.bones ? 0.95 : 0.86), T = c.thickness, plain = !(c.bones || c.kind === 'vacio' || c.kind === 'matambre' || c.kind === 'bife'), field = plain ? null : sideFieldTexture(c);
     const blank = field ?? t, B = baker(this.mats, plain ? 'liso' : c.bones ? 'costillar' : 'costado', blank, (p, fieldTex, A) => {
       if (plain) return { albedo: vec3(0), rough: float(0.5), height: float(0.5) };
       const M = p.mul(A), n = (k: number, kx = 1, o = 0) => texture(t, M.mul(vec2(k * kx, k)).add(vec2(o, o * 1.7))), w = n(26, 1, 0.3).ra.sub(0.5), F = fieldTex.sample(p.add(w.mul(vec2(0.0035, 0.0030).div(A)))), F0 = fieldTex.sample(p);
@@ -149,6 +152,27 @@ export class MeatView {
       const c = new THREE.CatmullRomCurve3([new THREE.Vector3(R * 0.15, 0.003, 0), new THREE.Vector3(R * 0.32, 0.008, 0.003), new THREE.Vector3(R * 0.5, 0.014, -0.002 * s), new THREE.Vector3(R * 0.42, 0.022, 0.002)]); g.add(this.part(new THREE.TubeGeometry(c, 14, 0.0007, 5), str));
       g.rotation.z = -s * Math.PI / 2; g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); this.ends.push(g); this.body.add(g);
     }
+  }
+  /** The rib of a bife con hueso: ivory compact bone round a red, spongy core on its sawn faces, a pinkish skin with dark blood marks on its rounded outside. Heat only darkens its edges a little. */
+  private boneMat(): THREE.Material {
+    const U = this.U, m = this.mats, t = m.noise.tile, bq = attribute('bq', 'vec3'), p = positionGeometry, L = U.size.x, part = bq.z, sawn = smoothstep(0.5, 0.9, part), end = smoothstep(1.5, 1.9, part);
+    // distance in metres to the rim of a sawn face: across it from the attribute, along it to the two sawn ends
+    const toEnd = L.mul(0.4625).sub(abs(p.x.sub(L.mul(0.0225)))), rimM = mix(bq.y.mul(0.0085).min(toEnd), bq.y.mul(0.0075), end).toVar();
+    const n1 = texture(t, p.xz.mul(vec2(9, 21)).add(p.y.mul(3))).r, n2 = texture(t, p.xz.mul(vec2(37, 61)).add(p.y.mul(9))), n3 = texture(t, vec2(p.x.mul(140), p.y.mul(180).add(p.z.mul(140))));
+    const core = sawn.mul(smoothstep(0.0016, 0.0036, rimM.add(n1.sub(0.5).mul(0.0012)))).toVar(), spong = smoothstep(0.30, 0.62, n3.g.add(n2.r.sub(0.5).mul(0.5))).toVar();   // trabecular lattice: pale struts round red marrow
+    const toast = this.toast, ivory = mix(vec3(0.60, 0.51, 0.385), vec3(0.70, 0.62, 0.50), n2.g.mul(0.8).add(n1.mul(0.2))), skin = mix(vec3(0.56, 0.42, 0.34), vec3(0.64, 0.53, 0.43), n1);
+    const blood = smoothstep(0.58, 0.70, texture(t, p.xz.mul(vec2(3.1, 7.3)).add(0.37)).r.add(n2.r.sub(0.5).mul(0.3))).mul(sawn.oneMinus());
+    const shell = mix(skin.mul(mix(vec3(1, 1, 1), vec3(0.30, 0.09, 0.11), blood.mul(0.75))), ivory, sawn);
+    const marrow = mix(mix(vec3(0.36, 0.085, 0.065), vec3(0.20, 0.105, 0.060), toast), mix(vec3(0.60, 0.46, 0.34), vec3(0.50, 0.38, 0.26), toast), spong);
+    // only the very edges and the corners darken over the coals; the bone stays bone
+    const edge = sawn.mul(smoothstep(0.0040, 0.0, rimM)).max(sawn.oneMinus().mul(smoothstep(0.35, 0.85, abs(normalGeometry.y)))).mul(n1.mul(0.6).add(0.6)).clamp(0, 1);
+    const col = mix(shell, marrow, core).mul(mix(vec3(1, 1, 1), vec3(0.62, 0.47, 0.33), toast.mul(edge).mul(0.75))).mul(mix(float(1), 0.88, toast.mul(0.4)));
+    const f = m.box(positionWorld, tsl.normalWorld), bump = vec2(spong.sub(0.5).mul(core).mul(1.1).add(n2.r.sub(0.5).mul(0.25)), n3.r.sub(0.5).mul(core).mul(0.9).add(n1.sub(0.5).mul(0.2))), nW = m.perturb(tsl.normalWorld, f.T, f.B, bump);
+    const mat = m.make({ color: col, rough: mix(float(0.42), 0.62, core.mul(spong.oneMinus())).add(toast.mul(0.12)), normalW: nW, coat: mix(float(0.40), 0.10, toast).mul(core.mul(0.4).oneMinus()), coatRough: float(0.25), wrap: float(0.18), ao: mix(float(0.75), 1, spong.max(core.oneMinus())) }) as N;
+    // follows the meat: the same plumping, curl and droop; as the muscle shrinks it pulls in toward the rib, which keeps its own size
+    const r = p.xz.div(U.size.mul(0.5)), r2 = r.x.mul(r.x).mul(0.8).add(r.y.mul(r.y).mul(0.55));
+    mat.positionNode = this.soft(vec3(p.x, p.y.mul(this.plump).add(r2.mul(r2).mul(this.curl).mul(this.flipSign)), p.z.add(this.shrink.oneMinus().mul(U.size.y).mul(0.5))));
+    return mat as THREE.Material;
   }
   /** Cast-iron provoletera with two lugs. The cheese turns over inside it; the dish stays put. */
   private dishMat(): THREE.Material {
@@ -348,7 +372,7 @@ export class MeatView {
     for (const g of this.slices) g.removeFromParent(); this.slices = []; delete this.half.userData.lo;
     if (x !== null) {
       // the cut that shows the inside, then a few strips across the grain laid over like shingles, the way a vacío is served
-      const L = this.spec.length, w = 0.019, flat = !this.spec.bones && !this.U.casing.value && this.spec.kind !== 'provoleta' && L > 0.25, n = flat ? Math.max(0, Math.min(4, Math.floor((L / 2 - 0.05 - x) / w))) : 0;
+      const bife = this.spec.kind === 'bife', L = this.spec.length, w = bife ? 0.017 : 0.019, flat = !this.spec.bones && !this.U.casing.value && this.spec.kind !== 'provoleta' && (L > 0.25 || bife), n = flat ? Math.max(0, Math.min(4, Math.floor((L / 2 - (bife ? 0.022 : 0.05) - x) / w))) : 0;   // a bife is taken off its bone and served in strips
       this.half.userData.lo = x + n * w;
       const cap = (at: number, d: 1 | -1, to: THREE.Object3D): void => { const m = this.part(sectionGeometry(this.spec, at, d), this.kit.section); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; to.add(m); this.caps.push(m); };
       cap(x, 1, this.mesh); cap(x + n * w, -1, this.half);
@@ -365,6 +389,7 @@ export class MeatView {
 // hinge on the far edge of the cut; the body may be upside down, which mirrors local z
     const f = this.flipSign.value as number, hz = -0.42 * this.spec.width * s * f, turn = (o: THREE.Object3D, a: number, dx: number) => { const c = Math.cos(a), n = Math.sin(a); o.rotation.set(0, a, 0); o.position.set(x - (x * c + hz * n) + dx * k, 0, hz - (-x * n + hz * c) + 0.035 * k * f); };
     turn(this.mesh, -0.80 * k * f, -0.012); turn(this.half, 0.80 * k * f, 0.012);
+    if (this.rib) { const a = this.cutAt === null ? 0 : k; this.rib.rotation.set(0, 0.22 * a * f, 0); this.rib.position.set(-0.02 * a, 0, -0.045 * a * f); }   // the rib comes off first and lies to one side
     // each strip tips over onto the next, pivoting on its bottom edge, in front of the open cut
     const n = this.slices.length, th = this.thickness * (this.plump.value as number), lean = 1.42 * k;   // nearly flat, cut face up, the way slices are served
     for (const g of this.slices) { const i = g.userData.i as number, hi = (g.userData.hi as number) * s, px = hi + (i * 0.016 + 0.006) * k; const a = -lean * f, c = Math.cos(a), sn = Math.sin(a), py = f < 0 ? th : 0; g.rotation.set(0, 0, a); g.position.set(px - (hi * c - py * sn), py - (hi * sn + py * c), 0); }   // the pivot is the edge on the board: local top when the piece lies flipped

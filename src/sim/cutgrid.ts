@@ -1,4 +1,4 @@
-import { boneAt, fatAt, fatCapAt, outline, thicknessAt, type CutKind, type CutRes, type CutSpec } from '../shared/cuts';
+import { boneAt, fatAt, hasBone as boneOf, fatCapAt, outline, thicknessAt, type CutKind, type CutRes, type CutSpec } from '../shared/cuts';
 import { clamp, fbm3, hash3, smooth, vnoise3 } from '../shared/rng';
 
 /** Thinnest column the thermal solver resolves; the rounded rim is geometrically thinner. */
@@ -6,7 +6,7 @@ export const MIN_THICK = 0.006;
 
 /** How the outline turns into bar contact and into a rim that faces sideways: a sausage touches the bars along a line, a flat cut almost everywhere. */
 const CURVE: Record<CutKind, { press: [number, number]; rim: number; strand: number }> = {
-  vacio: { press: [0, 0.13], rim: 0.12, strand: 0.36 }, tira: { press: [0, 0.13], rim: 0.12, strand: 0.30 }, matambre: { press: [0, 0.10], rim: 0.08, strand: 0.40 },
+  vacio: { press: [0, 0.13], rim: 0.12, strand: 0.36 }, tira: { press: [0, 0.13], rim: 0.12, strand: 0.30 }, matambre: { press: [0, 0.10], rim: 0.08, strand: 0.40 }, bife: { press: [0, 0.12], rim: 0.10, strand: 0.12 },
   chorizo: { press: [0.34, 0.72], rim: 0.60, strand: 0 }, morcilla: { press: [0.34, 0.72], rim: 0.60, strand: 0 },
   molleja: { press: [0.05, 0.45], rim: 0.30, strand: 0 }, provoleta: { press: [0, 0.10], rim: 0.07, strand: 0 },
 };
@@ -53,7 +53,7 @@ export function cutGrid(spec: CutSpec): CutGrid {
   const hit = cache.get(spec);
   if (hit) return hit;
   const { vx: VX, vy: VY, vz: VZ, sw: SW, sh: SH } = spec.res, COLS = VX * VY, CELLS = SW * SH, curve = CURVE[spec.kind];
-  const thick = new Float32Array(COLS), active = new Uint8Array(COLS), fat = new Float32Array(COLS * VZ), bone = new Float32Array(COLS * VZ), hasBone = spec.bones > 0;
+  const thick = new Float32Array(COLS), active = new Uint8Array(COLS), fat = new Float32Array(COLS * VZ), bone = new Float32Array(COLS * VZ), hasBone = boneOf(spec);
   const inside = new Uint8Array(CELLS), rim = new Float32Array(CELLS);
   const surfFat: [Float32Array, Float32Array] = [new Float32Array(CELLS), new Float32Array(CELLS)];
   const tex: [Float32Array, Float32Array] = [new Float32Array(CELLS), new Float32Array(CELLS)];
