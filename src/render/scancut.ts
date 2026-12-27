@@ -29,10 +29,10 @@ const MODELS: Partial<Record<Kind, { name: string; size: [number, number, number
   matambre: [{ name: 'vitrina_matambre', size: [0.38, 0.018, 0.26] }],
   chorizo: [{ name: 'vitrina_chorizo_a', size: [0.151, 0.0351, 0.0378] }, { name: 'vitrina_chorizo_b', size: [0.151, 0.0351, 0.0385] }],
   morcilla: [{ name: 'vitrina_morcilla_a', size: [0.146, 0.0365, 0.0406] }, { name: 'vitrina_morcilla_b', size: [0.146, 0.0366, 0.0407] }],
-  molleja: [{ name: 'vitrina_molleja_a', size: [0.1184, 0.0173, 0.081] }, { name: 'vitrina_molleja_b', size: [0.1169, 0.0196, 0.0871] }],
+  /* molleja: the procedural piece reads truer than the baked model (small lobes looked like popcorn, the disc thin and yellow) */
   /** the whole flank on the rail: the same scan, stretched along its grain */
   colgado: [{ name: 'vitrina_colgado', size: [0.80, 0.05, 0.359] }],
-  provoleta: [{ name: 'vitrina_provoleta_a', size: [0.13, 0.021, 0.1307] }, { name: 'vitrina_provoleta_b', size: [0.13, 0.021, 0.13] }],
+  /* provoleta: the procedural piece reads truer than the baked model (small lobes looked like popcorn, the disc thin and yellow) */
 };
 export interface ScanCut { b: Baked; size: [number, number, number]; look: Look }
 export type ScanCuts = Partial<Record<Kind, ScanCut[]>>;

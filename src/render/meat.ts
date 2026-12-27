@@ -162,7 +162,11 @@ export class MeatView {
     const core = sawn.mul(smoothstep(0.0016, 0.0036, rimM.add(n1.sub(0.5).mul(0.0012)))).toVar(), spong = smoothstep(0.30, 0.62, n3.g.add(n2.r.sub(0.5).mul(0.5))).toVar();   // trabecular lattice: pale struts round red marrow
     const toast = this.toast, ivory = mix(vec3(0.60, 0.51, 0.385), vec3(0.70, 0.62, 0.50), n2.g.mul(0.8).add(n1.mul(0.2))), skin = mix(vec3(0.56, 0.42, 0.34), vec3(0.64, 0.53, 0.43), n1);
     const blood = smoothstep(0.58, 0.70, texture(t, p.xz.mul(vec2(3.1, 7.3)).add(0.37)).r.add(n2.r.sub(0.5).mul(0.3))).mul(sawn.oneMinus());
-    const shell = mix(skin.mul(mix(vec3(1, 1, 1), vec3(0.30, 0.09, 0.11), blood.mul(0.75))), ivory, sawn);
+    // the membrane and scraps of meat on the outside of the rib sear with the steak: brown, darkest at the top edge; the sawn faces stay ivory
+    const seared = mix(vec3(0.20, 0.095, 0.045), vec3(0.085, 0.038, 0.020), smoothstep(0.35, 0.95, p.y.mul(28).add(n1.sub(0.5).mul(0.3)))).mul(mix(float(0.8), 1.2, n2.r));
+    // the face that lay against the muscle carries meat torn off with it: red raw, browned once cooked, like the rim of each sawn face
+    const torn = sawn.mul(smoothstep(0.16, 0.02, bq.y.add(n1.sub(0.5).mul(0.06)))).mul(end.oneMinus()), scrap = mix(vec3(0.30, 0.05, 0.045), seared.mul(1.3), toast);
+    const shell = mix(mix(mix(skin.mul(mix(vec3(1, 1, 1), vec3(0.30, 0.09, 0.11), blood.mul(0.75))), seared, toast.mul(0.92)), ivory, sawn), scrap, torn.mul(0.9));
     const marrow = mix(mix(vec3(0.36, 0.085, 0.065), vec3(0.20, 0.105, 0.060), toast), mix(vec3(0.60, 0.46, 0.34), vec3(0.50, 0.38, 0.26), toast), spong);
     // only the very edges and the corners darken over the coals; the bone stays bone
     const edge = sawn.mul(smoothstep(0.0040, 0.0, rimM)).max(sawn.oneMinus().mul(smoothstep(0.35, 0.85, abs(normalGeometry.y)))).mul(n1.mul(0.6).add(0.6)).clamp(0, 1);
@@ -389,7 +393,7 @@ export class MeatView {
 // hinge on the far edge of the cut; the body may be upside down, which mirrors local z
     const f = this.flipSign.value as number, hz = -0.42 * this.spec.width * s * f, turn = (o: THREE.Object3D, a: number, dx: number) => { const c = Math.cos(a), n = Math.sin(a); o.rotation.set(0, a, 0); o.position.set(x - (x * c + hz * n) + dx * k, 0, hz - (-x * n + hz * c) + 0.035 * k * f); };
     turn(this.mesh, -0.80 * k * f, -0.012); turn(this.half, 0.80 * k * f, 0.012);
-    if (this.rib) { const a = this.cutAt === null ? 0 : k; this.rib.rotation.set(0, 0.22 * a * f, 0); this.rib.position.set(-0.02 * a, 0, -0.045 * a * f); }   // the rib comes off first and lies to one side
+    if (this.rib) this.rib.visible = this.cutAt === null;   // the cook takes the rib off before slicing: a full-length bone left lying beside the slices read as a plank
     // each strip tips over onto the next, pivoting on its bottom edge, in front of the open cut
     const n = this.slices.length, th = this.thickness * (this.plump.value as number), lean = 1.42 * k;   // nearly flat, cut face up, the way slices are served
     for (const g of this.slices) { const i = g.userData.i as number, hi = (g.userData.hi as number) * s, px = hi + (i * 0.016 + 0.006) * k; const a = -lean * f, c = Math.cos(a), sn = Math.sin(a), py = f < 0 ? th : 0; g.rotation.set(0, 0, a); g.position.set(px - (hi * c - py * sn), py - (hi * sn + py * c), 0); }   // the pivot is the edge on the board: local top when the piece lies flipped

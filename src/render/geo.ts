@@ -142,7 +142,7 @@ export const rimO = (c: CutSpec, u: number, v: number): number => {
 /** Fat over the face of a cut (1 = the full cap), for the picture only. A vacío carries its cap along one long side, the one over the thick muscle, with torn edges and scraps left on the lean. */
 export const capLayout = (c: CutSpec, u: number, v: number): number => {
   const base = fatCapAt(c, u, v) / Math.max(1e-5, c.fatCap); if (c.kind !== 'vacio') return base;
-  const s = v + 0.09 * Math.sin(u * 6.1 + c.seed) + 0.20 * (fbm3(u * 3.1, v * 2.3, 4.4, 4, c.seed + 61) - 0.5) + 0.05 * (vnoise3(u * 19, v * 13, 1.1, c.seed + 62) - 0.5), sheet = smooth(0.36, 0.52, s), scraps = smooth(0.63, 0.75, fbm3(u * 6, v * 4.5, 6.6, 4, c.seed + 63)) * 0.85;
+  const s = v + 0.09 * Math.sin(u * 6.1 + c.seed) + 0.20 * (fbm3(u * 3.1, v * 2.3, 4.4, 4, c.seed + 61) - 0.5) + 0.05 * (vnoise3(u * 19, v * 13, 1.1, c.seed + 62) - 0.5), sheet = smooth(0.55, 0.68, s), scraps = smooth(0.70, 0.80, fbm3(u * 6, v * 4.5, 6.6, 4, c.seed + 63)) * 0.85;
   return Math.max(sheet, scraps) * (0.50 + 0.80 * fbm3(u * 8, v * 6, 2.9, 3, c.seed + 65) + 0.30 * smooth(0.50, 0.95, s)) * smooth(0.0, 0.04, outline(c, u, v) + 0.02);
 };
 function skinY(c: CutSpec, u: number, v: number): [number, number] {
