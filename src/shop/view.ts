@@ -15,6 +15,7 @@ import { loadBaked, rawMeatInputs } from '../render/baked';
 import { buildGoods, type Spot } from './goods';
 import { Props } from './props';
 import { rbox } from '../render/geo';
+import { bakedAt } from '../render/bake';
 import { Cacho } from './cacho';
 import { cachoHead } from './cachohead';
 import { AT, CASE, deckY, giScene, SCALE, slots, SUN } from './plan';
@@ -50,7 +51,7 @@ export class ShopView implements Stage {
     // the room as its own light probe: coarse coloured walls, blurred by roughness later
     const q = proxyQuads(gs, grid), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(q.col, 3)); const pm = new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.DoubleSide }), ps = new THREE.Scene(); ps.add(new THREE.Mesh(pg, pm));
     const gen = new THREE.PMREMGenerator(renderer), env = gen.fromScene(ps, 0, 0.05, 20, { size: 256, position: new THREE.Vector3(0, 1.5, 0.1) } as N).texture; pg.dispose(); pm.dispose(); await p(0.22);
-    v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); const S = v.S = new ShopMats(renderer, mats, grid, env, v.L.tex);
+    v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); const S = v.S = bakedAt(low ? 0.5 : 1, () => new ShopMats(renderer, mats, grid, env, v.L.tex));
     v.lights(); await p(0.34); v.world.position.x = AT; v.scene.add(v.world); v.scene.background = new THREE.Color(0, 0, 0);
     v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const noModels = new URLSearchParams(location.search).has('sinmodelos'), model = (n: string) => noModels ? Promise.resolve(null) : loadBaked(n).catch((e) => { console.warn(n, e); return null; }), [ribs, flank] = await Promise.all([model('costillar'), model('vacio'), loadMeatScans()]);
     v.room = buildRoom(S, v.L, v.props, inCase, !ribs, !flank); v.world.add(v.room.root);
@@ -92,7 +93,7 @@ export class ShopView implements Stage {
   }
   private meatKit?: MeatKit;
   private addItem(o: Offer, home: THREE.Vector3, yaw: number): Item {
-    const m = new MeatView(this.renderer, this.mats, this.time, o.spec, this.meatKit), pivot = new THREE.Group(); if (!this.meatKit) { this.meatKit = m.kit; for (const k of m.kit.all) this.S.indoor(k, true, this.S.sceneLights); } for (const x of m.group.children.slice(1)) if ((x as THREE.Mesh).isMesh) x.visible = false;
+    const m = bakedAt(0.5, () => new MeatView(this.renderer, this.mats, this.time, o.spec, this.meatKit)),   /* seen from two metres: a quarter of the memory; what is bought gets baked again, in full, for the yard */ pivot = new THREE.Group(); if (!this.meatKit) { this.meatKit = m.kit; for (const k of m.kit.all) this.S.indoor(k, true, this.S.sceneLights); } for (const x of m.group.children.slice(1)) if ((x as THREE.Mesh).isMesh) x.visible = false;
     m.group.traverse((x) => { const q = x as THREE.Mesh; if (!q.isMesh) return; q.geometry.computeBoundingSphere(); q.geometry.boundingSphere!.radius += 0.02; q.frustumCulled = true; });
     const red = (o.spec.kind === 'vacio' || o.spec.kind === 'matambre') && o.id % 3 !== 0; m.place(0, 0, red ? 1 : 0, 0, 0, 0); // a butcher shows the red side
     // sausages are stuffed by hand: no two lie the same, none is quite straight

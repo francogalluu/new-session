@@ -6,13 +6,15 @@ import { makeNoise, type NoiseSet } from './noise';
 import { EmberLight, SUN_DIR, leafGobo } from './lighting';
 import { Materials } from './materials';
 import { Backyard, skyColor } from './scene';
-import { TABLE } from '../config/layout';
+import { FIREBOX, TABLE } from '../config/layout';
 import { sunPenumbra, sunSoft } from './sunshadow';
 import { Hands } from './hands';
 import { People, type PeopleState } from './people/people';
 import { EmberBed } from './embers';
 import { MeatView, type MeatKit } from './meat';
 import { Post, type Quality } from './post';
+import { Backstage, ShadowGate, slim, trimGuests } from './diet';
+import { brickGrid } from './geo';
 import { Vfx } from '../vfx/vfx';
 import type { Snapshot } from '../shared/protocol';
 import type { Piece } from '../shared/cuts';
@@ -22,7 +24,7 @@ const { uniform, positionWorldDirection, vec3 } = tsl;
 const PHOTO_SUN_AZ = 1.052;
 
 export interface ViewOpts { pieces?: Piece[]; onLost?: () => void; quality: Quality; forceWebGL?: boolean; onProgress?: (p: number) => void | Promise<void>; }
-const nap = () => new Promise<void>((r) => setTimeout(r, 0));
+const _s = new THREE.Sphere(), nap = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Owns the renderer and everything visible. Knows nothing about gameplay rules. */
 export class View {
@@ -42,14 +44,22 @@ export class View {
     await p(0.05); v.noise = makeNoise(); await p(0.2);
     v.light = new EmberLight(); v.mats = new Materials(renderer, v.noise, v.light, o.quality === 'alta'); await p(0.35);
     v.environment(); await p(0.42);
-    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
-    v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
+    if (o.quality !== 'alta') brickGrid.n = o.quality === 'media' ? [20, 6, 8] : [15, 5, 6];
+    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); slim(v.yard.root, o.quality); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
+    v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group); { const s = new THREE.Sphere(new THREE.Vector3((FIREBOX.x0 + FIREBOX.x1) / 2, FIREBOX.floorY + 0.2, 0), 1.15); for (const m of v.embers.group.children as THREE.InstancedMesh[]) { m.boundingSphere = s; m.frustumCulled = true; } }   /* the bed never leaves the firebox */
     v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); await wearAvatars(v.people); }
     v.surroundings(); if (!new URLSearchParams(location.search).has('sinhdri')) await v.photoLight().catch((e) => console.warn('hdri', e));
     await loadMeatScans(); v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
-    v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh, v.vfx.rainMesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun);
+    v.vfx.wood = v.yard.hearths; v.scene.add(v.vfx.fire.mesh, v.vfx.rainMesh); v.post.build(v.vfx.scene, v.camera, v.noise, v.time, v.sun); v.gate = new ShadowGate(v.sun, o.quality === 'alta' ? 1 : 2); v.back = new Backstage([v.yard.root, ...(v.people ? [v.people.root] : [])]);
     return v;
+  }
+  gate!: ShadowGate; private back!: Backstage; private unseen = 0; private eye = new THREE.Frustum(); private em = new THREE.Matrix4();
+  /** Nobody looks at the family while the meat is on: out of sight they move ten times a second instead of every frame. */
+  private guests(dt: number, t: number): void {
+    const p = this.people; if (!p) return; this.unseen += dt; _s.center.set(0, 0.8, 0).applyMatrix4(p.root.matrixWorld); _s.radius = 2.4; this.camera.updateMatrixWorld();
+    if (this.eye.setFromProjectionMatrix(this.em.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)).intersectsSphere(_s)) this.gate.watched = true; else this.gate.watched = false;
+    if (this.gate.watched || this.unseen >= 0.1 || this.family.clap) { p.update(this.unseen, t, this.family); this.unseen = 0; }
   }
   /** First piece of the run; most debug tools only care about one. */
   private meatKit?: MeatKit;
@@ -92,9 +102,9 @@ export class View {
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.post.haze.value = Math.min(1, (s.bed.massUnderGrill + 0.35 * s.bed.massTotal) / 3 + 0.5 * s.bed.flame); this.yard.setFire(s.fire); this.embers.update(s.embers, s.emberCount); const heat = s.flares.reduce((a, f) => a + f.s, 0); for (const m of s.meats) this.meats.get(m.id)?.update(m, heat); }
-  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5, Math.min(1, this.yard.hearths.reduce((m, h) => m + h.level * h.size, 0) * 0.5)), s.flares, t); /* burning logs light the corner too */ this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
+  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5, Math.min(1, this.yard.hearths.reduce((m, h) => m + h.level * h.size, 0) * 0.5)), s.flares, t); /* burning logs light the corner too */ this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.guests(dt, t); this.camera.updateMatrixWorld(); this.back.update(this.camera.position); this.gate.update(this.scene); this.post.render(); }
 }
 
 /** Scanned avatars over the sculpted guests (docs/ASSETS.md); a guest whose file fails keeps the sculpted body. */
-export async function wearAvatars(pe: People): Promise<void> { await Promise.all(AVATARS.map((id) => pe.wear(id, `${import.meta.env.BASE_URL}models/people/${id}.glb`).catch((e) => console.error('avatar', id, e)))); }
+export async function wearAvatars(pe: People): Promise<void> { await Promise.all(AVATARS.map((id) => pe.wear(id, `${import.meta.env.BASE_URL}models/people/${id}.glb`).catch((e) => console.error('avatar', id, e)))); trimGuests(pe); }
 const AVATARS = ['vieja', 'viejo', 'ruben', 'abuela', 'tincho', 'caro', 'primo'] as const;

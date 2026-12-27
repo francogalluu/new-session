@@ -37,7 +37,7 @@ export class Backyard {
     this.fire = new Firewood(renderer, mats);
     this.parrilla(); this.buildGrill(); this.brasero(); this.counter(); this.tools(); this.garden(quality);
     const link = new THREE.TorusGeometry(0.0085, 0.0019, 6, 12); link.scale(0.72, 1.35, 1);
-    this.links = 4 * 44; this.chains = new THREE.InstancedMesh(link, mats.iron(0.8), this.links); this.chains.castShadow = true; this.chains.frustumCulled = false; this.root.add(this.chains);
+    this.links = 4 * 44; this.chains = new THREE.InstancedMesh(link, mats.iron(0.8), this.links); this.chains.castShadow = true; this.chains.userData.moves = true; this.chains.frustumCulled = false; this.root.add(this.chains);
     this.setGrill(GRILL.startH);
   }
 
@@ -119,7 +119,9 @@ export class Backyard {
     wh.add(mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.05, 16).rotateX(Math.PI / 2), ww)); wh.add(mesh(new THREE.CapsuleGeometry(0.011, 0.055, 4, 12).rotateX(Math.PI / 2), m.world(m.tex.wood, 0.3), 0.09, 0, 0.045));
     this.root.add(wh); this.root.add(mesh(bar(v3(0.69, 0.98, GRILL.z1 - 0.01), v3(0.69, 1.92, GRILL.z1 - 0.01), 0.03, 0.006), iron));
   }
+  private hung = 0;
   setGrill(h: number): void {
+    if (Math.abs(h - this.hung) < 2e-5) return; this.hung = h;
     const y = FIREBOX.floorY + h; this.grill.position.y = y; this.wheel.rotation.z = -(h - GRILL.minH) * 38;
     let k = 0; const per = this.links / 4, step = 0.0195, z90 = Math.PI / 2;
     for (const x of [GRILL.x0 - 0.024, GRILL.x1 + 0.024]) for (const z of [GRILL.z0 + 0.03, GRILL.z1 - 0.05]) { const n = Math.min(per, Math.floor((1.86 - y - 0.03) / step)); for (let i = 0; i < per; i++, k++) { if (i < n) M4.compose(_a.set(x, y + 0.032 + i * step, z), Q.setFromEuler(E3.set(0, i % 2 ? z90 : 0, 0)), _b.set(1, 1, 1)); else M4.makeScale(0, 0, 0); this.chains.setMatrixAt(k, M4); } }
@@ -149,7 +151,7 @@ export class Backyard {
       g.computeVertexNormals(); const o = mesh(g, paper); o.position.set(cx + [-0.07, 0.07, 0.0, 0.03][k]!, B.barsY + 0.044, [-0.06, 0.0, 0.08, -0.13][k]!); o.rotation.set(k, k * 2, 0); this.paperBalls.push(o); this.root.add(o);
     }
     const wood = m.make({ color: mix(mix(vec3(0.50, 0.33, 0.17), vec3(0.30, 0.17, 0.08), n.a), vec3(0.014), smoothstep(0.2, 0.7, this.uStick.add(n.r.sub(0.5)))), rough: float(0.85), emissive: vec3(1.5, 0.30, 0.025).mul(smoothstep(0.55, 0.95, n.r.add(this.uStick.mul(0.25)))).mul(this.uStick), spec: false }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
-    this.sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.24, 6, 1), wood, 44); this.sticks.castShadow = this.sticks.receiveShadow = true; this.sticks.frustumCulled = false;
+    this.sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.24, 6, 1), wood, 44); this.sticks.castShadow = this.sticks.receiveShadow = true; this.sticks.frustumCulled = false; this.sticks.userData.moves = true;
     for (let i = 0; i < 44; i++) { const a = hash3(i, 1, 5) * 6.283, t = 1.05 + hash3(i, 2, 5) * 0.42, r = 0.03 + hash3(i, 3, 5) * 0.10; Q.setFromEuler(new THREE.Euler(0, a, t, 'YXZ')); S.setScalar(0.75 + hash3(i, 4, 5) * 0.5); M.compose(v3(cx + Math.cos(a * 3) * r, B.barsY + 0.035 + hash3(i, 5, 5) * 0.075, -0.02 + Math.sin(a * 3) * r), Q, S); this.sticks.setMatrixAt(i, M); }
     this.root.add(this.sticks);
   }

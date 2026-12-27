@@ -8,7 +8,7 @@ import { readMs } from '../gameplay/dialogue/types';
 
 export type Tool = 'pinza' | 'pala' | 'sal' | 'abanico' | 'mano' | 'cuchillo';
 export type View = 'parrilla' | 'brasas' | 'tabla';
-export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad';
+export type SettingKey = 'calidad' | 'volumen' | 'sensibilidad' | 'dificultad' | 'medidor';
 export interface HudCallbacks {
   /** `direct` skips the butcher and cooks the usual order. */
   onPlay(direct: boolean): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
@@ -25,7 +25,7 @@ export interface PieceInfo { name: string; rows: [label: string, text: string, t
 export interface StatusRow { name: string; text: string; tone: string; k: number }                                     // k: 0..1 how far along
 export interface OrderInfo { who: string; text: string; options: { id: string; label: string; sub: string; left: number }[] }
 export interface HudLine { who: string; text: string; ms?: number; replies?: { id: string; label: string }[]; interrupt?: boolean }
-export interface Settings { calidad: 'baja' | 'media' | 'alta'; volumen: number; sensibilidad: number; dificultad: 'facil' | 'normal' | 'dificil' }
+export interface Settings { calidad: 'auto' | 'baja' | 'media' | 'alta'; medidor: 'no' | 'si'; volumen: number; sensibilidad: number; dificultad: 'facil' | 'normal' | 'dificil' }
 
 const TOOLS: { id: Tool; name: string; how: string }[] = [
   { id: 'pinza', name: 'Pinza', how: 'Agarrás y llevás. Con F das vuelta lo que tenés apuntado; con G, todo.' },
@@ -46,9 +46,9 @@ const LOADING = [
 function clean(o: unknown): Settings {
   const s = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>, pick = <T extends string>(k: string, all: readonly T[], d: T): T => (all.includes(s[k] as T) ? s[k] as T : d);
   const num = (k: string, a: number, b: number, d: number): number => (typeof s[k] === 'number' && Number.isFinite(s[k]) ? Math.min(b, Math.max(a, s[k])) : d);
-  return { calidad: pick('calidad', ['baja', 'media', 'alta'], DEFAULTS.calidad), volumen: num('volumen', 0, 1, DEFAULTS.volumen), sensibilidad: num('sensibilidad', 0.4, 2, DEFAULTS.sensibilidad), dificultad: pick('dificultad', ['facil', 'normal', 'dificil'], DEFAULTS.dificultad) };
+  return { calidad: pick('calidad', ['auto', 'baja', 'media', 'alta'], DEFAULTS.calidad), medidor: pick('medidor', ['no', 'si'], DEFAULTS.medidor), volumen: num('volumen', 0, 1, DEFAULTS.volumen), sensibilidad: num('sensibilidad', 0.4, 2, DEFAULTS.sensibilidad), dificultad: pick('dificultad', ['facil', 'normal', 'dificil'], DEFAULTS.dificultad) };
 }
-const DEFAULTS: Settings = { calidad: 'alta', volumen: 0.8, sensibilidad: 1, dificultad: 'normal' };
+const DEFAULTS: Settings = { calidad: 'auto', medidor: 'no', volumen: 0.8, sensibilidad: 1, dificultad: 'normal' };
 const STORE = 'el-asador.ajustes';
 const DIFF: Record<Settings['dificultad'], string> = {
   facil: 'Con termómetro. No se lo cuentes a nadie.', normal: 'A ojo, a oído y a mano. Como corresponde.', dificil: 'Brasa caprichosa y familia con hambre.',
@@ -172,7 +172,9 @@ export class Hud {
         this.menuItem('Cómo se juega', () => this.helpMenu(() => this.pauseMenu())), again));
     this.focusFirst();
   }
-  private set<K extends SettingKey>(k: K, v: Settings[K]): void {
+  /** Preset the picture was built with, what "automática" picks here, and how to start again with another. Set by main. */
+  quality: { loaded: Exclude<Settings['calidad'], 'auto'>; auto: Exclude<Settings['calidad'], 'auto'>; reload(): void } | null = null;
+  set<K extends SettingKey>(k: K, v: Settings[K]): void {
     this._settings[k] = v;
     try { localStorage.setItem(STORE, JSON.stringify(this._settings)); } catch { /* private mode */ }
     this.cb.onSetting(k, v);
@@ -180,7 +182,7 @@ export class Hud {
   private settingsMenu(back: () => void): void {
     this.menuBack = back;
     const row = (label: string, ctl: Node, note?: El) => h('div', 'eh-row', h('div', 'eh-rowl', lettering(label, 14, label.length), h('i', 'eh-dots'), ctl), ...(note ? [note] : []));
-    const choice = <K extends 'calidad' | 'dificultad'>(k: K, name: string, opts: [Settings[K], string][], after?: () => void): El => {
+    const choice = <K extends 'calidad' | 'dificultad' | 'medidor'>(k: K, name: string, opts: [Settings[K], string][], after?: () => void): El => {
       const g = h('div', 'eh-opts'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', name);
       for (const [v, t] of opts) {
         const b = this.btn('eh-opt', `${name}: ${t}`, () => { this.set(k, v); for (const x of g.children) x.setAttribute('aria-checked', String(x === b)); after?.(); }, lettering(t, 13, t.length), line(200, 8, t.length));
@@ -198,12 +200,17 @@ export class Hud {
       return h('div', 'eh-rangew', i, out);
     };
     const note = h('p', 'eh-note', DIFF[this._settings.dificultad]);
+    const qn = h('p', 'eh-note'), tell = (): void => {
+      const Q = this.quality, want = this._settings.calidad, real = want === 'auto' ? Q?.auto : want; if (!Q || real === Q.loaded) { qn.textContent = want === 'auto' ? `Mira cómo anda tu máquina y se acomoda sola. Acá arrancó en ${Q?.loaded ?? 's/d'}.` : 'Si la compu hace más ruido que la carne, bajala.'; return; }
+      qn.replaceChildren(`Entra cuando se recarga el juego${this.paused ? ', y este asado se pierde' : ''}. `, this.btn('eh-reload', 'Recargar ahora', () => Q.reload(), 'Recargar ahora'));
+    }; tell();
     this.side('eh-settings', h('h2', 'eh-h', lettering('Ajustes', 17, 3)),
       h('div', 'eh-rows',
         row('Dificultad', choice('dificultad', 'Dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], () => { note.textContent = DIFF[this._settings.dificultad]; }), note),
-        row('Calidad', choice('calidad', 'Calidad de imagen', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']]), h('p', 'eh-note', 'Si la compu hace más ruido que la carne, bajala.')),
+        row('Calidad', choice('calidad', 'Calidad de imagen', [['auto', 'Auto'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']], tell), qn),
         row('Volumen', range('volumen', 'Volumen', 0, 1, 0.05, (v) => (v === 0 ? 'Nada' : String(Math.round(v * 100))))),
         row('Sensibilidad', range('sensibilidad', 'Sensibilidad del mouse', 0.4, 2, 0.1, (v) => String(Math.round(v * 10)))),
+        row('Medidor de rendimiento', choice('medidor', 'Medidor de rendimiento', [['no', 'No'], ['si', 'Sí']])),
       ), h('nav', 'eh-menu', this.menuItem('Listo', back)));
     this.focusFirst();
   }

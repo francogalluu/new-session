@@ -77,8 +77,10 @@ export function woodLog(r: number, len: number, seed: number, split: boolean): T
 }
 
 /** Hand-made brick: rounded unevenly, chipped arrises, slightly bowed faces. */
+/** Subdivisions of every brick made from here on: [long, high, deep]. The view sets fewer below the high preset. */
+export const brickGrid: { n: [number, number, number] } = { n: [26, 7, 10] };
 export function brickGeometry(w: number, h: number, d: number, seed: number): THREE.BufferGeometry {
-  let g: THREE.BufferGeometry = new THREE.BoxGeometry(w, h, d, 26, 7, 10); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-5);
+  let g: THREE.BufferGeometry = new THREE.BoxGeometry(w, h, d, ...brickGrid.n); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-5);
   const P = g.attributes.position as THREE.BufferAttribute, H = [w / 2, h / 2, d / 2] as const;
   for (let i = 0; i < P.count; i++) {
     const p = [P.getX(i), P.getY(i), P.getZ(i)] as [number, number, number], n = fbm3(p[0] * 26 + seed * 9, p[1] * 26, p[2] * 26, 4, seed), chip = Math.max(0, n - 0.55) * 6;
