@@ -7,6 +7,7 @@ A recipe is a Python file with a dict R:
   tex(name, im) -> im         optional: paints a map before it is shrunk. name: 'body_color', 'body_normal', 'body_specular',
                               'head_color', 'head_normal', 'head_specular', 'opacity_color', 'bodyskin_color'… ; im: PIL image
   mesh(obj, arm, parts)       optional: edits the joined mesh in Blender before export (rest pose, metres, z up, facing -y)
+  drop         optional: words; parts whose source material name holds one of them are left out (e.g. 'stetoskop', 'tools')
   px           {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024}
 Bones keep their 'Bip01 …' names: the game drives them with captured motion (src/render/people). Neck, head and face bones come
 from the head's avatar, shifted so both necks meet; everything else from the body's.
@@ -25,9 +26,10 @@ def load(folder):
         if o not in ms and o is not arm: bpy.data.objects.remove(o)
     # children avatars call the root Bip02
     for b in arm.data.bones: b.name = 'Bip01' + b.name[5:]
-    me = ms[0]
+    me = ms[0]; at = me.data.attributes.new('oid', 'INT', 'POINT'); at.data.foreach_set('value', range(len(me.data.vertices)))      # vertex number in the source, to match the shape keys of <Name>_facial.fbx
     for g in me.vertex_groups: g.name = 'Bip01' + g.name[5:]
     if arm.animation_data: arm.animation_data_clear()
+    for a in list(me.data.color_attributes): me.data.color_attributes.remove(a)      # two unused vertex colour sets: 300 KB, and three.js would multiply by them
     # rest pose: metres, transforms applied to both
     bpy.context.view_layer.update(); bpy.ops.object.select_all(action='DESELECT')
     for o in (arm, me): o.hide_set(False); o.select_set(True)
@@ -41,7 +43,9 @@ def neckpos(arm): return arm.data.bones['Bip01 Neck'].head_local.copy()
 def keep(me, test):
     """Delete the faces whose material fails `test`."""
     import bmesh; bm = bmesh.new(); bm.from_mesh(me.data); names = [m.name for m in me.data.materials]
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not test(names[f.material_index])], context='FACES'); bm.to_mesh(me.data); bm.free()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not test(names[f.material_index])], context='FACES'); used = {f.material_index for f in bm.faces}; bm.to_mesh(me.data); bm.free()
+    for i in reversed(range(len(names))):      # an empty slot would give its material (and texture) to the other avatar's part
+        if i not in used: me.data.materials.pop(index=i)
 
 def shrink(folder, key, px, tex, tmp, tag):
     p = glob.glob(os.path.join(folder, 'Textures', f'*_{key}.tga'))
@@ -75,7 +79,7 @@ def build(R, out):
     bpy.ops.wm.read_factory_settings(use_empty=True); tmp = os.path.splitext(out)[0] + '_tmp'; os.makedirs(tmp, exist_ok=True)
     A, body = load(R['body']); parts = {'body': body}
     if R.get('head') and R['head'] != R['body']:
-        H, head = load(R['head']); keep(body, lambda n: 'head' not in n and 'opacity' not in n); keep(head, lambda n: 'body' not in n)
+        H, head = load(R['head']); drop = tuple(R.get('drop', ())); keep(body, lambda n: 'head' not in n and 'opacity' not in n and not any(x in n for x in drop)); keep(head, lambda n: 'body' not in n and not any(x in n for x in drop))
         d = neckpos(A) - neckpos(H); head.data.transform(Matrix.Translation(d))
         # neck, head and face joints of the head's avatar, moved with it
         hb = {b.name: (b.head_local.copy() + d, b.tail_local.copy() + d, b.matrix_local.to_3x3().copy()) for b in H.data.bones if b.name in ('Bip01 Neck', 'Bip01 Head') or HEADBONES(b.name)}
