@@ -13,6 +13,8 @@ export interface HudCallbacks {
   /** `direct` skips the butcher and cooks the usual order. */
   onPlay(direct: boolean): void; onTool(t: Tool): void; onView(v: View): void; onPause(p: boolean): void; onSpeed(x: 1 | 2): void;
   onRestart(shop: boolean): void; onLevel(i: number): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
+  /** Back to the title: the run in hand is thrown away. */
+  onTitle(): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
@@ -162,14 +164,11 @@ export class Hud {
   }
   private pauseMenu(): void {
     this.menuBack = () => this.togglePause(false);
-    let sure = false;
-    const again = this.menuItem('Empezar de nuevo', () => {
-      if (sure) { this.pause(false); this.cb.onRestart(false); return; }
-      sure = true; again.replaceChildren(swoosh(5), lettering('¿Seguro? Se tira todo', 15, 4)); again.setAttribute('aria-label', '¿Seguro? Se tira todo');
-    });
+    const twice = (label: string, fn: () => void): El => { let sure = false; const b = this.menuItem(label, () => { if (sure) { this.pause(false); fn(); return; } sure = true; b.replaceChildren(swoosh(5), lettering('¿Seguro? Se tira todo', 15, 4)); b.setAttribute('aria-label', '¿Seguro? Se tira todo'); }); return b; };
+    const again = twice('Empezar de nuevo', () => this.cb.onRestart(false)), home = twice('Volver al inicio', () => this.cb.onTitle());
     this.side('eh-paused', h('h2', 'eh-h', lettering('Pausa', 17, 3)), h('p', 'eh-motto', 'El fuego te espera. La familia, no tanto.'),
       h('nav', 'eh-menu', this.menuItem('Seguir', () => this.togglePause(false)), this.menuItem('Ajustes', () => this.settingsMenu(() => this.pauseMenu())),
-        this.menuItem('Cómo se juega', () => this.helpMenu(() => this.pauseMenu())), again));
+        this.menuItem('Cómo se juega', () => this.helpMenu(() => this.pauseMenu())), again, home));
     this.focusFirst();
   }
   private set<K extends SettingKey>(k: K, v: Settings[K]): void {
@@ -358,8 +357,9 @@ export class Hud {
     });
     const total = h('div', 'eh-total', ring(), lettering(nice(v.total), 17, 9)); total.setAttribute('aria-label', `Nota final: ${nice(v.total)} de 10`);
     const again = this.btn('eh-item eh-again', v.next ?? 'Otro domingo', () => this.cb.onRestart(true), swoosh(8), lettering(v.next ?? 'Otro domingo', 16, 8));
+    const home = this.btn('eh-item eh-again eh-home', 'Volver al inicio', () => this.cb.onTitle(), swoosh(4), lettering('Volver al inicio', 14, 4));
     const h2 = h('h2', 'eh-vh', lettering(v.title ?? 'El vacío del domingo', 15, 5));
-    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.news ? [h('p', 'eh-news', v.news)] : []), again);
+    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.news ? [h('p', 'eh-news', v.news)] : []), h('div', 'eh-after', again, home));
     paper.setAttribute('aria-label', 'Veredicto de la familia');
     this.stage.className = 'eh-stage eh-end';
     this.stage.append(paper);

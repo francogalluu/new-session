@@ -10,7 +10,7 @@ describe('career', () => {
   it('opens the next table once, and only from the newest one', () => {
     let c = fresh(); let o = finish(c, 0, 4.9); expect([o.passed, o.opened, o.career.open]).toEqual([false, null, 0]); expect(o.news).toContain('5');
     o = finish(c, 0, 5); expect(o.opened?.id).toBe('pibes'); c = o.career; expect([c.open, c.at]).toEqual([1, 1]); o = finish(c, 0, 9); expect([o.opened, o.career.open, o.career.at]).toEqual([null, 1, 0]); expect(o.career.best[0]).toBe(9);
-    expect(finish(o.career, 0, 3).career.best[0]).toBe(9);
+    const bad = finish(o.career, 0, 3); expect(bad.career.best[0]).toBe(9); expect(bad.news).toContain('sigue siendo 9');
   });
   it('can always be finished: every run can be repeated and the last one ends the story', () => { let c = fresh(); for (let i = 0; i < 5; i++) c = finish(c, c.at, 10).career; expect(c.open).toBe(4); expect(finish(c, 4, 10).opened).toBeNull(); expect(c.fame).toBeGreaterThan(60); expect(title(c.fame)).toBe('Asador oficial'); expect(title(0)).toBe('Nadie te conoce'); });
   it('survives broken saves', () => { for (const t of [null, '', '{', 'null', '7', '[]', '{"open":99,"at":-3,"best":["x",44],"fame":null}']) { const c = parse(t); expect(c.best.length).toBe(5); expect(c.at).toBeGreaterThanOrEqual(0); expect(c.at).toBeLessThanOrEqual(c.open); expect(c.open).toBeLessThan(5); expect(c.best.every((b) => b >= 0 && b <= 10)).toBe(true); } const c = finish(fresh(), 0, 8).career; expect(parse(JSON.stringify(c))).toEqual(c); });

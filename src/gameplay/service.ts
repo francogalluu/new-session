@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import type { View } from '../render/view';
-import type { Hud, Verdict } from '../ui/hud';
+import type { Hud } from '../ui/hud';
 import type { AudioEngine } from '../audio/engine';
 import { rbox } from '../render/geo';
 import { BOARD, SEATS, TABLE } from '../config/layout';
@@ -40,7 +40,7 @@ const SAY: Record<CharacterId, [bad: string[], fine: string[], great: string[]]>
 };
 const WORD: Record<Point, [string, string]> = { crudo: ['crudo', 'cruda'], jugoso: ['jugoso', 'jugosa'], punto: ['a punto', 'a punto'], cocido: ['cocido', 'cocida'], seco: ['seco', 'seca'] };
 const SCALE: Point[] = ['crudo', 'jugoso', 'punto', 'cocido', 'seco'];
-export const pointOf = (peak: number): Point => (peak < 50 ? 'crudo' : peak < 57 ? 'jugoso' : peak < 63.5 ? 'punto' : peak < 72 ? 'cocido' : 'seco');
+export const pointOf = (peak: number): Point => (peak < 47 ? 'crudo' : peak < 57 ? 'jugoso' : peak < 63.5 ? 'punto' : peak < 72 ? 'cocido' : 'seco');
 
 export interface Portion { key: string; kind: CutKind; zone: string; point: Point | null; score: number; left: number; from: Cut[] }
 /** What there is to hand out. The ends of a big cut always come out more done than its middle, which is how one vacío pleases two people. */
@@ -65,16 +65,16 @@ const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3
 const PATH: [number, number, number, number][] = [[1.12, 1.52, 0.66, 0], [1.86, 1.54, 0.42, 0.30], [2.12, 1.54, -0.40, 0.62], [2.30, 1.52, -1.02, 1]];
 
 export class Service {
-  state: 'lleva' | 'llega' | 'sirve' | 'listo' = 'lleva'; readonly served: Served[] = []; lost = 0; speaking: CharacterId | null = null; readonly plates: Partial<Record<CharacterId, number>> = {};
+  state: 'lleva' | 'llega' | 'sirve' | 'listo' = 'lleva'; readonly served: Served[] = []; /** What slid off the board on the way. */ readonly fell: Cut[] = []; get lost(): number { return this.fell.length; } speaking: CharacterId | null = null; readonly plates: Partial<Record<CharacterId, number>> = {};
   private k = 0; private speed = 0; private roll = new Spring(60, 0.5); private pitch = new Spring(60, 0.5); private t = 0; private at = new THREE.Vector3(T0.x, T0.y, T0.z); private yaw = 0; private slide = new Map<Cut, { x: number; z: number; vx: number; vz: number; y: number; gone: number }>();
   private queue: Guest[]; private i = -1; private wait = 0.6; private opts: Portion[] = []; private slices: THREE.Mesh[] = []; private mat: THREE.Material | null = null; private left: Portion[]; private rng: Rng; private pop: { m: THREE.Object3D; t: number }[] = [];
   walk = false; done = false;
-  constructor(private v: View, private hud: Hud, private rig: CameraRig, private cuts: Cut[], private audio: AudioEngine | null, seed: number) {
-    this.rng = new Rng(seed * 17 + cuts.length); this.left = portionsOf(cuts); const kinds = new Set(this.left.map((p) => p.kind));
+  constructor(private v: View, private hud: Hud, private rig: CameraRig, readonly board: Cut[], private audio: AudioEngine | null, seed: number) {
+    this.rng = new Rng(seed * 17 + board.length); this.left = portionsOf(board); const kinds = new Set(this.left.map((p) => p.kind));
     // five of the seven ask out loud; whoever likes what is on the board goes first, so choices exist
     this.queue = [...GUESTS].map((q) => ({ q, r: this.rng.next() + (q.likes.some((l) => kinds.has(l)) ? 0 : 1) })).sort((a, b) => a.r - b.r).slice(0, 5).map((o) => o.q).sort((a, b) => GUESTS.indexOf(a) - GUESTS.indexOf(b));
-    for (const c of cuts) this.slide.set(c, { x: c.pose.x - T0.x, z: c.pose.z - T0.z, vx: 0, vz: 0, y: 0, gone: 0 });
-    for (const c of cuts) this.came.set(c, [c.sx.x - c.pose.x, c.sz.x - c.pose.z]);
+    for (const c of board) this.slide.set(c, { x: c.pose.x - T0.x, z: c.pose.z - T0.z, vx: 0, vz: 0, y: 0, gone: 0 });
+    for (const c of board) this.came.set(c, [c.sx.x - c.pose.x, c.sz.x - c.pose.z]);
     rig.shot = 'camino'; hud.hint('Agarraste la tabla. Mantené apretado (o W) para caminar y equilibrala con el mouse.');
   }
   /** Where a carried piece is, or null once it stays where it was. */
@@ -110,7 +110,7 @@ export class Service {
     s.x += s.vx * dt * 0.5; s.z += s.vz * dt * 0.5; if (Math.abs(s.x) > BOARD.w / 2 + c.spec.length * 0.12 || Math.abs(s.z) > BOARD.d / 2 + c.spec.width * 0.12) { s.gone = 0.001; s.vx += Math.sign(s.x) * 0.2; }
   }
   private drop(c: Cut): void {
-    this.lost++; c.view.group.visible = false; const p = this.left.find((q) => q.from.includes(c)); if (p) { p.left = INFO[c.kind].beef ? 0 : p.left - 1; if (INFO[c.kind].beef) for (const q of this.left) if (q.from.includes(c)) q.left = 0; }
+    this.fell.push(c); c.view.group.visible = false; const p = this.left.find((q) => q.from.includes(c)); if (p) { p.left = INFO[c.kind].beef ? 0 : p.left - 1; if (INFO[c.kind].beef) for (const q of this.left) if (q.from.includes(c)) q.left = 0; }
     this.hud.hint(null); this.hud.hint(`Se fue ${the(c.kind)} al pasto. Pancho ya lo tiene resuelto.`); this.hud.say({ who: NAMES.tincho, text: c.kind === 'chorizo' ? '¿Ese chorizo se cayó? No vi nada. Servilo igual.' : 'Yo no vi nada. Pancho tampoco.', interrupt: true });
   }
   private asked(q: Guest): string { const has = this.left.some((p) => p.left > 0 && q.likes.includes(p.kind)); return has ? q.asks[this.rng.int(q.asks.length)]! : q.any; }
@@ -134,14 +134,7 @@ export class Service {
   }
   readonly fixed = new Map<Cut, [number, number, number]>();
   get score(): number { return this.served.length ? this.served.reduce((a, s) => a + s.score, 0) / this.served.length : 0; }
-  dispose(): void { this.v.sunOn(false); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.cuts) c.view.group.visible = true; }
-}
-
-/** The table's opinion counts as much as the cooking: who got what matters. */
-export function withService(v: Verdict, s: Service | null, stolen = 0): Verdict {
-  if (!s || !s.served.length) return v; const total = Math.round(clamp(v.total * 0.6 + s.score * 0.4 - s.lost * 0.4 - stolen * 0.3, 0, 10) * 10) / 10, best = s.served.reduce((a, b) => (b.score > a.score ? b : a)), worst = s.served.reduce((a, b) => (b.score < a.score ? b : a));
-  const note = stolen && !s.lost ? `Faltó algo en la tabla. ${stolen > 1 ? 'Pancho y El Tincho no declaran.' : 'Nadie vio nada.'}` : s.lost ? `Llegó la tabla, pero no toda. Pancho agradece.` : worst.score < 5 ? `${best.name}, feliz. ${worst.name}, no tanto.` : s.score > 7.6 ? 'Cada uno recibió lo suyo. Eso no pasa nunca.' : 'Comieron todos y casi nadie cambió el plato.';
-  return { ...v, total, applause: total >= 7.5, items: [...v.items.slice(0, 6), { label: 'La mesa', score: Math.round(s.score * 10) / 10, note }] };
+  dispose(): void { this.v.sunOn(false); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.board) c.view.group.visible = true; }
 }
 
 function sliceMaterial(v: View): THREE.Material {
