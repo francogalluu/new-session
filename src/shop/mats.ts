@@ -8,7 +8,9 @@ import { AT, CASE, DOOR, LIGHT, ROOM, SUN, TRANSOM, WINDOW } from './plan';
 const { texture, texture3D, pmremTexture, lights, vec2, vec3, vec4, float, uv, Fn, mix, smoothstep, positionWorld, normalWorld, positionGeometry, normalGeometry, modelWorldMatrix, cameraPosition, cameraWorldMatrix, positionViewDirection, normalView, clearcoatNormalView, roughness, clearcoatRoughness, max, min, abs, sin, step, fract, floor, dot, attribute, uniform, pow4, mod, length, select } = tsl;
 
 /** Surface classes of the shared prop material (attribute `surf`: rough, metal, class, strength). */
-export const K = { liso: 0, tela: 1, piel: 2, madera: 3, papel: 4, verdura: 5, rotulo: 6, tripa: 7, res: 8 } as const;
+export const K = { liso: 0, tela: 1, piel: 2, madera: 3, papel: 4, verdura: 5, rotulo: 6, tripa: 7, res: 8, vidrio: 9 } as const;
+/** Corrections for a downloaded model: colour gain (its photo was taken in another light), one roughness for the whole thing instead of its map. */
+export interface ScanLook { gain?: [number, number, number]; rough?: number; inCase?: boolean; }
 
 /** Probe volume for diffuse, box-projected room reflection for specular. Replaces the material's own environment. */
 class RoomLight extends (THREE as N).LightingNode {
@@ -89,12 +91,18 @@ export class ShopMats {
     (mat as N).setupEnvironment = () => this.room; const L = sceneLights.length ? sceneLights : this.sceneLights; (mat as N).lightsNode = inCase ? (this.caseLights ??= lights([...L, ...this.tubes])) : (this.roomLights ??= lights([...L])); this.made.push(mat); return mat;
   }
   sceneLights: THREE.Light[] = [];
+  /** A downloaded model's material under the shop's own light; it also takes the pointer's glow. */
+  scan(o: THREE.MeshStandardMaterial, look: ScanLook = {}): THREE.Material {
+    const k = new THREE.MeshStandardNodeMaterial() as N, g = look.gain ?? [1, 1, 1], flat = look.rough !== undefined, pane = (o as THREE.MeshPhysicalMaterial).transmission > 0 || (o.transparent && !o.map);
+    k.setValues({ map: o.map, normalMap: o.normalMap, roughnessMap: flat ? null : o.roughnessMap, metalnessMap: flat ? null : o.metalnessMap, color: o.color.clone().multiply(new THREE.Color(...g)), roughness: flat ? look.rough : pane ? 0.05 : o.roughness, metalness: flat ? 0 : o.metalness, side: o.side, alphaTest: o.map && (o.transparent || o.alphaTest > 0) ? 0.42 : 0 }); if (o.normalMap) k.normalScale.copy(o.normalScale);
+    if (pane) { k.transparent = true; k.opacity = 0.10; k.depthWrite = false; } k.name = o.name; const c = o.map ? texture(o.map).rgb.mul(vec3(k.color.r, k.color.g, k.color.b)) : vec3(k.color.r, k.color.g, k.color.b); k.emissiveNode = this.glowOf(c); return this.indoor(k, look.inCase, this.sceneLights);
+  }
   make(o: MatOpts, inCase = false): THREE.MeshPhysicalNodeMaterial { return this.indoor(this.m.make({ ...o, embers: false }), inCase, this.sceneLights); }
   private glowOf(col: N): N { const p = positionWorld, i = step(this.hlLo.x, p.x).mul(step(p.x, this.hlHi.x)).mul(step(this.hlLo.y, p.y)).mul(step(p.y, this.hlHi.y)).mul(step(this.hlLo.z, p.z)).mul(step(p.z, this.hlHi.z)).mul(this.hlK), fr = dot(cameraPosition.sub(p).normalize(), normalWorld).clamp(0, 1).oneMinus(); return vec3(col).mul(0.45).add(vec3(1.0, 0.80, 0.45).mul(fr.mul(fr).mul(0.55).add(0.035))).mul(i); }
 
   tile(): THREE.Material {
     const t = this.m.noise.tile, f = this.m.box(positionWorld, normalWorld), s = this.m.sample(this.tex.tile, f.q.sub(vec2(0.02, 0.0)).div(1.2)), p = this.local(positionWorld), n1 = texture(t, f.q.mul(0.37)).r, n2 = texture(t, f.q.mul(3.1)).r, run = texture(t, f.q.mul(vec2(5.3, 0.22))).r;
-    const strip = step(2.10, p.y).mul(step(p.y, 2.25)), green = vec3(0.030, 0.115, 0.075), glazed = step(s.rough, 0.5), low = smoothstep(0.9, 0.0, p.y), grime = smoothstep(0.50, 0.78, run.mul(0.6).add(n2.mul(0.4)).add(low.mul(0.18))).mul(0.42).mul(low.mul(0.8).add(0.25));
+    const strip = step(2.10, p.y).mul(step(p.y, 2.25)), green = vec3(0.030, 0.115, 0.075), glazed = step(s.rough, 0.5), low = smoothstep(0.9, 0.0, p.y), grime = smoothstep(0.50, 0.78, run.mul(0.6).add(n2.mul(0.4)).add(low.mul(0.18))).mul(0.42).mul(low.mul(0.85).add(0.10)).mul(strip.oneMinus());
     const spat = smoothstep(0.17, 0.08, texture(t, f.q.mul(1.9).add(0.3)).g.add(texture(t, f.q.mul(23)).r.sub(0.5).mul(0.10))).mul(smoothstep(0.55, 0.66, texture(t, f.q.mul(0.8).add(0.6)).r)).mul(smoothstep(1.9, 1.0, p.y)).mul(smoothstep(-2.3, -2.6, p.z));
     let c = mix(s.color, mix(s.color, green, glazed), strip); c = c.mul(mix(vec3(1), vec3(0.72, 0.66, 0.54), grime)); c = mix(c, vec3(0.16, 0.035, 0.022), spat.mul(0.55));
     return this.make({ color: c.mul(mix(float(0.97), 1.02, n1)), rough: s.rough.add(grime.mul(0.35)).add(smoothstep(0.55, 0.72, texture(t, f.q.mul(1.3).add(0.1)).r).mul(0.10).mul(glazed)), normalW: this.m.perturb(normalWorld, f.T, f.B, s.nxy, 1) });
@@ -110,6 +118,14 @@ export class ShopMats {
   steel(inCase = false, dirt = 0): THREE.Material {
     const f = this.m.box(positionWorld, normalWorld), s = this.m.sample(this.tex.steel, f.q.div(vec2(0.6, 0.3))), t = this.m.noise.tile, fine = texture(t, vec2(f.q.x.mul(0.9), f.q.y.mul(61))).r, wipe = smoothstep(0.45, 0.80, texture(t, vec2(f.q.x.mul(0.35), f.q.y.mul(9.1))).r), spots = smoothstep(0.13, 0.10, texture(t, f.q.mul(17)).g).mul(smoothstep(0.55, 0.7, texture(t, f.q.mul(2.3)).r)), n = wipe.mul(0.35).add(spots.mul(0.5)).toVar(); // brushed sheet: everything runs along the grain, or it reads as marble
     return this.make({ color: s.color.mul(mix(float(0.88), 1.08, fine)).mul(n.mul(0.10 + dirt * 0.18).oneMinus()), rough: s.rough.add(n.mul(0.10 + dirt * 0.16)).sub(0.03), metal: float(1), normalW: this.m.perturb(normalWorld, f.T, f.B, s.nxy, 0.8) }, inCase);
+  }
+  /** Trays of the counter: deep-drawn stainless, or white enamel with a dark rim (`rim` > 0 in the uv's x). Meat leaves a thin pink film that runs to the low side. */
+  tray(enamel = false): THREE.Material {
+    const t = this.m.noise.tile, f = this.m.box(positionWorld, normalWorld), p = this.local(positionWorld), u = uv(), a = texture(t, f.q.mul(3.1).add(0.17)).r, b = texture(t, f.q.mul(13)).r, c = texture(t, f.q.mul(41)).r, up = smoothstep(0.75, 0.95, normalWorld.y), floorOnly = up.mul(smoothstep(0.5, 0.2, u.x));
+    const run = texture(t, vec2(p.x.mul(9.0), p.z.mul(1.3))).r, film = smoothstep(0.47, 0.62, a.mul(0.5).add(run.mul(0.28)).add(b.mul(0.22)).add(smoothstep(-0.75, -0.46, p.z).mul(0.07))).mul(floorOnly).toVar(), rim = smoothstep(0.5, 0.7, u.x);
+    const s = this.m.sample(this.tex.steel, f.q.yx.div(vec2(0.6, 0.3))), swirl = texture(t, vec2(f.q.x.mul(1.3).add(b.mul(0.02)), f.q.y.mul(33))).r;
+    if (enamel) { const chip = smoothstep(0.70, 0.71, b.mul(0.6).add(c.mul(0.4)).add(rim.mul(0.05))).mul(rim); let col = mix(vec3(0.74, 0.735, 0.71).mul(mix(float(0.95), 1.02, a)), vec3(0.018, 0.028, 0.065), rim); col = mix(col, vec3(0.46, 0.13, 0.10), film.mul(0.30)); col = mix(col, vec3(0.05, 0.035, 0.03), chip); return this.make({ color: col, rough: float(0.13).add(b.sub(0.5).mul(0.08)).add(chip.mul(0.5)) }, true); }
+    return this.make({ color: mix(s.color.mul(mix(float(0.92), 1.10, swirl)).mul(1.08), vec3(0.34, 0.085, 0.065), film.mul(0.55)), rough: mix(float(0.27).add(swirl.sub(0.5).mul(0.14)).add(c.sub(0.5).mul(0.06)), 0.10, film), metal: film.mul(0.45).oneMinus(), normalW: this.m.perturb(normalWorld, f.T, f.B, s.nxy, film.mul(0.8).oneMinus().mul(0.5)) }, true);
   }
   /** Sprayed enamel on sheet metal. `chips` 0..1 sets how much of the paint is gone, `where` weighs it (edges, kicked bottoms). `juice`: thin pink wetness left under meat. */
   enamel(color: [number, number, number], chips = 0.5, inCase = false, where: N = float(1), juice = 0): THREE.Material {
@@ -138,9 +154,11 @@ export class ShopMats {
     // sausage: mince and fat specks through the skin; carcass: thin fat and silver skin over red
     const speck = smoothstep(0.56, 0.68, texture(t, q.mul(21)).r); c = mix(c, mix(base, vec3(0.72, 0.52, 0.40), speck.mul(a)).mul(mix(float(0.8), 1.1, n1.r)), is(K.tripa));
     const fat = smoothstep(0.42, 0.58, n0.mul(0.55).add(n1.r.mul(0.35)).add(n2.mul(0.10)).add(a.sub(0.5))); c = mix(c, mix(vec3(0.255, 0.026, 0.026).mul(mix(float(0.6), 1.2, wd)), vec3(0.70, 0.545, 0.42).mul(mix(float(0.85), 1.05, n1.a)), fat), is(K.res));
+    // glass with something in it: what passes through comes from behind, tinted, and dies toward the rim where the wall is thick
+    const back = this.irradiance(positionWorld, normalWorld.negate()), facing = abs(dot(cameraPosition.sub(positionWorld).normalize(), normalWorld)), thru = base.mul(back).mul(facing.mul(0.75).add(0.25)).mul(a.mul(0.32)).mul(is(K.vidrio));
     const amp = is(K.piel).mul(0.55).add(is(K.papel).mul(0.7)).add(is(K.madera).mul(1.1)).add(is(K.tela).mul(0.5)).add(is(K.res).mul(0.8)).add(is(K.verdura).mul(0.25)).add(is(K.tripa).mul(0.35)).add(0.06), d = (s: number, e: number): N => vec2(texture(t, q.mul(s)).r.sub(texture(t, q.mul(s).add(vec2(e, 0))).r), texture(t, q.mul(s)).r.sub(texture(t, q.mul(s).add(vec2(0, e))).r));
     const nn = normalGeometry.add(f.T.mul(d(83, 0.02).x.mul(amp).add(d(11, 0.006).x.mul(amp)))).add(f.B.mul(d(83, 0.02).y.mul(amp).add(d(11, 0.006).y.mul(amp)))), nW = modelWorldMatrix.mul(vec4(nn, 0)).xyz.normalize();
-    return this.make({ color: c, rough: S.x.add(n2.sub(0.5).mul(0.14)).add(n1.r.sub(0.5).mul(0.10)).clamp(0.06, 1), metal: S.y, normalW: nW, emissive: this.glowOf(c) });
+    return this.make({ color: c, rough: S.x.add(n2.sub(0.5).mul(0.14).add(n1.r.sub(0.5).mul(0.10)).mul(is(K.vidrio).mul(0.8).oneMinus())).clamp(0.05, 1), metal: S.y, normalW: nW, emissive: this.glowOf(c).add(thru) });
   }
   /** Reflections and dirt over nothing: pre-multiplied, so the reflection stays bright on clear glass. */
   glass(fog = 1, tint = 0.02): THREE.Material {

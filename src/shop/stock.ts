@@ -63,7 +63,7 @@ export const isOld = (s: CutSpec): boolean => s.freshness < YESTERDAY && s.kind 
 export const kiloPrice = (s: CutSpec, p: Prices): number => round50(p.cut[s.kind] * (isOld(s) ? 0.78 - 0.25 * (YESTERDAY - s.freshness) : 1));
 export const piecePrice = (s: CutSpec, p: Prices): number => round50(kiloPrice(s, p) * s.massKg);
 
-export const COUNT: Record<CutKind, number> = { tira: 4, vacio: 2, matambre: 2, chorizo: 9, morcilla: 4, molleja: 3, provoleta: 2 };
+export const COUNT: Record<CutKind, number> = { tira: 4, vacio: 2, matambre: 2, chorizo: 14, morcilla: 8, molleja: 5, provoleta: 4 };
 export function makeStock(seed: number, firstId = 1): Offer[] {
   const r = new Rng(seed * 13 + 7), out: Offer[] = []; let id = firstId;
   const add = (kind: CutKind, size: number, wish: PieceWish = {}) => { const s = makeSpec(kind, r, size, wish); if (CUTS[kind].unit) s.freshness = clamp(0.66 + 0.34 * r.next()); out.push({ id: id++, spec: s, origin: 'mostrador' }); };
