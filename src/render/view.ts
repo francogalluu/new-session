@@ -70,8 +70,13 @@ export class View {
    */
   private async photoLight(): Promise<void> {
     const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}env/qwantani_patio_1k.hdr`); hdr.mapping = THREE.EquirectangularReflectionMapping;
-    const old = this.scene.environment; this.scene.environment = hdr; old?.dispose();
-    this.scene.environmentRotation.set(0, Math.atan2(SUN_DIR.x, SUN_DIR.z) - PHOTO_SUN_AZ, 0); this.scene.environmentIntensity = 0.45;
+    // the photo is a clear midday sky; ours is late afternoon, so its light is warmed and its brightest sky held down before it is filtered
+    const turn = Math.atan2(SUN_DIR.x, SUN_DIR.z) - PHOTO_SUN_AZ, d = positionWorldDirection, c = Math.cos(turn), sn = Math.sin(turn);
+    const rd = vec3(d.x.mul(c).sub(d.z.mul(sn)), d.y, d.x.mul(sn).add(d.z.mul(c))), m = new THREE.MeshBasicNodeMaterial(); m.side = THREE.BackSide;
+    (m as N).colorNode = tsl.texture(hdr, tsl.equirectUV(rd)).rgb.min(vec3(8, 8, 8)).mul(vec3(1.10, 0.98, 0.84));
+    const es = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(30, 48, 24), m); es.add(dome);
+    const pm = new THREE.PMREMGenerator(this.renderer), old = this.scene.environment; this.scene.environment = pm.fromScene(es, 0, 0.1, 60).texture; old?.dispose(); pm.dispose(); hdr.dispose(); dome.geometry.dispose(); m.dispose();
+    this.scene.environmentRotation.set(0, 0, 0); this.scene.environmentIntensity = 0.42;
   }
   private environment(): void {
     const envScene = new THREE.Scene(), dome = new THREE.SphereGeometry(20, 48, 32), em = new THREE.MeshBasicNodeMaterial(); em.side = THREE.BackSide; (em as N).colorNode = skyColor(positionWorldDirection, this.noise.tile, true); envScene.add(new THREE.Mesh(dome, em));
