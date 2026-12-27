@@ -49,11 +49,11 @@ export class Body {
   readonly p0 = new Float64Array(3); readonly q0 = new Float64Array([0, 0, 0, 1]);
   hull!: Hull; /** burnt down to: across and along */ thin = 1; long = 1; /** kg per litre times what is left of it */ density = 1;
   /** seconds since it left the hand; the basket's walls let it in meanwhile. -1 = at home */ flight = -1;
-  /** falls through the bars */ loose = false; hit = false;
+  /** falls through the bars */ loose = false; /** how far a short piece sinks between two bars */ sag = 0; hit = false;
   im = 0; ia = 0; it = 0; readonly ax = new Float64Array(3); readonly dp = new Float64Array(3); readonly dr = new Float64Array(3); pts = new Float64Array(0); mid = new Float64Array(0); rad = 0; touch = 0;
 }
 interface Contact { a: Body; b: Body | null; key: number; nx: number; ny: number; nz: number; ax: number; ay: number; az: number; bx: number; by: number; bz: number; s: number; jn: number; jt: number; ju: number; mn: number; mt: number; mu: number; tx: number; ty: number; tz: number; ux: number; uy: number; uz: number; vn: number; max: number; }
-export interface Box { x0: number; x1: number; z0: number; z1: number; /** what the logs rest on */ floor: number; /** and what is left under the bars */ pit: number; }
+export interface Box { x0: number; x1: number; z0: number; z1: number; /** what the logs rest on */ floor: number; /** and what is left under the bars */ pit: number; /** top rail */ rim: number; }
 
 const STEP = 1 / 60, SUB = 5, H = STEP / SUB, G = 9.81, MU = 0.62, SLOP = 0.0006;
 // soft contact: 45 Hz, heavily damped
@@ -112,13 +112,13 @@ export class Pile {
   private kick(c: Contact, x: number, y: number, z: number): void { this.push(c.a, c.ax, c.ay, c.az, x, y, z); if (c.b) this.push(c.b, c.bx, c.by, c.bz, -x, -y, -z); }
 
   private walls(b: Body, id: number): void {
-    const B = this.box, h = b.hull, r = h.r * b.thin, N = h.S * h.K, P = b.pts, sp = Math.hypot(b.v[0]!, b.v[1]!, b.v[2]!) + Math.hypot(b.w[0]!, b.w[1]!, b.w[2]!) * h.half, m = 0.002 + sp * STEP * 1.5, floor = b.loose ? B.pit : B.floor;
+    const B = this.box, h = b.hull, r = h.r * b.thin, N = h.S * h.K, P = b.pts, sp = Math.hypot(b.v[0]!, b.v[1]!, b.v[2]!) + Math.hypot(b.w[0]!, b.w[1]!, b.w[2]!) * h.half, m = 0.002 + sp * STEP * 1.5, floor = b.loose ? B.pit : B.floor - b.sag;
     let out = false; for (let i = 0; i < N; i++) {
       const x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!, key = id * 1e7 + 9e6 + i * 8; let s = y - r - floor;
       if (s < m) this.contact(b, null, key, 0, 1, 0, x, y - r, z, s, 0.7);
       if (z + r > B.z1) out = true; if (b.flight >= 0) continue;
-      s = x - r - B.x0; if (s < m) this.contact(b, null, key + 1, 1, 0, 0, x - r, y, z, s, 0.35); s = B.x1 - x - r; if (s < m) this.contact(b, null, key + 2, -1, 0, 0, x + r, y, z, s, 0.35);
-      s = z - r - B.z0; if (s < m) this.contact(b, null, key + 3, 0, 0, 1, x, y, z - r, s, 0.35); s = B.z1 - z - r; if (s < m) this.contact(b, null, key + 4, 0, 0, -1, x, y, z + r, s, 0.35);
+      const mu = y > B.rim ? 0.02 : 0.35;   /* nothing to lean on above the rail */ s = x - r - B.x0; if (s < m) this.contact(b, null, key + 1, 1, 0, 0, x - r, y, z, s, mu); s = B.x1 - x - r; if (s < m) this.contact(b, null, key + 2, -1, 0, 0, x + r, y, z, s, mu);
+      s = z - r - B.z0; if (s < m) this.contact(b, null, key + 3, 0, 0, 1, x, y, z - r, s, mu); s = B.z1 - z - r; if (s < m) this.contact(b, null, key + 4, 0, 0, -1, x, y, z + r, s, mu);
     }
     if (b.flight >= 0 && !out) b.flight = -1;
   }
@@ -147,7 +147,7 @@ export class Pile {
     for (let i = 0; i < S.length; i++) if (S[i]!.on) { this.walls(S[i]!, i * 65 + 1); for (let j = i + 1; j < S.length; j++) if (S[j]!.on) this.pair(S[i]!, S[j]!, i * 64 + j + 3000); }
     for (const c of this.old.values()) this.spare.push(c); const n = this.n;
     for (let u = 0; u < SUB; u++) {
-      for (const b of S) if (b.on) { b.v[1]! -= G * H; const f = 1 - H * (b.touch ? 5 : 0.3), g = 1 - H * 0.15; b.w[0]! *= f; b.w[1]! *= f; b.w[2]! *= f; b.v[0]! *= g; b.v[1]! *= g; b.v[2]! *= g; }
+      for (const b of S) if (b.on) { b.v[1]! -= G * H; const f = 1 - H * (b.touch ? 3 : 0.3), g = 1 - H * 0.15; b.w[0]! *= f; b.w[1]! *= f; b.w[2]! *= f; b.v[0]! *= g; b.v[1]! *= g; b.v[2]! *= g; }
       for (let i = 0; i < n; i++) { const c = C[i]!; if (c.jn > 0) this.kick(c, c.nx * c.jn + c.tx * c.jt + c.ux * c.ju, c.ny * c.jn + c.ty * c.jt + c.uy * c.ju, c.nz * c.jn + c.tz * c.jt + c.uz * c.ju); else c.jt = c.ju = 0; }
       this.solve(n, true);
       for (const b of S) if (b.on) {

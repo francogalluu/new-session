@@ -16,7 +16,7 @@ const _q = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _p = new THREE.
 
 /** The logs of the basket as the picture has them. The sim says how many there are and how burnt; how they lie, fall, slump and break is decided here. */
 export class LogPile {
-  readonly group = new THREE.Group(); readonly hearths: LogHearth[] = []; readonly pile = new Pile({ x0: BRASERO.x0 + BAR, x1: BRASERO.x1 - BAR, z0: BRASERO.z0 + BAR, z1: BRASERO.z1 - BAR, floor: BRASERO.barsY + BAR, pit: FIREBOX.floorY + 0.035 });
+  readonly group = new THREE.Group(); readonly hearths: LogHearth[] = []; readonly pile = new Pile({ x0: BRASERO.x0 + BAR, x1: BRASERO.x1 - BAR, z0: BRASERO.z0 + BAR, z1: BRASERO.z1 - BAR, floor: BRASERO.barsY + BAR, pit: FIREBOX.floorY + 0.035, rim: BRASERO.barsY + 0.195 });
   private slots: Slot[] = []; private thrown = 0; private woke = 0;
   /** Something landed or gave way at (x, y, z), strength 0..1: sparks, dust, a thud. `kind`: a thrown log landing, a knock, a log breaking, a crumb falling into the embers. */
   onImpact: ((x: number, y: number, z: number, strength: number, kind: 'cae' | 'golpe' | 'quiebra' | 'miga') => void) | null = null;
@@ -31,7 +31,7 @@ export class LogPile {
       for (let k = 0; k <= s.bits.length; k++) { const q = this.pile.add(); q.hull = k ? s.bits[k - 1]!.hull : hull; s.bodies.push(q); }
       this.slots.push(s); this.hearths.push({ x: CX, y: BRASERO.barsY, z: CZ, yaw: 0, half: L * 0.36, level: 0, size: 1 });
     });
-    this.pile.onHit = (x, y, z, k, first) => this.onImpact?.(x, y, z, k, first ? 'cae' : 'golpe');
+    this.pile.onHit = (x, y, z, k, first) => this.onImpact?.(x, y, z, k, y < BRASERO.barsY - 0.02 ? 'miga' : first ? 'cae' : 'golpe');
   }
 
   /** The basket as the sim has it. */
@@ -49,7 +49,7 @@ export class LogPile {
       this.size(s); if (isNew) { this.throwIn(s, old); if (old) this.pile.settle(1.5); } else if (!jump) this.tire(s);
     });
     // a fire that was going before we looked: stack it as fresh wood, then let it burn down to where it is
-    if (ahead.length) { const N = 6; for (let k = 1; k <= N; k++) { for (const [s, a, b] of ahead) { s.burnt = a + (b - a) * k / N; this.size(s); this.tire(s); } this.pile.wake(); this.pile.settle(k < N ? 0.7 : 5); } this.follow(1); }
+    if (ahead.length) { const N = 6; for (let k = 1; k <= N; k++) { for (const [s, a, b] of ahead) { s.burnt = a + (b - a) * k / N; this.size(s); this.tire(s); if (s.broken) s.age = Math.max(s.age, 0.36); } this.pile.wake(); this.pile.settle(k < N ? 0.7 : 5); } this.follow(1); }
     if (ahead.length || swap) this.draw(1);
   }
   /** Every frame, with the real time gone by. */
@@ -57,13 +57,14 @@ export class LogPile {
     const P = this.pile; for (const s of this.slots) {
       if (s.broken && s.key) { s.age += dt; this.size(s); }
       if (s.dying < 0) continue; s.dying += dt; this.size(s);
-      const bits = s.bodies.slice(1), t = s.dying / DYING; bits.forEach((b, k) => { if (b.on && !b.loose && t > 0.35 + 0.18 * k) { b.loose = true; P.wake(); } if (b.on && b.loose && t > 0.75 && b.p[1]! < BRASERO.barsY - 0.03) { this.onImpact?.(b.p[0]!, b.p[1]!, b.p[2]!, 0.35, 'miga'); b.on = false; } }); if (t >= 1) this.clear(s);
+      const bits = s.bodies.slice(1), t = s.dying / DYING; bits.forEach((b, k) => { if (b.on && !b.loose && t > 0.35 + 0.18 * k) { b.loose = true; P.wake(); } if (b.on && b.loose && t > 0.72 + 0.09 * k) b.on = false; }); if (t >= 1) this.clear(s);
     }
     if (P.asleep && !this.woke) return; this.woke = P.asleep ? 0 : 1; const a = P.advance(dt); this.follow(1 - Math.exp(-dt * 9)); this.draw(a);
   }
-  /** A shovel or a poker passing at (x, z), moving by (dx, dz): whole logs only stir, broken ones move. */
+  /** A shovel knocking at the bars or a gust at (x, z), pushing along (dx, dz) in metres: whole logs only stir, broken ones shift. */
   nudge(x: number, z: number, dx: number, dz: number): void {
-    let any = false; for (const s of this.slots) for (const b of s.bodies) if (b.on) { const d = Math.hypot(b.p[0]! - x, b.p[2]! - z), k = Math.max(0, 1 - d / (0.09 + b.hull.half)) * Math.min(1, b.im * 0.30); if (k < 0.02) continue; const l = Math.min(1, 0.10 / (Math.hypot(dx, dz) + 1e-6)) * 5 * k; b.v[0]! += dx * l; b.v[2]! += dz * l; b.v[1]! += Math.hypot(dx, dz) * l * 0.35; b.w[1]! += (hash3(this.pile.steps, x * 1e3, 3) - 0.5) * 3 * k; any = true; }
+    const D = Math.hypot(dx, dz); if (D < 1e-4 || x > BRASERO.x1 + 0.12) return; let any = false; dx /= D; dz /= D;
+    for (const s of this.slots) for (const b of s.bodies) if (b.on) { const k = Math.max(0, 1 - Math.hypot(b.p[0]! - x, b.p[2]! - z) / (0.07 + b.hull.half)) * Math.min(1, b.im * 0.25), v = Math.min(0.40, D * 9) * k - b.v[0]! * dx - b.v[2]! * dz; if (k < 0.05 || v < 0.01) continue; b.v[0]! += dx * v; b.v[2]! += dz * v; b.v[1]! += v * 0.4; b.w[1]! += (hash3(this.pile.steps, 1, 3) - 0.5) * 6 * v; any = true; }
     if (any) this.pile.wake();
   }
 
@@ -72,8 +73,9 @@ export class LogPile {
   private clear(s: Slot): void { s.key = null; s.dying = -1; s.broken = false; s.age = 0; s.burnt = 0; for (const b of s.bodies) if (b.on) { b.on = false; this.pile.wake(); } this.hearths[this.slots.indexOf(s)]!.level = 0; this.woke = 1; }
   /** Fire eats it across much more than along. */
   private size(s: Slot): void {
-    const b = s.burnt, t = s.dying < 0 ? 0 : smooth(0, 1, s.dying / DYING), thin = (1 - 0.40 * b ** 1.4) * (1 - 0.28 * (1 - Math.exp(-s.age / 90))) * (1 - 0.62 * t), long = (1 - 0.10 * b) * (1 - 0.45 * t); let P = this.pile;
-    for (const q of s.bodies) { q.thin = thin; q.long = long; q.density = 1 - 0.72 * b; if (q.on) P.weigh(q); } if (Math.abs(thin - s.woke) > 0.02) { s.woke = thin; P.wake(); }
+    const b = s.burnt, t = s.dying < 0 ? 0 : smooth(0, 1, s.dying / DYING), thin = (1 - 0.40 * b ** 1.4) * (1 - 0.28 * (1 - Math.exp(-s.age / 90))) * (1 - 0.62 * t), long = (1 - 0.10 * b) * (1 - 0.45 * t), P = this.pile;
+    const c = s.broken ? smooth(0, 0.35, s.age) : 0;
+    s.bodies.forEach((q, k) => { const mid = k && s.bits.length > 2 && k === 2 ? 1 : 0; q.thin = k ? thin * (1 - (mid ? 0.26 : 0.08) * c) : thin; q.long = k ? long * (1 - (mid ? 0.20 : 0.11) * c) : long; /* crumbs fall out of the break, most of them from the middle */ q.density = 1 - 0.72 * b; if (q.on) P.weigh(q); }); if (c > 0 && c < 1) P.wake(); else if (Math.abs(thin - s.woke) > 0.02) { s.woke = thin; P.wake(); }
   }
   /** The place where it would come to lie lowest, across its neighbours. */
   private aim(s: Slot): readonly [number, number, number, number] {
@@ -97,7 +99,7 @@ export class LogPile {
     s.bits.forEach((bit, k) => {
       const b = s.bodies[k + 1]!, c = bit.hull.com, o = s.hull.com, dx = c[0] - o[0]; _p.set(dx * w.long, (c[1] - o[1]) * w.thin, (c[2] - o[2]) * w.thin).applyQuaternion(_q); b.on = true; b.loose = false; b.hit = true; b.flight = -1; b.p.set([w.p[0]! + _p.x, w.p[1]! + _p.y, w.p[2]! + _p.z]); b.q.set(w.q); b.p0.set(b.p); b.q0.set(b.q);
       // the break opens downwards: the middle drops first and the halves turn towards it
-      const e = Math.sign(dx) * Math.min(1, Math.abs(dx) / 0.06); b.v.set(w.v); b.v[1]! -= 0.25 * (1 - Math.abs(e)); b.w.set(w.w); _p.set(0, 0, e * 1.1).applyQuaternion(_q); for (let j = 0; j < 3; j++) b.w[j]! += _p.getComponent(j); this.pile.weigh(b);
+      const e = Math.sign(dx) * Math.min(1, Math.abs(dx) / 0.06); b.v.set(w.v); b.v[1]! += 0.22 * Math.abs(e); b.w.set(w.w); b.sag = 0.007; _p.set((hash3(k, s.mesh.userData.id as number, 6) - 0.5) * 7, 0, e * 1.6).applyQuaternion(_q); _p.y += (hash3(k, s.mesh.userData.id as number, 8) - 0.5) * 5; for (let j = 0; j < 3; j++) b.w[j]! += _p.getComponent(j); this.pile.weigh(b);
     });
     this.pile.wake(); this.woke = 1; this.onImpact?.(w.p[0]!, w.p[1]!, w.p[2]!, 0.55, 'quiebra');
   }
