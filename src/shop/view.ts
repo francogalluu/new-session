@@ -2,6 +2,7 @@
 import { Avatar } from '../render/people/avatar';
 import * as THREE from 'three/webgpu';
 import { loadMeatScans } from '../render/meatscans';
+import { dressWithScan, hanging, link, loadScanCuts, scanCutInputs, type ScanCuts } from '../render/scancut';
 import { tsl, type N } from '../render/tsl';
 import type { Materials } from '../render/materials';
 import { MeatView, type MeatKit } from '../render/meat';
@@ -52,11 +53,14 @@ export class ShopView implements Stage {
     const gen = new THREE.PMREMGenerator(renderer), env = gen.fromScene(ps, 0, 0.05, 20, { size: 256, position: new THREE.Vector3(0, 1.5, 0.1) } as N).texture; pg.dispose(); pm.dispose(); await p(0.22);
     v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); const S = v.S = new ShopMats(renderer, mats, grid, env, v.L.tex);
     v.lights(); await p(0.34); v.world.position.x = AT; v.scene.add(v.world); v.scene.background = new THREE.Color(0, 0, 0);
-    v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const noModels = new URLSearchParams(location.search).has('sinmodelos'), model = (n: string) => noModels ? Promise.resolve(null) : loadBaked(n).catch((e) => { console.warn(n, e); return null; }), [ribs, flank] = await Promise.all([model('costillar'), model('vacio'), loadMeatScans()]);
-    v.room = buildRoom(S, v.L, v.props, inCase, !ribs, !flank); v.world.add(v.room.root);
+    v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const noModels = new URLSearchParams(location.search).has('sinmodelos'), model = (n: string) => noModels ? Promise.resolve(null) : loadBaked(n).catch((e) => { console.warn(n, e); return null; }), [ribs, flank, , cuts] = await Promise.all([model('costillar'), model('vacio'), loadMeatScans(), noModels ? Promise.resolve({} as ScanCuts) : loadScanCuts()]); v.scanCuts = cuts;
+    const cutMat = (c: Parameters<typeof scanCutInputs>[0]) => (v.cutMat ??= S.make(scanCutInputs(c), true)), hungFlank = cuts.colgado?.[0], links = cuts.chorizo && cuts.morcilla; v.room = buildRoom(S, v.L, v.props, inCase, !ribs, !flank && !hungFlank, !links); v.world.add(v.room.root);
     // the rib racks, modelled and baked in Blender: hung from the rail like the procedural ones they replace
     if (ribs) { const m = S.make(rawMeatInputs(ribs)); for (const [x, yaw, s] of RACKS) { const o = new THREE.Mesh(ribs.geo, m); o.scale.setScalar(s); o.position.set(x, RACK_RAIL.y - 0.17 - 0.74 * s * 0.47, RACK_RAIL.z + 0.055); o.rotation.set(0.05, yaw, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); } }
-    if (flank) { const o = new THREE.Mesh(flank.geo, S.make(rawMeatInputs(flank))); o.position.set(FLANK.x - 0.013, RACK_RAIL.y - FLANK.hookLen + 0.01 - 0.42, RACK_RAIL.z + 0.05); o.rotation.set(0.03, 0.25, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); }   // the whole flank, baked in tools/blender/vacio.py
+    // the whole flank from the photo-scan, and strings of sausages made of the counter's own links (src/render/scancut.ts)
+    if (hungFlank) { const o = hanging(hungFlank, cutMat(hungFlank)); o.position.set(FLANK.x - 0.01, RACK_RAIL.y - FLANK.hookLen + 0.03 - hungFlank.size[0] / 2, RACK_RAIL.z + 0.035); o.rotation.set(0.03, 0.22, 0.02); v.room.root.add(o); }
+    if (links) for (const [x, n, dark, seed] of [[-0.66, 5, false, 5], [-0.50, 4, true, 6], [-2.42, 5, false, 7]] as const) { const q = new Rng(seed), l = (dark ? cuts.morcilla : cuts.chorizo)!, y0 = RACK_RAIL.y - 0.125; for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const c = l[(i + (s > 0 ? 1 : 0)) % l.length]!, g = link(c, cutMat(c), 0.136), tilt = (i % 2 ? 1 : -1) * 0.32 * q.range(0.6, 1.2); g.position.set(x + s * 0.030 + q.gauss() * 0.004, y0 - 0.055 - i * 0.128 - (s > 0 ? 0.03 : 0), RACK_RAIL.z + 0.018 + s * 0.012 + q.gauss() * 0.003); g.rotation.set(0, q.gauss() * 0.5, Math.PI / 2 + tilt); v.room.root.add(g); } }
+    if (flank && !hungFlank) { const o = new THREE.Mesh(flank.geo, S.make(rawMeatInputs(flank))); o.position.set(FLANK.x - 0.013, RACK_RAIL.y - FLANK.hookLen + 0.01 - 0.42, RACK_RAIL.z + 0.05); o.rotation.set(0.03, 0.25, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); }   // the whole flank, baked in tools/blender/vacio.py
     await p(0.5);
     const g = buildGoods(v.L, v.props); v.spots = g.spots; v.world.add(g.mesh); await p(0.58);
     v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); if (!noModels) try { v.cacho.useHead(cachoHead(S)); } catch (e) { console.warn('cacho head', e); } if (!noModels) await Avatar.standing(`${import.meta.env.BASE_URL}models/people/cacho.glb`, 1.74).then((a) => { v.cacho.useAvatar(a, (m) => S.indoor(m, false, S.sceneLights)); }).catch((e) => console.warn('cacho avatar', e)); v.bag(); await p(0.66);
@@ -90,10 +94,11 @@ export class ShopView implements Stage {
     for (const id of [...this.items.keys()]) this.removeOffer(id); this.acts = []; this.held = []; this.heldCb = null; this.load = 0; this.parcel.visible = false; this.setBag(0); this.station = 'mostrador'; this.zooming = false; this.hot = null; this.glow = 0;
     const a = makeAtlas(makePrices(seed), seed); this.L.tex.image = a.tex.image; this.L.tex.needsUpdate = true; a.tex.dispose(); this.stockUp(makeStock(seed)); this.pose(0);
   }
-  private meatKit?: MeatKit;
+  private meatKit?: MeatKit; private scanCuts: ScanCuts = {}; private cutMat?: THREE.Material;
   private addItem(o: Offer, home: THREE.Vector3, yaw: number): Item {
     const m = new MeatView(this.renderer, this.mats, this.time, o.spec, this.meatKit), pivot = new THREE.Group(); if (!this.meatKit) { this.meatKit = m.kit; for (const k of m.kit.all) this.S.indoor(k, true, this.S.sceneLights); } for (const x of m.group.children.slice(1)) if ((x as THREE.Mesh).isMesh) x.visible = false;
     m.group.traverse((x) => { const q = x as THREE.Mesh; if (!q.isMesh) return; q.geometry.computeBoundingSphere(); q.geometry.boundingSphere!.radius += 0.02; q.frustumCulled = true; });
+    dressWithScan(m.group, o.spec, this.scanCuts, o.id, (c) => (this.cutMat ??= this.S.make(scanCutInputs(c), true)));   // real scans and detailed models lie on the trays (src/render/scancut.ts)
     const red = (o.spec.kind === 'vacio' || o.spec.kind === 'matambre') && o.id % 3 !== 0; m.place(0, 0, red ? 1 : 0, 0, 0, 0); // a butcher shows the red side
     // sausages are stuffed by hand: no two lie the same, none is quite straight
     if (m.kit && (o.spec.kind === 'chorizo' || o.spec.kind === 'morcilla')) { const h = (k: number) => { const x = Math.sin(o.id * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; yaw += (h(1) - 0.5) * 0.30; m.group.scale.set(0.93 + 0.13 * h(2), 0.95 + 0.10 * h(3), 0.95 + 0.10 * h(3)); (m as unknown as { curl: { value: number } }).curl.value = (h(4) - 0.5) * 0.05; }
