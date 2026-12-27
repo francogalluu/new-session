@@ -13,7 +13,8 @@ export class Firewood {
   private raw(id: N): { color: N; nxy: N; hollow: N; tone: N } {
     const M = fireMaps(), q = uv(), g = attribute('grain', 'vec3'), c = texture(M.logs, q).rgb, n = texture(M.logsN, q), o = vec2(hash(id.add(11)), hash(id.add(29)));
     const f = texture(this.m.noise.fine, g.xy.mul(vec2(2.2, 9)).add(o)).r.sub(0.5), h1 = hash(id.add(3));
-    return { color: c.mul(f.mul(0.55).add(1)).mul(mix(float(0.78), 1.12, h1)).mul(n.b.mul(0.35).add(0.65)), nxy: n.xy.mul(2).sub(1), hollow: n.b.oneMinus(), tone: c.g.add(f.mul(0.12)) };
+    const e = g.z, gr = texture(this.m.noise.tile, g.xy.mul(23).add(o)).r;   /* sawn ends: greyer, dirtier, rough from the saw */
+    return { color: mix(c, vec3(c.dot(vec3(0.35, 0.45, 0.2))).mul(vec3(1.05, 0.95, 0.84)), e.mul(0.35)).mul(mix(float(1), smoothstep(0.15, 0.85, gr).mul(0.75).add(0.30), e)).mul(f.mul(0.55).add(1)).mul(mix(float(0.78), 1.12, h1)).mul(n.b.mul(0.35).add(0.65)), nxy: n.xy.mul(2).sub(1), hollow: n.b.oneMinus(), tone: c.g.add(f.mul(0.12)) };
   }
   /** Stacked logs, instanced. */
   pile(): THREE.Material {
@@ -27,7 +28,7 @@ export class Firewood {
     // how far the fire has got here: the underside first, a ragged front, ends last
     const b = attribute('burn', 'float').mul(k).add(big.r.sub(0.5).mul(0.62)).add(up.mul(-0.13)).add(r.hollow.mul(0.08)).toVar(), scorch = smoothstep(0.02, 0.26, b), ch = smoothstep(0.19, 0.31, b.add(r.tone.sub(0.2).mul(-0.10)).add(fine.sub(0.5).mul(0.05))).toVar(), old = smoothstep(0.45, 0.95, b);
     // plates of char: blue-black with a dull sheen, cracks pure black; ash feathers in along edges and wherever the wood burnt longest
-    const crack = C.g.mul(end.mul(0.6).oneMinus()), feather = texture(m.noise.tile, g.xy.mul(vec2(7, 19)).add(id.mul(0.13))).r, ash = smoothstep(0.50, 0.86, feather.mul(0.50).add(fine.mul(0.26)).add(old.mul(0.34)).add(C.r.sub(0.5).mul(0.55)).add(big.a.sub(0.5).mul(0.75)).add(up.mul(0.05)).sub(crack.mul(0.5)).sub(0.02)).mul(ch).toVar();
+    const crack = C.g.mul(end.mul(0.6).oneMinus()), feather = texture(m.noise.tile, g.xy.mul(vec2(7, 19)).add(id.mul(0.13))).r, ash = smoothstep(0.50, 0.86, feather.mul(0.50).add(fine.mul(0.26)).add(old.mul(0.34)).add(C.r.sub(0.5).mul(0.55)).add(big.a.sub(0.5).mul(0.75)).add(up.mul(0.05)).sub(crack.mul(0.5)).sub(0.02)).mul(ch).mul(smoothstep(-1.2, 0.1, up)).toVar();
     const coal = mix(vec3(0.0065, 0.0064, 0.0068), vec3(0.052, 0.050, 0.051), smoothstep(0.22, 0.85, C.r.add(fine.sub(0.5).mul(0.25)))).mul(crack.mul(0.86).oneMinus()), brown = r.color.mul(mix(vec3(1, 1, 1), vec3(0.17, 0.105, 0.075), scorch)), ashC = mix(vec3(0.20, 0.195, 0.19), vec3(0.50, 0.485, 0.465), smoothstep(0.35, 0.7, fine.mul(0.5).add(C.r.mul(0.5))));
     // glow: broad and soft on the side that faces the bed, a little stronger in the open cracks; nothing on top
     const slow = texture3D(vol, vec3(positionWorld.x.mul(2.1), time.mul(0.055), positionWorld.z.mul(2.1))).r.sub(0.5), under = smoothstep(0.35, -1.05, up.add(big.g.sub(0.45).mul(0.9)).add(feather.sub(0.5).mul(0.9))), T = old.mul(0.13).add(0.655).add(under.mul(0.13)).add(big.a.sub(0.5).mul(0.42)).add(slow.mul(0.09)).add(C.b.mul(0.05)).add(C.r.sub(0.5).mul(0.16)).add(fine.sub(0.5).mul(0.10));
