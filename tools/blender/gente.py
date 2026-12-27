@@ -7,7 +7,9 @@ A recipe is a Python file with a dict R:
   tex(name, im) -> im         optional: paints a map before it is shrunk. name: 'body_color', 'body_normal', 'body_specular',
                               'head_color', 'head_normal', 'head_specular', 'opacity_color', 'bodyskin_color'… ; im: PIL image
   mesh(obj, arm, parts)       optional: edits the joined mesh in Blender before export (rest pose, metres, z up, facing -y)
-  px           {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024}
+  head_mesh(obj, arm)         optional: edits the head avatar's whole mesh right after loading (vertex order still that of the _facial.fbx)
+  body_mesh(obj, arm)         optional: same for the body avatar
+  px           {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024}; 'head_normal' / 'body_normal' override 'normal'
 Bones keep their 'Bip01 …' names: the game drives them with captured motion (src/render/people). Neck, head and face bones come
 from the head's avatar, shifted so both necks meet; everything else from the body's.
 """
@@ -48,7 +50,9 @@ def shrink(folder, key, px, tex, tmp, tag):
     if not p: return None
     im = Image.open(p[0]); im = im.convert('RGBA' if key == 'opacity_color' else 'RGB')
     if tex: im = tex(key, im) or im
-    s = px / max(im.size); im = im.resize((max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s))), Image.LANCZOS) if s < 1 else im
+    s = px / max(im.size); wh = (max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s)))
+    if s < 1 and im.mode == 'RGBA': im = Image.merge('RGBA', [c.resize(wh, Image.LANCZOS) for c in im.split()])      # channel by channel: PIL would blacken the colour under clear pixels (dark halo on hair)
+    elif s < 1: im = im.resize(wh, Image.LANCZOS)
     o = os.path.join(tmp, f'{tag}_{key}.png'); im.save(o); return bpy.data.images.load(o)
 
 def material(name, folder, key, R, tmp):
@@ -65,7 +69,7 @@ def material(name, folder, key, R, tmp):
         if t: nt.links.new(t.outputs['Color'], b.inputs['Base Color']); nt.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
         return m
     t = img(f'{key}_color', px[key]);  t and nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
-    t = img(f'{key}_normal', px['normal'], True)
+    t = img(f'{key}_normal', px.get(f'{key}_normal', px['normal']), True)
     if t: n = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs['Color'], n.inputs['Color']); nt.links.new(n.outputs['Normal'], b.inputs['Normal'])
     t = img(f'{key}_specular', px['normal'] // 2, True)      # Rocketbox gloss, carried as the roughness map: bright = shiny, the game inverts it
     if t: sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t.outputs['Color'], sp.inputs[0]); nt.links.new(sp.outputs[1], b.inputs['Roughness'])
@@ -74,8 +78,11 @@ def material(name, folder, key, R, tmp):
 def build(R, out):
     bpy.ops.wm.read_factory_settings(use_empty=True); tmp = os.path.splitext(out)[0] + '_tmp'; os.makedirs(tmp, exist_ok=True)
     A, body = load(R['body']); parts = {'body': body}
+    if R.get('body_mesh'): R['body_mesh'](body, A)
     if R.get('head') and R['head'] != R['body']:
-        H, head = load(R['head']); keep(body, lambda n: 'head' not in n and 'opacity' not in n); keep(head, lambda n: 'body' not in n)
+        H, head = load(R['head'])
+        if R.get('head_mesh'): R['head_mesh'](head, H)
+        keep(body, lambda n: 'head' not in n and 'opacity' not in n); keep(head, lambda n: 'body' not in n)
         d = neckpos(A) - neckpos(H); head.data.transform(Matrix.Translation(d))
         # neck, head and face joints of the head's avatar, moved with it
         hb = {b.name: (b.head_local.copy() + d, b.tail_local.copy() + d, b.matrix_local.to_3x3().copy()) for b in H.data.bones if b.name in ('Bip01 Neck', 'Bip01 Head') or HEADBONES(b.name)}
