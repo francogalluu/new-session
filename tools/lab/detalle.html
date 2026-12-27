@@ -30,6 +30,10 @@ sun.colorNode = P.has('sinhojas') ? tsl.vec3(1, 0.80, 0.585).mul(7.6) : tsl.vec3
 const no = () => {}, parts = ['parrilla', 'buildGrill', 'brasero', 'counter', 'tools', 'garden']; class Lab extends Backyard {} for (const k of parts) if (!con.includes(k)) Lab.prototype[k] = no;
 if (!con.includes('buildGrill')) Lab.prototype.setGrill = no;
 const yard = new Lab(mats, time, Q === 'alta' ? 1 : Q === 'media' ? 0.7 : 0.45, r); scene.add(yard.root); log('patio');
+// ?foto=1: the game's photographed sky as fill light; ?mesa=1: sun shadow over the family table; the scanned props load with the garden (?sinprops=1 leaves them out)
+if (con.includes('garden') && !P.has('sinprops')) { await yard.dress(); log('props'); }
+if (P.has('mesa')) { const { TABLE } = await import('/src/config/layout.ts'); sun.target.position.set(TABLE.x - 0.1, 0.6, TABLE.z); sun.position.copy(SUN_DIR).multiplyScalar(9).add(sun.target.position); sun.target.updateMatrixWorld(); }
+if (P.has('foto')) { const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js'), h = await new HDRLoader().loadAsync('/env/qwantani_patio_1k.hdr'); h.mapping = THREE.EquirectangularReflectionMapping; scene.environment = h; scene.environmentRotation.set(0, Math.atan2(SUN_DIR.x, SUN_DIR.z) - 1.052, 0); scene.environmentIntensity = 0.45; }
 const pieces = cortes.map((k, i) => ({ id: i, spec: k === 'vacio' ? VACIO : makeSpec(k, new Rng(7 + i)) }));
 const sim = await SimClient.create(7, P.get('estado') ?? 'mitad', pieces.length ? { pieces } : {}); let snap = await sim.step(1); log('sim');
 const bed = P.has('brasas') ? new EmberBed(mats, time, Q === 'alta' ? 3 : 2) : null; if (bed) scene.add(bed.group);
