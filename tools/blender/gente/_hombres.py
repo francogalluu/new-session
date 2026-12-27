@@ -392,6 +392,9 @@ def hombre(spec):
         for r in g('refine', [('g_head', .013, .8)]): refine(o, *r)
         if g('shape'): m = Mesh(o); g('shape')(m, J, c); m.put()
         m = c.m = Mesh(o); me = o.data; hr = Raster(m, 'g_head'); br = Raster(m, 'g_body')
+        # the avatar's own hair cards wound outward: a card facing in is lit as if from inside the skull
+        if 'g_opacity' in m.names:
+            ce = Vector(((J['LEye'] + J['REye']) / 2 + np.array([0, .085, .02])).tolist()); oi = m.names.index('g_opacity'); bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.material_index == oi and f.normal.dot(f.calc_center_median() - ce) < 0]); bm.to_mesh(me); bm.free(); me.update(); m = c.m = Mesh(o); me = o.data
         # head maps
         L = lab(src(spec['head'], 'head_color')); N = np.asarray(src(spec['head'], 'head_normal')); G = np.asarray(src(spec['head'], 'head_specular'), 'f4').mean(-1); c.P, c.R = hr.get(m.co), hr; c.L, c.N, c.G = L, N.copy(), G
         old = hr.on & (c.P[..., 2] < 9); s = np.asarray(nd.distance_transform_edt(~nd.binary_erosion(L[..., 0] > .12, iterations=6), return_distances=False, return_indices=True)); c.L = L[s[0], s[1]]; ex = np.zeros(len(me.vertices), 'f4')

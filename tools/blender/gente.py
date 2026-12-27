@@ -7,8 +7,9 @@ A recipe is a Python file with a dict R:
   tex(name, im) -> im         optional: paints a map before it is shrunk. name: 'body_color', 'body_normal', 'body_specular',
                               'head_color', 'head_normal', 'head_specular', 'opacity_color', 'bodyskin_color'… ; im: PIL image
   mesh(obj, arm, parts)       optional: edits the joined mesh in Blender before export (rest pose, metres, z up, facing -y)
+  head_mesh(obj, arm), body_mesh(obj, arm)  optional: edit one avatar's whole mesh right after loading (vertex order still that of _facial.fbx)
   drop         optional: words; parts whose source material name holds one of them are left out (e.g. 'stetoskop', 'tools')
-  px           {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024}
+  px           {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024}; 'head_normal' / 'body_normal' override 'normal'
 Bones keep their 'Bip01 …' names: the game drives them with captured motion (src/render/people). Neck, head and face bones come
 from the head's avatar, shifted so both necks meet; everything else from the body's.
 """
@@ -38,6 +39,7 @@ def load(folder):
     M = me.matrix_world.copy(); me.parent = None; me.matrix_world = M; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     return arm, me
 
+SLOTS = False      # a recipe with 'slots': True keeps materials whose faces it has already removed (it brings its own hair cards)
 def neckpos(arm): return arm.data.bones['Bip01 Neck'].head_local.copy()
 
 def keep(me, test):
@@ -45,14 +47,16 @@ def keep(me, test):
     import bmesh; bm = bmesh.new(); bm.from_mesh(me.data); names = [m.name for m in me.data.materials]
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not test(names[f.material_index])], context='FACES'); used = {f.material_index for f in bm.faces}; bm.to_mesh(me.data); bm.free()
     for i in reversed(range(len(names))):      # an empty slot would give its material (and texture) to the other avatar's part
-        if i not in used: me.data.materials.pop(index=i)
+        if i not in used and not SLOTS: me.data.materials.pop(index=i)
 
 def shrink(folder, key, px, tex, tmp, tag):
     p = glob.glob(os.path.join(folder, 'Textures', f'*_{key}.tga'))
     if not p: return None
     im = Image.open(p[0]); im = im.convert('RGBA' if key == 'opacity_color' else 'RGB')
     if tex: im = tex(key, im) or im
-    s = px / max(im.size); im = im.resize((max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s))), Image.LANCZOS) if s < 1 else im
+    s = px / max(im.size); wh = (max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s)))
+    if s < 1 and im.mode == 'RGBA': im = Image.merge('RGBA', [c.resize(wh, Image.LANCZOS) for c in im.split()])      # channel by channel: PIL would blacken the colour under clear pixels (dark halo on hair)
+    elif s < 1: im = im.resize(wh, Image.LANCZOS)
     o = os.path.join(tmp, f'{tag}_{key}.png'); im.save(o); return bpy.data.images.load(o)
 
 def material(name, folder, key, R, tmp):
@@ -69,17 +73,21 @@ def material(name, folder, key, R, tmp):
         if t: nt.links.new(t.outputs['Color'], b.inputs['Base Color']); nt.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
         return m
     t = img(f'{key}_color', px[key]);  t and nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
-    t = img(f'{key}_normal', px['normal'], True)
+    t = img(f'{key}_normal', px.get(f'{key}_normal', px['normal']), True)
     if t: n = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs['Color'], n.inputs['Color']); nt.links.new(n.outputs['Normal'], b.inputs['Normal'])
     t = img(f'{key}_specular', px['normal'] // 2, True)      # Rocketbox gloss, carried as the roughness map: bright = shiny, the game inverts it
     if t: sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t.outputs['Color'], sp.inputs[0]); nt.links.new(sp.outputs[1], b.inputs['Roughness'])
     return m
 
 def build(R, out):
+    global SLOTS; SLOTS = bool(R.get('slots'))
     bpy.ops.wm.read_factory_settings(use_empty=True); tmp = os.path.splitext(out)[0] + '_tmp'; os.makedirs(tmp, exist_ok=True)
     A, body = load(R['body']); parts = {'body': body}
+    if R.get('body_mesh'): R['body_mesh'](body, A)
     if R.get('head') and R['head'] != R['body']:
-        H, head = load(R['head']); drop = tuple(R.get('drop', ())); keep(body, lambda n: 'head' not in n and 'opacity' not in n and not any(x in n for x in drop)); keep(head, lambda n: 'body' not in n and not any(x in n for x in drop))
+        H, head = load(R['head'])
+        if R.get('head_mesh'): R['head_mesh'](head, H)
+        drop = tuple(R.get('drop', ())); keep(body, lambda n: 'head' not in n and 'opacity' not in n and not any(x in n for x in drop)); keep(head, lambda n: 'body' not in n and not any(x in n for x in drop))
         d = neckpos(A) - neckpos(H); head.data.transform(Matrix.Translation(d))
         # neck, head and face joints of the head's avatar, moved with it
         hb = {b.name: (b.head_local.copy() + d, b.tail_local.copy() + d, b.matrix_local.to_3x3().copy()) for b in H.data.bones if b.name in ('Bip01 Neck', 'Bip01 Head') or HEADBONES(b.name)}

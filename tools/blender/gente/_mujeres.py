@@ -7,7 +7,6 @@ from scipy.ndimage import gaussian_filter as gf, map_coordinates, distance_trans
 from scipy.interpolate import RBFInterpolator, LinearNDInterpolator
 from scipy.spatial import cKDTree
 RB = os.environ.get('RB', '/root/w/rocketbox-src/Assets/Avatars')
-MH = os.environ.get('MHSKIN', '/root/w/lab_m/mhdeb/usr/share/makehuman/data/skins/textures')      # MakeHuman 1.1.1 data (CC0), from Ubuntu's makehuman-data package
 
 # ---------------------------------------------------------------- pictures
 def arr(im): return np.asarray(im.convert('RGB')).astype(np.float32) / 255

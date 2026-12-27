@@ -1,5 +1,5 @@
 """La abuela, 84: head of Female_Adult_02 re-sculpted and re-painted old, body of Medical_Female_01 as a loose printed blouse.
-Wrinkle detail: photographic, from MakeHuman's old_lightskinned_female_diffuse (CC0), carried over with a landmark warp; plus drawn furrows."""
+Skin detail from Rocketbox's oldest face (Male_Adult_03), plus drawn furrows."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('__file__', '') or 'tools/blender/gente/abuela.py')))
 from _mujeres import *
@@ -9,20 +9,13 @@ SKIN = lab(np.array([[[0.735, 0.560, 0.455]]], np.float32))[0, 0]            # p
 C = {}                                                                  # shared between maps
 
 def warp():
-    """MakeHuman face photo detail in this head's uv: returns (log detail, chroma detail, coverage)."""
+    """Pores, blotches and fine lines of an old photographed face (Rocketbox Male_Adult_03, same map layout) on this head: returns (log detail, chroma detail, coverage)."""
     if 'warp' in C: return C['warp']
-    m = arr(Image.open(f'{MH}/old_lightskinned_female_diffuse.png').rotate(-90, expand=True)); mc = 988
-    L = [(0, 1570, 0, 300), (0, 1625, 0, 410), (0, 1662, 0, 500), (0, 1717, 0, 572), (0, 1760, 0, 642), (0, 1786, 0, 702), (0, 1808, 0, 750), (0, 1843, 0, 802), (0, 1862, 0, 829), (0, 1886, 0, 869), (0, 1929, 0, 935), (0, 1972, 0, 1010), (0, 2030, 0, 1130),
-         (17, 1798, 34, 727), (33, 1790, 72, 718), (35, 1862, 88, 829), (47, 1720, 76, 585), (86, 1717, 203, 588), (68, 1706, 138, 552), (70, 1726, 138, 616), (70, 1683, 140, 500), (112, 1692, 232, 528), (72, 1768, 140, 690), (150, 1700, 330, 560), (160, 1780, 330, 740), (150, 1860, 280, 860), (150, 1930, 330, 985), (230, 1740, 420, 700), (281, 1735, 478, 745), (283, 1800, 530, 890), (90, 1600, 200, 370), (170, 1640, 300, 470), (120, 1990, 260, 1090), (290, 1880, 560, 1000)]
-    a, b = [], []
-    for mx, my, rx, ry in L:
-        for q in ((1, -1) if mx else (1,)): a.append((mc + q * mx, my)); b.append((CX + q * rx, ry))
-    st = 8; yy, xx = np.mgrid[0:S, 0:S][:, ::st, ::st]; f = RBFInterpolator(np.array(b) / S, np.array(a, float), smoothing=1e-6, kernel='thin_plate_spline'); g = f(np.stack([xx.ravel(), yy.ravel()], 1) / S).reshape(xx.shape + (2,)); up = lambda z: np.asarray(Image.fromarray(z.astype(np.float32)).resize((S, S), Image.BICUBIC)); gx, gy = up(g[..., 0]), up(g[..., 1])
-        # not from the photo: hair stubble, painted eyes, lips, the map's outer rim
-    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); dx = np.abs(xx - mc); ok = np.ones((S, S), np.float32); ok *= smooth(1580, 1612, yy) * (1 - smooth(185, 215, dx) * (1 - smooth(1745, 1775, yy))) * (1 - smooth(232, 262, dx)) * (1 - smooth(1945, 1985, yy + dx * 0.25))
-    ok *= 1 - 0.75 * np.exp(-(((dx - 75) / 38) ** 2 + ((yy - 1683) / 11) ** 2) ** 2); ok *= smooth(1.0, 1.5, np.hypot((dx - 68) / 34, (yy - 1712) / 16)) * smooth(1.0, 1.35, np.hypot(dx / 44, (yy - 1863) / 24)) * smooth(1.0, 1.3, np.hypot((dx - 17) / 15, (yy - 1798) / 11))
-    lm = np.log(np.maximum(lum(m), 0.05)); w = (ok > 0.9).astype(np.float32); hp = lm - mblur(lm, w, 22); ch = lab(m)[..., 1:]; w2 = w * (np.hypot((dx - 75) / 46, (yy - 1690) / 24) > 1); chp = (ch - mblur(ch, w2, 30)) * gf(w2, 4)[..., None]
-    s = lambda z: map_coordinates(z, [gy, gx], order=1, mode='nearest'); C['warp'] = (s(hp), np.dstack([s(chp[..., 0]), s(chp[..., 1])]), s(ok) * ((gx > 600) & (gx < 1370) & (gy > 1500) & (gy < 2046))); return C['warp']
+    m = arr(Image.open(glob.glob(f'{RB}/Adults/Male_Adult_03/Textures/*_head_color.tga')[0])); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); dx = np.abs(xx - CX)
+    gy = np.interp(yy.ravel(), [0, 300, 582, 727, 829, 1010, 2048], [0, 300, 574, 712, 850, 1025, 2048]).reshape(yy.shape).astype(np.float32); s = lambda z: map_coordinates(z, [gy, xx], order=1, mode='nearest')
+    eye = np.hypot((dx - 138) / 78, (yy - 582) / 44); ok = smooth(1.0, 1.35, eye) * smooth(1.0, 1.3, np.hypot(dx / 130, (yy - 832) / 48)) * smooth(1.0, 1.4, np.hypot((dx - 34) / 30, (yy - 727) / 22)) * (1 - smooth(300, 360, dx)) * smooth(300, 360, yy) * (1 - smooth(1050, 1150, yy))
+    lm = s(np.log(np.maximum(lum(m), 0.05))); w = (ok > 0.9).astype(np.float32); hp = lm - mblur(lm, w, 9); ch = np.dstack([s(z) for z in np.moveaxis(lab(m)[..., 1:], -1, 0)]); chp = (ch - mblur(ch, w, 30)) * gf(w, 4)[..., None]
+    hp = hp * (0.055 / max(1e-4, hp[ok > 0.9].std())); C['warp'] = (np.clip(hp, -0.25, 0.18), chp, ok); return C['warp']
 
 def below(x, y):
     """Under the lower edge of the chest skin in the map: teeth, eye, hair swatches."""
@@ -112,7 +105,8 @@ def head_color(c):
     H = hairwhite(c, hair); edge = np.clip(gf(skin, 26) * 1.5, 0, 0.55) * (yy < 1000); H = mix(H, col * 0.0 + H * np.array([0.98, 0.90, 0.84], np.float32), edge); col = mix(col, H, hair)
     # eyes: the white a bit yellow, a pale ring round the brown
     ex, ey = 536, 1911; e = np.hypot(xx - ex, yy - ey); ring = np.exp(-((e - 39) / 5) ** 2); eye = (e < 95) & C['inside'] | (e < 95); out = np.where(C['inside'][..., None], c, col); w = (e < 95) & (e > 44); out[w] = out[w] * np.array([0.98, 0.93, 0.85]); out = mix(out, np.array([0.56, 0.53, 0.50], np.float32) * np.ones_like(out), ring * 0.40 * (e < 60)); teeth = C['inside'] & (xx < 300) & (yy > 1380) & (lum(c) > 0.45); out[teeth] = out[teeth] * np.array([0.93, 0.86, 0.72])
-    out = out.astype(np.float32); q = (skin > 0.9) & (lips < 0.1) & (sock < 0.1) & (yy > 300) & (yy < 1300); C['tone'] = stats(out, q); C['headcol'] = out; return out
+    out = out.astype(np.float32); bk = (gf(lum(c), 2) < 0.12) & (yy > 1000) & ~C['inside'] & (hair < 0.1); out = fill(out, bk, 6)      # the skin under the neckline goes on where the photo stopped
+    q = (skin > 0.9) & (lips < 0.1) & (sock < 0.1) & (yy > 300) & (yy < 1300); C['tone'] = stats(out, q); C['headcol'] = out; return out
 def stats_rgb(low, m): return low[m > 0.6].mean(0)
 
 def head_height():
@@ -158,7 +152,7 @@ def body_color(c):
     vein, _ = arms(); Lb[..., 0] -= 0.045 * vein; Lb[..., 1] -= 0.020 * vein; Lb[..., 2] -= 0.022 * vein; a = unlab(Lb); r = np.random.default_rng(6); sp = np.zeros((S, S), np.float32); jx, jy = (noise((S, S), 9, 61) - 0.5) * 14, (noise((S, S), 9, 62) - 0.5) * 14
     for i in range(330):
         x, y = r.integers(50, S - 50), r.integers(50, 1080); q = 2.5 + r.gamma(1.5, 2.6); w = np.s_[y - 50:y + 50, x - 50:x + 50]; e = np.hypot((xx[w] + jx[w] - x) / q, (yy[w] + jy[w] - y) / (q * (0.6 + 0.5 * r.random()))); sp[w] = np.maximum(sp[w], (1 - smooth(0.35, 1.45, e)) * (0.16 + 0.36 * r.random()))
-    a = a * (1 - gf(sp, 1.6) * 0.8)[..., None] ** np.array([0.55, 0.80, 0.95]); return mix(out.astype(np.float32), a.astype(np.float32), skin)
+    a = a * (1 - gf(sp, 1.6) * 0.8)[..., None] ** np.array([0.55, 0.80, 0.95]); o = mix(out.astype(np.float32), a.astype(np.float32), skin); bk = (lum(o) < 0.16) & (np.abs(xx - 1022) < 330) & (yy > 640) & (yy < 1930); return fill(o, bk, 4)
 def tone():
     if 'tone' not in C: head_color(arr(Image.open(glob.glob(f'{HEAD}/Textures/*_head_color.tga')[0])))
 def arms():
@@ -264,4 +258,4 @@ def limbs(o, arm):
             a, c = ch(s, b), ch(s, e); d = c - a; L = np.linalg.norm(d); d /= L; n = f'Bip01 {s} {b}'; ix = np.array([i for i, w in enumerate(W) if w.get(n, 0) > 0.02 and vb[i]]); wt = np.array([W[i][n] for i in ix]); q = P[ix] - a; t = q @ d; rad = q - t[:, None] * d; u = np.clip(t / L, 0, 1); m = np.sin(np.pi * u) ** 0.7 if 'Finger' in b else 1.0; D[ix] += rad * ((k - 1) * wt * m)[:, None]
     setco(me, P + D)
 
-R = {'body': BODY, 'head': HEAD, 'tex': tex, 'head_mesh': head_mesh, 'mesh': mesh, 'q': 74, 'px': {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024, 'body_normal': 512}}
+R = {'slots': True, 'body': BODY, 'head': HEAD, 'tex': tex, 'head_mesh': head_mesh, 'mesh': mesh, 'q': 74, 'px': {'head': 1024, 'body': 1024, 'opacity': 1024, 'normal': 1024, 'body_normal': 512}}
