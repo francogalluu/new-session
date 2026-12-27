@@ -3,7 +3,7 @@ import { tsl, type N } from '../tsl';
 import type { Materials } from '../materials';
 import { TABLE } from '../../config/layout';
 import { CAST, type PersonId } from './cast';
-import { MATS, buildPerson, layout, type Layout, type MatId, type Parts } from './build';
+import { MATS, buildHeld, buildPerson, layout, type Layout, type MatId, type Parts } from './build';
 import { DOG_BONES, DOG_P, buildDog } from './dog';
 import { B, BONES } from './figure';
 import { Avatar } from './avatar';
@@ -49,7 +49,7 @@ export class People {
     this.rigs = L.map((l, i) => new PersonRig(l, this.bones.slice(i * BONES, (i + 1) * BONES))); this.dog = dog ? new DogRig(this.bones.slice(-DOG_BONES)) : null;
     this.skeleton = new THREE.Skeleton(this.bones, inv);
     for (const id of MATS) {
-      const g = new THREE.BufferGeometry(), P = parts.map((p) => p[id]), join = (k: 'pos' | 'nor' | 'sw' | 'ca' | 'cb' | 'dat') => { const n = P.reduce((a, p) => a + p[k].length, 0), o = new Float32Array(n); let i = 0; for (const p of P) { o.set(p[k], i); i += p[k].length; } return o; };
+      const P = parts.map((p) => p[id]); if (!P.some((p) => p.idx.length)) continue; const g = new THREE.BufferGeometry(), join = (k: 'pos' | 'nor' | 'sw' | 'ca' | 'cb' | 'dat') => { const n = P.reduce((a, p) => a + p[k].length, 0), o = new Float32Array(n); let i = 0; for (const p of P) { o.set(p[k], i); i += p[k].length; } return o; };
       const si = new Uint16Array(P.reduce((a, p) => a + p.si.length, 0)), idx = new Uint32Array(P.reduce((a, p) => a + p.idx.length, 0)); let i = 0, v = 0, w = 0; for (const p of P) { si.set(p.si, v * 4); for (let j = 0; j < p.idx.length; j++) idx[i++] = p.idx[j]! + v; v += p.pos.length / 3; w += p.si.length; } void w;
       const at = (n: string, a: Float32Array | Uint16Array, k: number) => g.setAttribute(n, new THREE.BufferAttribute(a, k)); at('position', join('pos'), 3); at('normal', join('nor'), 3); at('skinIndex', si, 4); at('skinWeight', join('sw'), 4); at('ca', join('ca'), 3); at('dat', join('dat'), 4);
       if (id === 'pelo') { const f = join('cb'), o = new Float32Array((f.length / 3) * 4); for (let j = 0; j < f.length / 3; j++) { o.set([f[j * 3]!, f[j * 3 + 1]!, f[j * 3 + 2]!, 1], j * 4); } at('tangent', o, 4); } else if (id === 'tela') at('cb', join('cb'), 3);
@@ -58,14 +58,14 @@ export class People {
     this.root.position.set(TABLE.x, 0, TABLE.z); this.root.rotation.y = TABLE.rot; this.root.updateMatrixWorld(); this.table.copy(this.root.matrixWorld).invert(); this.update(0, 0, { speaking: null, plates: {} });
   }
   /** Bodies are sculpted in up to three workers at once; where workers are not available, one by one here with a pause after each. */
-  static async create(m: Materials, quality: 'alta' | 'media' | 'baja', onProgress?: (p: number) => void | Promise<void>, only?: string[]): Promise<People> {
-    const t0 = performance.now(), q = quality === 'alta' ? 1.1 : quality === 'media' ? 1.2 : 1.35, cast = only ? CAST.filter((c) => only.includes(c.id)) : CAST, dog = !only || only.includes('pancho'), jobs = [...cast.map((c, i) => ({ who: CAST.indexOf(c), q, base: i * BONES })), ...(dog ? [{ who: -1, q, base: cast.length * BONES }] : [])], parts: Parts[] = new Array(jobs.length); let done = 0;
+  static async create(m: Materials, quality: 'alta' | 'media' | 'baja', onProgress?: (p: number) => void | Promise<void>, only?: string[], /** Guests who will wear an avatar: only what their hand holds is built. */ worn?: ReadonlySet<string>): Promise<People> {
+    const t0 = performance.now(), q = quality === 'alta' ? 1.1 : quality === 'media' ? 1.2 : 1.35, cast = only ? CAST.filter((c) => only.includes(c.id)) : CAST, dog = !only || only.includes('pancho'), jobs = [...cast.map((c, i) => ({ who: CAST.indexOf(c), q, base: i * BONES })), ...(dog ? [{ who: -1, q, base: cast.length * BONES }] : [])], parts: Parts[] = new Array(jobs.length); let done = 0; cast.forEach((c, i) => { if (worn?.has(c.id)) { parts[i] = buildHeld(c, q, i * BONES); done++; } });
     const local = async (): Promise<void> => { for (let i = 0; i < jobs.length; i++) if (!parts[i]) { const j = jobs[i]!; parts[i] = j.who < 0 ? buildDog(j.q, j.base) : buildPerson(cast[i]!, j.q, j.base); await onProgress?.(++done / jobs.length); await new Promise((r) => setTimeout(r, 0)); } };
     if (typeof Worker !== 'undefined') await new Promise<void>((end) => {
-      let next = 0, alive = 0; const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), stop = (w: Worker): void => { w.terminate(); if (--alive === 0) end(); };
+      let next = 0, alive = 0; const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1, jobs.length - done)), stop = (w: Worker): void => { w.terminate(); if (--alive === 0) end(); };
       for (let k = 0; k < n; k++) {
         let w: Worker; try { w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }); } catch { continue; } alive++; let mine = -1, timer = 0;
-        const give = (): void => { clearTimeout(timer); if (next >= jobs.length) { stop(w); return; } mine = next++; timer = setTimeout(() => stop(w), 30000) as unknown as number; w.postMessage(jobs[mine]); };
+        const give = (): void => { clearTimeout(timer); while (parts[next]) next++; if (next >= jobs.length) { stop(w); return; } mine = next++; timer = setTimeout(() => stop(w), 30000) as unknown as number; w.postMessage(jobs[mine]); };
         w.onmessage = (e: MessageEvent<{ parts: Parts }>) => { parts[mine] = e.data.parts; void onProgress?.(++done / jobs.length); give(); }; w.onerror = (e) => { e.preventDefault?.(); clearTimeout(timer); stop(w); }; give();
       }
       if (!alive) end();

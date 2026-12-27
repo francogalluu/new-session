@@ -11,6 +11,8 @@ import { bakeGrid, proxyQuads } from './gi';
 import { ShopMats, K } from './mats';
 import { dialAngle, makeAtlas, type Atlas } from './labels';
 import { buildRoom, FLANK, RACKS, RACK_RAIL, type RoomParts } from './room';
+import { loadGlb } from '../render/glb';
+import { holdBakes, runBakes } from '../render/bake';
 import { loadBaked, rawMeatInputs } from '../render/baked';
 import { buildGoods, type Spot } from './goods';
 import { Props } from './props';
@@ -44,13 +46,16 @@ export class ShopView implements Stage {
   private ray = new THREE.Raycaster(); private boxes = new THREE.Box3(); private inv = new THREE.Matrix4(); private r2 = new THREE.Ray(); private v = new THREE.Vector3(); private v2 = new THREE.Vector3(); private quiet = 9; private held: number[] = []; private heldKg = 0; private heldT = 0; private heldCb: (() => void) | null = null;
   private constructor(readonly renderer: THREE.WebGPURenderer, readonly mats: Materials, readonly quality: Quality) {}
 
+  /** Starts the shop's own downloads, so that they are there by the time somebody walks in. */
+  static fetch(): void { if (new URLSearchParams(location.search).has('sinmodelos')) return; for (const p of [loadBaked('costillar'), loadBaked('vacio'), loadGlb('models/people/cacho.glb')] as Promise<unknown>[]) p.catch(() => undefined); }
   static async create(renderer: THREE.WebGPURenderer, mats: Materials, quality: Quality, opts: ShopViewOpts): Promise<ShopView> {
+    ShopView.fetch();
     const v = new ShopView(renderer, mats, quality), p = async (x: number) => { await opts.onProgress?.(x); await nap(); };
     const gs = giScene(), low = quality === 'baja', grid = bakeGrid(gs, low ? 0.36 : 0.3, low ? 64 : 96); await p(0.15);
     // the room as its own light probe: coarse coloured walls, blurred by roughness later
     const q = proxyQuads(gs, grid), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(q.col, 3)); const pm = new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.DoubleSide }), ps = new THREE.Scene(); ps.add(new THREE.Mesh(pg, pm));
     const gen = new THREE.PMREMGenerator(renderer), env = gen.fromScene(ps, 0, 0.05, 20, { size: 256, position: new THREE.Vector3(0, 1.5, 0.1) } as N).texture; pg.dispose(); pm.dispose(); await p(0.22);
-    v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); const S = v.S = new ShopMats(renderer, mats, grid, env, v.L.tex);
+    v.L = makeAtlas(makePrices(opts.seed), opts.seed); await p(0.28); holdBakes(); const S = v.S = new ShopMats(renderer, mats, grid, env, v.L.tex); await runBakes(renderer);
     v.lights(); await p(0.34); v.world.position.x = AT; v.scene.add(v.world); v.scene.background = new THREE.Color(0, 0, 0);
     v.props = S.props(); const inCase = S.indoor(S.props() as THREE.Material, true, S.sceneLights); const noModels = new URLSearchParams(location.search).has('sinmodelos'), model = (n: string) => noModels ? Promise.resolve(null) : loadBaked(n).catch((e) => { console.warn(n, e); return null; }), [ribs, flank] = await Promise.all([model('costillar'), model('vacio'), loadMeatScans()]);
     v.room = buildRoom(S, v.L, v.props, inCase, !ribs, !flank); v.world.add(v.room.root);
@@ -59,7 +64,7 @@ export class ShopView implements Stage {
     if (flank) { const o = new THREE.Mesh(flank.geo, S.make(rawMeatInputs(flank))); o.position.set(FLANK.x - 0.013, RACK_RAIL.y - FLANK.hookLen + 0.01 - 0.42, RACK_RAIL.z + 0.05); o.rotation.set(0.03, 0.25, 0); o.castShadow = o.receiveShadow = true; v.room.root.add(o); }   // the whole flank, baked in tools/blender/vacio.py
     await p(0.5);
     const g = buildGoods(v.L, v.props); v.spots = g.spots; v.world.add(g.mesh); await p(0.58);
-    v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); if (!noModels) try { v.cacho.useHead(cachoHead(S)); } catch (e) { console.warn('cacho head', e); } if (!noModels) await Avatar.standing(`${import.meta.env.BASE_URL}models/people/cacho.glb`, 1.74).then((a) => { v.cacho.useAvatar(a, (m) => S.indoor(m, false, S.sceneLights)); }).catch((e) => console.warn('cacho avatar', e)); v.bag(); await p(0.66);
+    v.cacho = new Cacho(v.props); v.world.add(v.cacho.root); if (!noModels) try { v.cacho.useHead(cachoHead(S)); } catch (e) { console.warn('cacho head', e); } if (!noModels) await Avatar.standing('models/people/cacho.glb', 1.74).then((a) => { v.cacho.useAvatar(a, (m) => S.indoor(m, false, S.sceneLights)); }).catch((e) => console.warn('cacho avatar', e)); v.bag(); await p(0.66);
     v.stockUp(makeStock(opts.seed)); await p(0.82);
     v.post = new Post(renderer, v.scene, v.camera, quality); v.post.build(new THREE.Scene(), v.camera, mats.noise, v.time); v.post.haze.value = 0; v.post.exposure.value = 1.36; v.post.focus.value = 1.95; v.post.focusRange.value = 2.6; v.post.bokeh.value = 1.5; if (v.post.gi) v.post.gi.value = 0.6;
     v.pose(0); await v.post.compile(); await p(1); return v;

@@ -158,10 +158,11 @@ export class Backyard {
   readonly wet = uniform(0);
   readonly chairs: THREE.Group[] = [];
   /** Swap a few procedural props for scanned ones (Poly Haven, CC0); whatever fails to load stays as it was. */
+  static fetch(): void { for (const id of ['plastic_monobloc_chair_01', 'wine_bordeaux']) prop(id).catch(() => undefined); }
   async dress(): Promise<void> {
     await Promise.all([
       prop('plastic_monobloc_chair_01').then((ch) => { for (const c of this.chairs) { for (const k of [...c.children]) k.visible = false; const o = ch.clone(true); o.rotation.y = Math.PI; c.add(o); } }),
-      prop('wine_bordeaux.glb').then((g) => { const b = g.getObjectByName('wine_bottles_01_bordeaux')?.clone(true) ?? g.clone(true); b.position.set(0, 0, 0); const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
+      prop('wine_bordeaux').then((g) => { const b = g.getObjectByName('wine_bottles_01_bordeaux')?.clone(true) ?? g.clone(true); b.position.set(0, 0, 0); const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
     ].map((p) => p.catch((e) => console.warn('prop', e))));
   }
   readonly hearths: { x: number; y: number; z: number; yaw: number; half: number; level: number; size: number }[] = [];

@@ -115,7 +115,11 @@ export function buildPerson(c: Person, q: number, base: number): Parts {
     if (c.bottom.kind === 'pollera' || c.bottom.end <= 1) { const path: V[] = []; for (let t = 0; t <= 10; t++) path.push(add(mixV(add(K, [0, 0.01 * s, -0.026]), [A[0], A[1] - 0.02, A[2]], t / 10), [0, 0, -0.012 * lg * Math.sin(Math.min(1, t / 7) * Math.PI)])); const r = [0.050, 0.052, 0.053, 0.054, 0.053, 0.049, 0.043, 0.037, 0.033, 0.032, 0.036]; S.piel.net(tube(path, (t) => { const w = r[Math.round(t * 10)]! * lg; return [w * 0.94, w]; }, [0, 0, 1], 12), base, legWeights(k, s), (p, n) => [mul(c.skin, 0.93), c.skin, [0, 0, 0, 0.55 + 0.35 * clamp(n[1] + 0.8)]]); }
     const z = s * (0.6 + 0.4 * b.hand), T = (p: V): V => [A[0] + p[0] * z, A[1] - 0.085 * s + p[1] * z, A[2] + p[2] * z], sh = shoeNet(q); S.brillo.net(sh, base, ident(B.footL + i), (p, n) => { const sole = p[1] < 0.022; return [sole ? mul(c.shoe, 0.35) : c.shoe, c.shoe, [sole ? 0.9 : 0.45, 0, 0, 0.45 + 0.55 * clamp(n[1] + 0.6)]]; }, T);
   }
-  extras(L, S, base, q);
+  extras(L, S, base, q); return pack(S);
+}
+/** Only what the hand holds: all that is left to see of a guest who wears an avatar. */
+export function buildHeld(c: Person, q: number, base: number): Parts { const L = layout(c), S = Object.fromEntries(MATS.map((m) => [m, new Soup(['ca', 'cb', 'dat'], [3, 3, 4])])) as Record<MatId, Soup>; extras({ ...L, c: { ...c, glasses: undefined, boina: undefined } as Person }, S, base, q); return pack(S); }
+function pack(S: Record<MatId, Soup>): Parts {
   return Object.fromEntries(MATS.map((m) => { const o = S[m]; wind(o); return [m, { pos: Float32Array.from(o.pos), nor: Float32Array.from(o.nor), si: Uint16Array.from(o.si), sw: Float32Array.from(o.sw), ca: Float32Array.from(o.ex[0]!), cb: Float32Array.from(o.ex[1]!), dat: Float32Array.from(o.ex[2]!), idx: Uint32Array.from(o.idx) }]; })) as Parts;
 }
 let shoeC: { q: number; g: Net } | null = null;

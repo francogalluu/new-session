@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGlb } from '../glb';
 import { B } from './figure';
 import type { Layout } from './build';
 import type { PersonRig } from './rig';
@@ -110,9 +110,9 @@ export class Avatar {
     for (const o of this.mesh) o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     if (this.hat) this.hat.o.traverse((x) => { const mm = x as THREE.Mesh; if (mm.isMesh) mm.material = conv(mm.material as THREE.Material); });
   }
-  static async load(url: string, L: Layout): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(L, g.scene); }
+  static async load(url: string, L: Layout): Promise<Avatar> { return new Avatar(L, await loadGlb(url)); }
   /** An avatar with no rig behind it (Don Cacho), scaled to `height` metres; drive it with driveStanding. */
-  static async standing(url: string, height: number): Promise<Avatar> { const g = await new GLTFLoader().loadAsync(url); return new Avatar(null, g.scene, height); }
+  static async standing(url: string, height: number): Promise<Avatar> { return new Avatar(null, await loadGlb(url), height); }
   private topRest(src: THREE.SkinnedMesh[], F: THREE.Matrix4): number { let t = -1e9; const v = new THREE.Vector3(); for (const m of src) { const p = m.geometry.attributes.position!; for (let i = 0; i < p.count; i += 7) { v.fromBufferAttribute(p, i).applyMatrix4(m.bindMatrix).applyMatrix4(F); t = Math.max(t, v.y); } } return t; }
   /**
    * Standing, facing +z in its own frame: the head turns by `yaw` and `pitch` (radians), the jaw opens by `open` (0..1),

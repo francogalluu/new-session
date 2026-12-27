@@ -10,9 +10,11 @@ export interface Baked { geo: THREE.BufferGeometry; color: THREE.Texture; normal
 const tex = (url: string, srgb: boolean): Promise<THREE.Texture> => new Promise((ok, fail) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; ok(t); }, undefined, fail));
 
 /** Loads `models/<name>.bin` and its maps, next to the page. Rejects if any file is missing, so callers can fall back to their procedural version. */
-export async function loadBaked(name: string): Promise<Baked> {
+const cache = new Map<string, Promise<Baked>>();
+export function loadBaked(name: string): Promise<Baked> { let p = cache.get(name); if (!p) { p = fetchBaked(name); p.catch(() => cache.delete(name)); cache.set(name, p); } return p; }
+async function fetchBaked(name: string): Promise<Baked> {
   const base = `${import.meta.env.BASE_URL}models/${name}`;
-  const [buf, color, normal, ao] = await Promise.all([fetch(`${base}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}.bin ${r.status}`); return r.arrayBuffer(); }), tex(`${base}_color.jpg`, true), tex(`${base}_normal.png`, false), tex(`${base}_ao.jpg`, false)]);
+  const [buf, color, normal, ao] = await Promise.all([fetch(`${base}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}.bin ${r.status}`); return r.arrayBuffer(); }), tex(`${base}_color.webp`, true), tex(`${base}_normal.jpg`, false), tex(`${base}_ao.webp`, false)]);
   const [nv, ni] = new Uint32Array(buf, 0, 2) as unknown as [number, number]; let o = 8;
   const f32 = (n: number): Float32Array => { const a = new Float32Array(buf, o, n); o += n * 4; return a; };
   const P = f32(nv * 3), Nn = f32(nv * 3), U = f32(nv * 2), I = new Uint16Array(buf, o, ni);

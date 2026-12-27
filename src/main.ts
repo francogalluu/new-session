@@ -38,13 +38,18 @@ async function boot(): Promise<void> {
   let pieces = order();
   let game: Game | null = null, audio: AudioEngine | null = null, view: View, sim: SimClient, snap: Snapshot;
   const hud = new Hud(ui, {
-    onPlay: (direct) => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (!game) return; game.audio = audio; if (!direct) void visit(); else if (stale) void restart(null); else game.start(); },
+    onPlay: (direct) => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (!ready) { wanted = direct; hud.loading(loaded); return; } go(direct); },
     onTool: (t) => game?.setTool(t), onView: (v) => game?.setView(v),
     onPause: (p) => { if (game) { game.paused = p; hud.pause(p); audio?.setMuted(p); } }, onSpeed: (x) => game?.setSpeed(x), onRestart: (shop) => { void (shop ? visit() : restart()); },
     onSetting: (k, v) => { if (k === 'volumen') audio?.setVolume(+v > 1 ? +v / 100 : +v); if (k === 'sensibilidad' && game) game.rig.sens = +v > 3 ? +v / 50 : +v; if (k === 'calidad') { scaleMax = SCALE[v as Quality]; scale = Math.min(scale, scaleMax); resize(); } },
     onLevel: (i) => { if (i > career.open || i === career.at) return; career = { ...career, at: i }; write(SAVE, career); shown(); stale = true; },
     onReply: (id) => game?.reply(id), onFuel: (f) => game?.fuel(f), onOrder: (id) => game?.serveTo(id), onServe: () => game?.serve(),
   });
+  /* The title is up from the first moment, over a picture of the yard (public/portada.webp, made by tools/portada.cjs), while the yard itself is still being built.
+     Whoever presses play before it is ready sees the loading screen and goes straight in when it is. */
+  const early = !capture && !P.has('camara') && !P.has('limpio') && !P.has('estado'), cover = document.getElementById('portada'); let ready = false, wanted: boolean | null = null, loaded = 0; if (!early) cover?.remove();
+  const go = (direct: boolean): void => { if (!game) return; game.audio = audio; if (!direct) void visit(); else if (stale) void restart(null); else game.start(); };
+  const progress = (p: number): void => { loaded = p; if (!early || wanted !== null) hud.loading(p); };
   /** The piece on the counter behind the title belongs to another table: lay it again before cooking. */
   let stale = false;
   const shown = (): void => { hud.career = { at: career.at, fame: famed(career.fame), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: career.best[i]!, open: i <= career.open })) }; };
@@ -54,7 +59,7 @@ async function boot(): Promise<void> {
   /** A new run in place: fresh fire and meat, same compiled picture. */
   const restart = async (bought: Purchase | null = lastBuy): Promise<void> => {
     if (!game) return; if (!fixed && !capture && !bought) seed = 1 + Math.floor(Math.random() * 9999); lastBuy = bought;
-    game.dispose(); game.paused = true; pieces = bought?.pieces.length ? bought.pieces : order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...hearth, ...(bought ? { lit: false, fuel: bought.fuel } : {}) });
+    game.paused = true; pieces = bought?.pieces.length ? bought.pieces : order(); await View.prepare(pieces); game.dispose(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...hearth, ...(bought ? { lit: false, fuel: bought.fuel } : {}) });
     const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, ...table()); stale = false; game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
     if (bought && !bought.pieces.length) game.note('Volviste sin carne. Por suerte tu suegro trajo la suya, y lo va a contar toda la vida.');
     else if (bought && !bought.extras.sal) game.note('Te olvidaste la sal. Te prestó la vecina, y ya lo sabe todo el barrio.');
@@ -73,17 +78,17 @@ async function boot(): Promise<void> {
       await restart(buy); return buy;
     } finally { visiting = false; }
   };
-  let resize = (): void => {}; hud.loading(0);
+  let resize = (): void => {}; if (early) hud.title(); else hud.loading(0);
   const SCALE: Record<Quality, number> = { alta: 1.25, media: 1, baja: 0.75 }, quality = (P.get('calidad') ?? hud.settings.calidad) as Quality;
   let scaleMax = capture ? 1 : SCALE[quality], scale = Math.min(scaleMax, Math.max(0.5, capture ? 1 : devicePixelRatio));
   const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, preset === 'inicio' ? { pieces, ...hearth } : { pieces });
-  view = await View.create(canvas, { quality, pieces, forceWebGL: P.has('webgl'), onProgress: (p) => hud.loading(p), onLost: () => die('La placa de video se quedó sin fuego. Recargá y arrancamos de nuevo.') });
-  sim = await simP; hud.loading(0.85); sim.onFail = () => die('Se cortó la cocción: algo falló en la simulación.');
+  view = await View.create(canvas, { quality, pieces, forceWebGL: P.has('webgl'), size: [innerWidth, innerHeight, scale], onProgress: progress, onLost: () => die('La placa de video se quedó sin fuego. Recargá y arrancamos de nuevo.') });
+  sim = await simP; progress(0.75); sim.onFail = () => die('Se cortó la cocción: algo falló en la simulación.');
   snap = await sim.step(1);
   resize = () => { view.resize(innerWidth, innerHeight, scale); shopView?.resize(innerWidth, innerHeight, scale); }; resize(); addEventListener('resize', () => resize());
   game = new Game(view, sim, hud, seed, pieces, ...table()); game.bind(canvas); game.adopt(snap, preset); game.rig.sens = hud.settings.sensibilidad;
   view.apply(snap); view.vfx.wind.set(-0.10, 0, 0.05);
-  if (!capture) { hud.loading(0.92); await view.post.compile().catch(() => undefined); }
+  if (!capture) { progress(0.8); await view.post.compile().catch(() => undefined); performance.mark('compiled'); }
   const over = P.has('debug') ? new Overlay(view.renderer) : null;
   const cam = P.get('camara'); if (cam) { game.rig.shot = cam as ViewName; game.rig.snap(); }
 
@@ -94,7 +99,10 @@ async function boot(): Promise<void> {
     if (P.has('limpio')) hud.hidden(true); if (!cam && preset === 'inicio') hud.title(); Object.assign(window, { listo: true }); return;
   }
   let last = performance.now(), acc = 0, busy = false, fresh = false, simMs = 0, slow = 0, fast = 0, avg = 16;
-  hud.title(); if (P.has('limpio')) hud.hidden(true);
+  if (early) {   /* the first two pictures are drawn behind the cover: they still compile a few things */
+    progress(0.95); await new Promise((r) => setTimeout(r, 30)); for (let i = 0; i < 2; i++) { draw(0.016, snap, i === 0); await view.finish(); await new Promise((r) => setTimeout(r, 0)); } performance.mark('jugar'); ShopView.fetch();
+    ready = true; if (wanted !== null) { cover?.remove(); go(wanted); } else if (cover) { cover.style.opacity = '0'; setTimeout(() => cover.remove(), 900); } last = performance.now();
+  } else hud.title(); if (P.has('limpio')) hud.hidden(true);
   let wait = 0; const dir = new Vector3();
   const loop = (now: number) => {
     requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; const t0 = performance.now();

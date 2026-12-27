@@ -12,7 +12,7 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 | `public/models/people/caro.glb` | La Caro (cardigan recoloured red) | Microsoft Rocketbox, `Adults/Female_Adult_09` | MIT |
 | `public/models/people/primo.glb` | El primo | Microsoft Rocketbox, `Children/Male_Child_01` | MIT |
 | `public/models/people/cacho.glb` | Don Cacho (clothes recoloured to a white work jacket; cap modelled here) | Microsoft Rocketbox, `Adults/Male_Adult_05` | MIT |
-| `public/models/props/plastic_monobloc_chair_01/` | the table's chairs | Poly Haven, plastic_monobloc_chair_01 | CC0 |
+| `public/models/props/plastic_monobloc_chair_01.glb` | the table's chairs | Poly Haven, plastic_monobloc_chair_01 | CC0 |
 | `public/models/props/wine_bordeaux.glb` | the wine bottle (one bottle cut out with `tools/blender/prop_part.py`, glass tinted green) | Poly Haven, wine_bottles_01 | CC0 |
 | scanned PBR textures used by the materials | ground, wood, brick and the like | Poly Haven | CC0 |
 | `public/models/carne/fibra.jpg`, `fibra_n.jpg` | raw lean with its grain: detail on the vacío and matambre faces, the hanging flank and rib racks | "Meat - Object Capture" by mtaesiri, https://sketchfab.com/3d-models/55a5a5afa9ce4a13acb14f52638f8fab | CC BY 4.0 |
@@ -54,6 +54,12 @@ SOFTWARE.
 
 | File | Source | Licence |
 |---|---|---|
-| public/env/qwantani_patio_1k.hdr | Poly Haven, "Qwantani Patio" (polyhaven.com/a/qwantani_patio), 1k HDR | CC0 |
+| public/env/qwantani_patio_1k.webp | Poly Haven, "Qwantani Patio" (polyhaven.com/a/qwantani_patio), 1k HDR, stored as colour plus logarithm of brightness (`src/render/sky.ts`) | CC0 |
 
 The yard's fill light and reflections come from this photographed sky, turned so its sun sits where the game's sun is. `?sinhdri=1` falls back to the old generated sky. The butcher shop keeps its own light probe built from the room, since a photo of another interior would show the wrong walls in the glass.
+
+## Weight
+
+Everything in `public/` goes through `python3 tools/optimizar.py` before it is committed (safe to run again; `--check` only looks). It turns textures into WebP of a sensible size and geometry into small integers, and the first run took 20.1 MB to 8.5 MB. `tests/budget.test.ts` holds the limits. The full-quality originals are not in the repo: download them again from the sources above, or take the first versions from git history (commit ea93cf6). Do not use AVIF: the page that hosts the game cannot review it, and one such file stops the game from being shared.
+
+`public/portada.webp`, the picture behind the title while the yard is built, is a frame of the game itself: `node tools/portada.cjs` makes it again after a change to the yard, the light or the title's camera.

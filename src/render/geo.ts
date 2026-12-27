@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, fbm3, hash3, Rng, smooth, vnoise3 } from '../shared/rng';
 import { VACIO } from '../shared/vacio';
+import { FIELD_H, FIELD_W } from './meatfield';
+import { take } from './crew';
 import { boneAt, fatAt, fatCapAt, lowerAt, outline, ribAxis, thicknessAt, type CutSpec } from '../shared/cuts';
 
 export const rbox = (w: number, h: number, d: number, r: number, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
@@ -220,18 +222,8 @@ export function sideFieldTexture(c: CutSpec, w = 768, h = 48): THREE.DataTexture
   const t = new THREE.DataTexture(d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
 }
 
-/** Per-face raster of the cut's own fields: R fat-cap cover, G face fat (marbling, mince), B silver skin, A closeness to a rib axis (1 = on it). */
-export function meatFieldTexture(c: CutSpec = VACIO, w = 384, h = 220): THREE.DataTexture {
-  const d = new Uint8Array(w * h * 2 * 4);
-  for (let f = 0; f < 2; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = (x + 0.5) / w, v = (y + 0.5) / h, q = (x + (y + f * h) * w) * 4, o = outline(c, u, v);
-    if (o < -0.35) continue;
-    const cap = f ? fatCapAt(c, u, v) : 0;
-    d[q] = Math.min(255, (cap / Math.max(1e-5, c.fatCap)) * 200); d[q + 1] = fatAt(c, u, v, f ? 0.985 : 0.03) * (f && cap > 0 ? 0.12 + 0.88 * smooth(0.35, 0.95, cap / Math.max(1e-5, c.fatCap)) : 1) * 255;   /* a thin film of fat lets the lean show through */ d[q + 3] = c.bones ? Math.max(0, 1 - Math.abs(ribAxis(c, u).d) / 0.02) * 255 : 0;
-    d[q + 2] = f ? 0 : Math.max(0, Math.min(1, (fbm3(u * 2.6 + 5, v * 2.1, 9.1, 4, c.seed + 81) - 0.44) * 6)) * 255;
-  }
-  const t = new THREE.DataTexture(d, w, h * 2); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
-}
+/** The two faces' own fields (meatfield.ts) as a texture. */
+export function meatFieldTexture(c: CutSpec = VACIO): THREE.DataTexture { const t = new THREE.DataTexture(take({ k: 'field', c }) as Uint8Array<ArrayBuffer>, FIELD_W, FIELD_H * 2); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 
 /** Cross-section polygon at local x = cx: strip between lower and upper surface. uv = (v, w). */
 export function sectionGeometry(c: CutSpec, cx: number, dir: 1 | -1, n = 90, m = 14): THREE.BufferGeometry {
