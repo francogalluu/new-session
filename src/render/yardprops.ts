@@ -31,7 +31,7 @@ export const loadSky = async (): Promise<void> => { const t = await tex('cielo',
 // ------------------------------------------------------------------ scanned surfaces
 /** World-projected scan. Reads it twice, `shift` apart, and lets soft patches choose between the two, so no stain comes back at every repeat. */
 function scan(m: Materials, c: THREE.Texture, n: THREE.Texture, metres: number, shift: V3, extra: (s: { color: N; p: N; q: N; k: N }) => Partial<MatOpts>, bump = 1): THREE.Material {
-  const f = m.box(positionWorld, normalWorld), q = f.q.div(metres), q2 = q.add(vec2(shift[0], shift[1])), k = smoothstep(0.44, 0.56, texture(m.noise.tile, f.q.mul(shift[2])).r).toVar(), rd = (t: THREE.Texture) => mix(texture(t, q).rgb, texture(t, q2).rgb, k), nx = rd(n).xy.mul(2).sub(1), color = rd(c);
+  const f = m.box(positionWorld, normalWorld), q = f.q.div(metres), q2 = q.add(vec2(shift[0], shift[1])), k = smoothstep(0.44, 0.56, texture(m.noise.tile, f.q.mul(shift[2])).r), rd = (t: THREE.Texture) => mix(texture(t, q).rgb, texture(t, q2).rgb, k), nx = rd(n).xy.mul(2).sub(1), color = rd(c);
   return m.make({ color, rough: float(0.92), embers: false, spec: false, normalW: m.perturb(normalWorld, f.T, f.B, nx, bump), ...extra({ color, p: positionWorld, q: f.q, k }) });
 }
 /** Garden walls: old lime over brick at the back, ochre render on the neighbour's side, green with damp near the ground and streaked under the coping. */
