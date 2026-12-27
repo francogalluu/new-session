@@ -12,7 +12,7 @@ export interface Look {
   insideFat: C;
 }
 const beef = {
-  rawM0: [0.078, 0.0040, 0.0075], rawM1: [0.230, 0.022, 0.028], rawF0: [0.36, 0.25, 0.165], rawF1: [0.57, 0.45, 0.315], /* deeper purple-red lean; fat ivory to cream (more yellow with fatHue), as in the scans, not orange */ sil: [0.56, 0.30, 0.29],
+  rawM0: [0.078, 0.0040, 0.0075], rawM1: [0.230, 0.022, 0.028], rawF0: [0.43, 0.33, 0.235], rawF1: [0.76, 0.66, 0.51], /* deeper purple-red lean; fat ivory to cream (more yellow with fatHue), as in the scans, not orange */ sil: [0.56, 0.30, 0.29],
   greyM0: [0.155, 0.080, 0.048], greyM1: [0.29, 0.170, 0.108], greyF0: [0.36, 0.225, 0.105], greyF1: [0.54, 0.395, 0.225],
   b1M: [0.120, 0.044, 0.019], b2M: [0.046, 0.0130, 0.0045], b1F: [0.175, 0.064, 0.016], b2F: [0.078, 0.024, 0.0062],
   casing: 0, bone: 0, relief: 1,
@@ -22,6 +22,8 @@ export const LOOKS: Record<CutKind, Look> = {
   vacio: beef,
   tira: { ...beef, rawM0: [0.100, 0.005, 0.008], rawM1: [0.275, 0.028, 0.030], bone: 1, relief: 0.45 },
   matambre: { ...beef, rawM0: [0.115, 0.011, 0.013], rawM1: [0.300, 0.045, 0.043], relief: 0.5 },
+  // rib eye cut across the grain: a brighter cherry red than the flank, flat sawn faces, the fat a cleaner ivory
+  bife: { ...beef, rawM0: [0.105, 0.006, 0.009], rawM1: [0.300, 0.030, 0.033], rawF0: [0.40, 0.29, 0.20], rawF1: [0.62, 0.50, 0.37], relief: 0.32 },
   // fresh criollo pork-and-beef sausage: pink-orange mince, white fat, translucent casing
   chorizo: {
     ...beef, rawM0: [0.150, 0.030, 0.024], rawM1: [0.350, 0.090, 0.066], rawF0: [0.55, 0.32, 0.22], rawF1: [0.74, 0.55, 0.41],

@@ -27,7 +27,7 @@ export interface Summary { rows: BagRow[]; total: string; left: string; fiado: s
 export interface Panel { state(s: PanelState): void; say(s: Said | null): void; label(l: LabelInfo | null, h: Hit | null): void; ticket(t: Ticket | null): void; talk(c: Choice[] | null): void; summary(s: Summary | null): void; nope(): void; }
 
 /** Two or three words for the paper; the full complaint opens with the list. */
-const SHORT: Record<string, string> = { ancha: 'Tira ancha', fina: 'Tira finita', sin_grasa: 'Algo sin grasa', con_grasa: 'Algo con grasa', poca: 'No más de 3,9 kg', mucha: 'Siete chorizos', mollejas: 'Dos mollejas', ensalada: 'Lechuga, tomate, cebolla', fernet: 'Fernet, cola y hielo', morcilla: 'Dos morcillas', provoleta: 'Provoleta y orégano', chimi: 'Todo para el chimi', vino: 'Un tinto', matambre: 'Un matambre' };
+const SHORT: Record<string, string> = { ancha: 'Tira ancha', fina: 'Tira finita', sin_grasa: 'Algo sin grasa', con_grasa: 'Algo con grasa', poca: 'No más de 3,9 kg', mucha: 'Siete chorizos', mollejas: 'Dos mollejas', ensalada: 'Lechuga, tomate, cebolla', fernet: 'Fernet, cola y hielo', morcilla: 'Dos morcillas', provoleta: 'Provoleta y orégano', chimi: 'Todo para el chimi', vino: 'Un tinto', matambre: 'Un matambre', bife: 'Un bife con hueso' };
 const NEED: Record<Basic, string> = { carne: 'carne', fuego: 'leña o carbón', sal: 'sal', pan: 'pan' };
 const CAT = ['Prrr.', 'Te mira. Mira la molleja. Te mira.', '(Se deja. Pero lo anota.)', 'Abre un ojo. Lo cierra. Aprobado.'];
 const and = (l: string[]): string => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
@@ -77,7 +77,7 @@ export class ShopFlow {
   private act(e: Effect): void {
     const ids = (l: Offer[]) => l.map((o) => o.id);
     switch (e.t) {
-      case 'cortar': { const saw = e.offers[0]!.spec.kind === 'tira'; this.snd(saw ? 'sierra' : 'cuchillo', saw ? SAW.x : BLOCK.x, 1, saw ? SAW.z : BLOCK.z, 0.9); for (const o of e.offers) this.stage.addOffer(o); this.stage.show(ids(e.offers), () => { this.snd('balanza', SCALE.x, SCALE.pan, SCALE.z, 0.8); this.ticket(e.offers, 1e9); }); break; }
+      case 'cortar': { const saw = e.offers[0]!.spec.kind === 'tira' || e.offers[0]!.spec.kind === 'bife'; this.snd(saw ? 'sierra' : 'cuchillo', saw ? SAW.x : BLOCK.x, 1, saw ? SAW.z : BLOCK.z, 0.9); for (const o of e.offers) this.stage.addOffer(o); this.stage.show(ids(e.offers), () => { this.snd('balanza', SCALE.x, SCALE.pan, SCALE.z, 0.8); this.ticket(e.offers, 1e9); }); break; }
       case 'recortar': this.snd('cuchillo', BLOCK.x, 1, BLOCK.z, 0.7); for (const o of e.offers) this.stage.addOffer(o); this.stage.show(ids(e.offers), () => this.ticket(e.offers, 1e9)); break;
       case 'mostrar': { const l = this.core.pending; this.stage.show(ids(l), () => { this.snd('balanza', SCALE.x, SCALE.pan, SCALE.z, 0.8); this.ticket(l, 1e9); }); break; }
       case 'embolsar': { this.ticketT = Math.min(this.ticketT, 0.6); const onScale = e.offers.length > 0 && e.goods.length === 0 && this.shownNow(e.offers); if (onScale) this.stage.bagShown(ids(e.offers), () => this.snd('bolsa', 1.66, 1.1, -0.5, 0.6)); else for (const o of e.offers) this.weigh(o); for (const g of e.goods) this.stage.serveGood(g, () => this.snd('bolsa', 1.66, 1.1, -0.5, 0.5)); break; }

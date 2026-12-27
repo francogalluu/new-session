@@ -18,14 +18,14 @@ const { attribute, vec3, float, mix, smoothstep, positionGeometry, texture, norm
 
 /** The part of the run after the knife: carry the board to the table without losing anything, then decide who eats what. */
 export type Point = 'crudo' | 'jugoso' | 'punto' | 'cocido' | 'seco';
-interface Guest { id: CharacterId; likes: CutKind[]; point: Point | null; asks: string[]; any: string }
+interface Guest { id: CharacterId; likes: CutKind[]; point: Point | null; asks: string[]; any: string; bife?: string }
 const GUESTS: Guest[] = [
-  { id: 'tincho', likes: ['chorizo', 'morcilla'], point: null, asks: ['A mí arrancame con un chori. Y andá pensando en el segundo.', 'Un chori, que vengo sin desayunar desde ayer.'], any: 'Poneme lo que haya. Mucho de lo que haya.' },
+  { id: 'tincho', likes: ['chorizo', 'morcilla'], bife: '¿Eso es un bife con hueso? Cortame una tira y no le digas a nadie.', point: null, asks: ['A mí arrancame con un chori. Y andá pensando en el segundo.', 'Un chori, que vengo sin desayunar desde ayer.'], any: 'Poneme lo que haya. Mucho de lo que haya.' },
   { id: 'primo', likes: ['chorizo', 'provoleta'], point: null, asks: ['¡Yo quiero chorizo! Sin nada verde.', 'Quiero el chorizo más grande. Lo vi primero.'], any: '¿Eso qué es? Bueno, dame.' },
   { id: 'abuela', likes: ['molleja', 'morcilla', 'provoleta'], point: null, asks: ['Algo blandito, mi amor. Que no haya que pelearlo.', 'Una cosita suave para mí. Los dientes no son los de antes, ni los míos.'], any: 'Cualquier cosita, mi amor. Pero blandita.' },
   { id: 'ruben', likes: ['molleja', 'tira'], point: 'punto', asks: ['Si quedó alguna achura, para mí. Yo las hacía mejor, pero las como igual.', 'Dame algo a punto. A punto de verdad, no a punto de vos.'], any: 'Dame lo que te salió menos peor.' },
-  { id: 'viejo', likes: ['tira', 'vacio'], point: 'punto', asks: ['Una costilla a punto. Con el hueso, que es la mejor parte.', 'A punto, como tu abuelo. Ni un minuto más, ni un minuto menos.'], any: 'A punto, si se puede. Si no, igual.' },
-  { id: 'caro', likes: ['vacio', 'tira'], point: 'jugoso', asks: ['Jugoso, pero no crudo. Pero tampoco a punto.', 'El mío jugoso, eh. Jugoso, no vivo.'], any: 'Lo más jugoso que tengas.' },
+  { id: 'viejo', likes: ['tira', 'vacio', 'bife'], bife: 'El bife, el pedazo del hueso. Eso es mío desde el setenta y ocho.', point: 'punto', asks: ['Una costilla a punto. Con el hueso, que es la mejor parte.', 'A punto, como tu abuelo. Ni un minuto más, ni un minuto menos.'], any: 'A punto, si se puede. Si no, igual.' },
+  { id: 'caro', likes: ['vacio', 'bife', 'tira'], bife: 'Del bife, jugoso. Y pegadito al hueso, que ahí está lo mejor.', point: 'jugoso', asks: ['Jugoso, pero no crudo. Pero tampoco a punto.', 'El mío jugoso, eh. Jugoso, no vivo.'], any: 'Lo más jugoso que tengas.' },
   { id: 'vieja', likes: ['vacio', 'matambre'], point: 'cocido', asks: ['Bien cocido para mí, sin nada rojo.', 'A mí de la punta, bien cocidito. Lo del medio dáselo a tu padre.'], any: 'Bien cocido, lo que sea. Y sentate vos también.' },
 ];
 const SAY: Record<CharacterId, [bad: string[], fine: string[], great: string[]]> = {
@@ -92,7 +92,7 @@ export class Service {
       const w = this.speed / 0.30, n = (a: number) => (fbm3(this.t * 0.8, a, 0, 3, 41) - 0.5) * 2; this.roll.to(n(1) * 0.34 * w + 0.03 * Math.sin(this.t * 6.2) * w - mx * 0.20, dt); this.pitch.to(n(7) * 0.22 * w - my * 0.14 - 0.03, dt);
       this.v.camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); this.yaw = Math.atan2(-_f.x, -_f.z); const up = clamp((this.t - 0.6) / 0.8), e = up * up * (3 - 2 * up); _v.copy(this.v.camera.position).addScaledVector(_f, 0.50); _v.y -= 0.40 + Math.abs(Math.sin(this.t * 3.1)) * 0.006 * w; this.at.lerpVectors(_r.set(T0.x, T0.y, T0.z), _v, e);
       for (const [c, s] of this.slide) this.move(c, s, dt);
-      if (this.k >= 1) { this.state = 'llega'; this.t = 0; this.hud.hint(null); this.rig.shot = 'mesa'; for (const s of this.slide.values()) s.vx = s.vz = 0; _r.copy(this.at); this.from.copy(this.at); this.yaw0 = this.yaw; this.audio?.play('apoyar', TABLE.x, TABLE.y, TABLE.z, 0.7); }
+      if (this.k >= 1) { this.state = 'llega'; this.t = 0; this.picada(false); this.hud.hint(null); this.rig.shot = 'mesa'; for (const s of this.slide.values()) s.vx = s.vz = 0; _r.copy(this.at); this.from.copy(this.at); this.yaw0 = this.yaw; this.audio?.play('apoyar', TABLE.x, TABLE.y, TABLE.z, 0.7); }
     } else {
       const u = clamp(this.t / 0.8), e = u * u * (3 - 2 * u); if (this.state === 'llega') { this.at.lerpVectors(this.from, _v.set(TABLE.x, TABLE.y + 0.032, TABLE.z), e); this.at.y += 0.05 * Math.sin(Math.PI * u); this.yaw = this.yaw0 + Math.atan2(Math.sin(TABLE.rot - this.yaw0), Math.cos(TABLE.rot - this.yaw0)) * e; this.roll.to(0, dt); this.pitch.to(0, dt); if (u >= 1) { this.state = 'sirve'; this.rig.kick(0.05); } }
       else if (this.state === 'sirve') { this.wait -= dt; if (this.wait <= 0 && !this.opts.length) this.next(); }
@@ -113,7 +113,7 @@ export class Service {
     this.lost++; c.view.group.visible = false; const p = this.left.find((q) => q.from.includes(c)); if (p) { p.left = INFO[c.kind].beef ? 0 : p.left - 1; if (INFO[c.kind].beef) for (const q of this.left) if (q.from.includes(c)) q.left = 0; }
     this.hud.hint(null); this.hud.hint(`Se fue ${the(c.kind)} al pasto. Pancho ya lo tiene resuelto.`); this.hud.say({ who: NAMES.tincho, text: c.kind === 'chorizo' ? '¿Ese chorizo se cayó? No vi nada. Servilo igual.' : 'Yo no vi nada. Pancho tampoco.', interrupt: true });
   }
-  private asked(q: Guest): string { const has = this.left.some((p) => p.left > 0 && q.likes.includes(p.kind)); return has ? q.asks[this.rng.int(q.asks.length)]! : q.any; }
+  private asked(q: Guest): string { if (q.bife && this.left.some((p) => p.left > 0 && p.kind === 'bife') && this.rng.next() < 0.6) return q.bife; const has = this.left.some((p) => p.left > 0 && q.likes.includes(p.kind)); return has ? q.asks[this.rng.int(q.asks.length)]! : q.any; }
   private next(): void {
     this.i++; const q = this.queue[this.i], L = this.left.filter((p) => p.left > 0); this.speaking = q?.id ?? null;
     if (!q || !L.length) { this.state = 'listo'; this.hud.order(null); return; }
@@ -134,7 +134,9 @@ export class Service {
   }
   readonly fixed = new Map<Cut, [number, number, number]>();
   get score(): number { return this.served.length ? this.served.reduce((a, s) => a + s.score, 0) / this.served.length : 0; }
-  dispose(): void { this.v.sunOn(false); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.cuts) c.view.group.visible = true; }
+  /** The picada leaves the middle of the table to the meat. */
+  private picada(on: boolean): void { const p = this.v.scene.getObjectByName('picada'); if (p) p.visible = on; }
+  dispose(): void { this.v.sunOn(false); this.picada(true); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.cuts) c.view.group.visible = true; }
 }
 
 /** The table's opinion counts as much as the cooking: who got what matters. */

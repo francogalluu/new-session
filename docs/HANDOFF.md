@@ -67,15 +67,15 @@ Real voices, if any, go in `/voices/<character>/<line-id>.mp3`; the script is ex
 - `tools/serve.sh` does not watch files: restart it after edits. Under load, tests can hit their 5 s limit; rerun alone before believing a failure.
 - To drive a capture: `asador.game.phase='cocinando'`, then `setTool`, `setView`, `aim`. Specs cannot contain "/" inside the script.
 
-## People: how they move (27 Dec)
-- `public/models/people/clips.bin` (0.6 MB) holds captured motion from Rocketbox, packed by `tools/blender/clips.py`; `render/people/mocap.ts` plays it (`Clips`, `Player`, `REPERTOIRE`: who does what, how often). The avatars share the clips' skeleton, so any new avatar with `Bip01` joints works as it is.
-- `PersonRig` is only the brain now (`rig.brain`: gaze, talk, sip, clap, face); `Avatar.drive` corrects the clip: seat height, hands on the cloth and clear of the plate, elbows over the table's edge, the glass from the table to the lips with the hand round it, head towards what they look at. Heights, lean and smile are tables at the top of `avatar.ts`. Don Cacho uses `driveStanding`.
-- The boy and Caro swapped seats: he faces the player, she sits half turned near the cook.
-- Check motion: `node tools/lab/gente_mov.cjs <port> 120` (speeds, jumps, hands in the table), `gente.html?ver=tira&id=ruben&habla=ruben` (frames in a row; also `aplauso=1`, `brinda=1`), `ver=puestos` (everybody in place).
+## Scenery and objects (branch `wip/escenario`, paused 27 Dec 06:45 UTC)
+First pass of the three areas, merged together on this branch, NOT on `main`. `tsc` is clean; the tests and pictures of the merged game were cut off, so run them before merging.
+- Table (`render/tableprops.ts`): scanned bread, salad, ham, siphon, sauces, glass, cutlery. Seen with the family in place: good.
+- Shop (`shop/dress.ts`, `room.ts`, `goods.ts`): steel and enamel trays, thicker hanging sausages, turn number, clock, cash register, cold-room door, scanned vegetables, firewood. Seen once in medium. Weak: shelf a bit dark, steel trays show blotches, firewood too black.
+- Yard (`render/yardprops.ts`): photographed sky, scanned walls and lawn, hedge and trees from real leaves, neighbours' house, clothesline, pots, charcoal sack, new board. Weak: the left wall ends in view, log pile cut faces look like loose half moons, purple tree too dark blue, right wall reads as mud.
+- `public` grew from 18 MB to about 23 MB.
+Tools: `tools/blender/prop_prep.py`, `tools/prop_pack.sh`, `tools/lab.sh` (fast bench). Next: tests, same-angle pictures, fix the weak list, then fresh critics until 8/10.
 
-## People: paused, unfinished (branch `wip/familia`, not in `main`)
-- Done on the branch: seated Rocketbox mocap for the guests (`src/render/people/mocap.ts`, `tools/blender/clips.py`), skin/eye/hair/cloth shaders (`src/render/people/skin.ts`, page `tools/lab/cara.html`), head-on-body recipe script `tools/blender/gente.py`.
-- Half done: recipes for the four men and the abuela in `tools/blender/gente/`; none of their glbs has been built into `public/models/people` yet, and vieja, caro and primo have no recipe. The glbs there are the earlier swapped-head ones (the boy still has another child's head).
-- `tools/blender/gente_mujeres_wip.py` is the women's variant of `gente.py`: merge the two by hand.
-- Not done: critics' rounds, before/after pictures, a capture of motion and shaders together in the real game.
-- Sources: Microsoft-Rocketbox cloned sparse; avatars under `Assets/Avatars`, clips under `Assets/Animations/all_animations_max_motextr_static`.
+## Integration, 27 Dec (meat thread)
+- On main now: scenery (wip/escenario), embers/logs/smoke (wip/fuego), meat from photo-scans (wip/carne-vitrina, wip/carne-parrilla), the new cut Bife con hueso (wip/carne-bife). Molleja and provoleta in the shop are procedural again (the baked models looked worse). Racks on the rail vary in size and angle. After a bife is cut its rib is hidden.
+- Known weak: hung rib racks still read as stacked rows; the bife's rib, when uncut, is a long pale strip along one side; slices of the bife are good; a stray TSL "no stack" warning remains from some `.toVar()` outside a `Fn` (embers/smoke/sparks), harmless.
+- Merging wip/familia (people thread): it predates all of the above. It touches public/models/people/*.glb (summer outfits: viejo Male_Adult_08 + m004 head, ruben Male_Adult_11 + m012 head, tincho Male_Adult_01, caro Female_Adult_03, vieja Female_Adult_08 + f002 head [the head swap did not take: young face], primo Male_Child_02), src/render/view.ts (warmer photo sky via a PMREM dome, environmentIntensity 0.42) and adds tools/gente_cap.sh. Take the .glb files and tools/gente_cap.sh as they are. For view.ts, main already has photoLight(); keep main's and apply only the warm tint and intensity if they still look right after the scenery's own sky (models/patio/cielo.webp) landed. The boina floats on the new viejo's head (hat placed by top-of-head; the new body's hair is taller). Record the new Rocketbox sources in docs/ASSETS.md.

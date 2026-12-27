@@ -36,6 +36,7 @@ export class Game {
   constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[], private table: { target: 'jugoso' | 'punto' | 'cocido'; hurry: number } = { target: 'punto', hurry: 1 }, private onVerdict: (v: Verdict) => Verdict = (v) => v) {
     this.cuts = pieces.map((p) => new Cut(p)); layOut(this.cuts); this.order = [...this.cuts].sort((a, b) => a.base - b.base);
     this.last = this.cuts.reduce((a, c) => (c.spec.massKg > a.spec.massKg ? c : a)); for (const c of this.cuts) { c.view = v.meats.get(c.id)!; c.view.setCut(null); c.stats = sim.latest.meats.find((m) => m.id === c.id)!.stats; }
+    if (v.yard.pile) v.yard.pile.onImpact = (x, y, z, k, kind) => { if (kind === 'cae') this.audio?.play('leno', x, y, z, 0.35 + 0.65 * k); else if (kind === 'quiebra') this.audio?.play('crujido', x, y, z, 0.8); if (sim.latest.fire.lit && k > 0.25) v.vfx.spark(x, y, z, Math.round(3 + 11 * k), 0.6 + 0.5 * k); };
     hud.onLine = (l) => { const id = WHO[l.who]; if (id && id !== 'pancho') this.audio?.mumble(id, l.text); };
     this.rig = new CameraRig(v.camera); this.dir = new DialogueDirector(seed); this.gh.set(this.grillH); this.hx.set(0.9); this.hy.set(1.1); this.hz.set(0.3);
   }
@@ -98,7 +99,7 @@ export class Game {
     if (this.view3 !== 'brasas') this.setView('brasas');
     if (f === 'diario') { if (F.paper > 0.99) return this.note('Con ese diario alcanza.'); if (!F.paperLeft) return this.lend(); this.sim.send({ t: 'paper' }); this.audio?.play('soplar', -0.78, 1, 0, 0.4); }
     else if (f === 'astillas') { if (F.kindling > 0.99) return this.note('Ya hay astillas de sobra.'); if (!F.kindlingLeft) return this.lend(); this.sim.send({ t: 'kindling' }); this.audio?.play('leno', -0.78, 1, 0, 0.35); }
-    else if (f === 'lenio') { if (F.logs.length >= 8) return this.note('No entra más leña en el brasero. Esperá que baje.'); if (!F.logsLeft) return this.lend(); this.sim.send({ t: 'log' }); this.audio?.play('leno', -0.78, 1.0, 0); if (F.lit) this.v.vfx.spark(-0.78, 1.02, 0, 14, 1.1); }
+    else if (f === 'lenio') { if (F.logs.length >= 8) return this.note('No entra más leña en el brasero. Esperá que baje.'); if (!F.logsLeft) return this.lend(); this.sim.send({ t: 'log' }); /* heard when it lands */ }
     else { if (F.small > 0.02 || F.logs.some((l) => l.flame > 0.02)) return this.note('Ya está prendido. Dale tiempo.'); if (F.paper <= 0) return this.note(F.kindling > 0 ? 'La astilla sola no agarra con un fósforo. Metele diario abajo.' : 'No hay nada para prender. Primero el diario (D) y las astillas (A).'); this.sim.send({ t: 'match' }); this.audio?.play('crujido', -0.78, 0.95, 0.05, 0.9); this.v.vfx.spark(-0.76, 0.95, 0.05, 8, 0.6); }
     this.act('log'); void B;
   }
@@ -341,7 +342,7 @@ export class Game {
       S.position.set(x, FIREBOX.floorY + (this.down ? 0.004 : 0.07), z); const yaw = clamp(Math.sin(this.shA) * 0.6 - 1.15, -1.9, -0.5); S.rotation.set(0, yaw, 0);
       const lean = -Math.sin(yaw), run = (GRILL.z1 + 0.05 - z) / lean - 0.09, room = this.gh.x - 0.06 - (S.position.y - FIREBOX.floorY + 0.012); // the rod ducks under the front channel, then rises to the hands
       Y.shovelRod.rotation.z = run > 0.02 ? clamp(Math.atan2(room, run), 0.03, 0.62) : 0.62; H.hold(Y.shovelRod, GRIPS.pala, cam);
-      if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
+      if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.v.yard.pile?.nudge(cur.x, cur.z, dx, dz); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
     }
     if (play && this.tool === 'sal') { const j = this.down ? 1 : 0; _a.set(x + Math.sin(this.time * 23) * 0.006 * j, planeFloor + 0.120 + Math.sin(this.time * 31) * 0.004 * j, z + Math.cos(this.time * 19) * 0.007 * j); H.hold(null, GRIPS.sal, cam, _a); }
     if (play && this.tool === 'mano') { const j = this.handT >= 0 ? 1 : 0, tr = Math.max(0, this.v.post.sting.value) * 0.004; const q = this.touchT >= 0 && this.touched ? this.touched : null; if (q) { this.touchT += dt; if (this.touchT > 0.7) this.touchT = -1; } const poke = q ? Math.sin(Math.PI * clamp(this.touchT / 0.7)) : 0;
@@ -354,7 +355,7 @@ export class Game {
     }
     if (play && this.tool === 'abanico') {
       const F = Y.fan; F.visible = true; const ph = (this.time * 2.7 + 0.02 * Math.sin(this.time * 5.3)) % 1, w = this.down ? (ph < 0.4 ? Math.cos((ph / 0.4) * Math.PI) : -Math.cos(((ph - 0.4) / 0.6) * Math.PI)) : 0; F.position.set(x, 1.07, z + 0.20); F.rotation.set(-0.6 + w * 0.5, 0, w * 0.15); H.hold(F, GRIPS.abanico, cam);
-      if (this.down) { this.blowAcc += dt; if (this.blowAcc > 0.12) { this.blowAcc = 0; this.sim.send({ t: 'blow', x, z, strength: 0.8 }); this.act('blow'); this.audio?.play('soplar', x, 0.95, z, 0.7); if (this.v.time.value * 7 % 1 < 0.6) this.v.vfx.spark(x, 0.85, z, 2, 0.7); } }
+      if (this.down) { this.blowAcc += dt; if (this.blowAcc > 0.12) { this.blowAcc = 0; this.sim.send({ t: 'blow', x, z, strength: 0.8 }); this.v.yard.pile?.nudge(x, z, 0, -0.008); this.act('blow'); this.audio?.play('soplar', x, 0.95, z, 0.7); if (this.v.time.value * 7 % 1 < 0.6) this.v.vfx.spark(x, 0.85, z, 2, 0.7); } }
     }
     if (play && this.tool === 'cuchillo' && this.view3 === 'tabla') { const K = Y.knife; const cc = this.last; if (this.cutT >= 0 && this.cutT < 1.05 && cc.cutX !== null) { const u = clamp(this.cutT / 0.95), pull = Math.sin(u * Math.PI * 4) * 0.045, top = this.floorOf(cc) + cc.spec.thickness; K.position.set(cc.sx.x + cc.cutX * cc.shrink, top + 0.012 - (cc.spec.thickness + 0.004) * smooth(0, 1, u), cc.sz.x + 0.115 + pull); K.rotation.set(0, Math.PI / 2, -0.10 + 0.05 * Math.cos(u * Math.PI * 4), 'YXZ'); } else if (this.rig.shot !== 'corte') { K.position.set(x, BOARD.y + 0.075, z + 0.10); K.rotation.set(0, Math.PI / 2, 0.22, 'YXZ'); } if (this.rig.shot !== 'corte' || (this.cutT >= 0 && this.cutT < 1.05)) H.hold(K, GRIPS.cuchillo, cam); }
     if (this.handT >= 0) {

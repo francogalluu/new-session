@@ -27,6 +27,7 @@ const REST: readonly Wish[] = [
   W('chimi', 'El tío Rubén', 'Para el chimi: ajo, perejil, orégano, ají y vinagre.', (b) => has(b, 'ajo', 'perejil', 'oregano', 'aji', 'vinagre'), 'Dejame a mí el chimi. No, dejame.', 'Chimi de frasco... o de memoria.'),
   W('vino', 'El viejo', 'Un tinto. Uno honesto.', (b) => has(b, 'vino'), 'Honesto. Como el que lo compró.', 'Agua, entonces. Está bien. Agua.'),
   W('matambre', 'La abuela', 'Un matambrito, que los dientes ya son prestados.', (b) => kind(b, 'matambre') >= 1, 'Blandito. Qué ricura.', 'Sin matambre. Bueno, mojo el pan.'),
+  W('bife', 'El tío Rubén', 'Un bife con hueso, de dos dedos. El hueso me lo guardan a mí.', (b) => kind(b, 'bife') >= 1, 'Ese bife lo elegiste con mi ojo. Se nota.', 'Sin bife. Me voy a tener que conformar con opinar.'),
 ];
 /** What nobody writes down because it is obvious, and everybody forgets. */
 export type Basic = 'carne' | 'fuego' | 'sal' | 'pan';

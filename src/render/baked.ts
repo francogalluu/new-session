@@ -10,9 +10,9 @@ export interface Baked { geo: THREE.BufferGeometry; color: THREE.Texture; normal
 const tex = (url: string, srgb: boolean): Promise<THREE.Texture> => new Promise((ok, fail) => new THREE.TextureLoader().load(url, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; ok(t); }, undefined, fail));
 
 /** Loads `models/<name>.bin` and its maps, next to the page. Rejects if any file is missing, so callers can fall back to their procedural version. */
-export async function loadBaked(name: string): Promise<Baked> {
+export async function loadBaked(name: string, normalExt: 'png' | 'jpg' = 'png'): Promise<Baked> {
   const base = `${import.meta.env.BASE_URL}models/${name}`;
-  const [buf, color, normal, ao] = await Promise.all([fetch(`${base}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}.bin ${r.status}`); return r.arrayBuffer(); }), tex(`${base}_color.jpg`, true), tex(`${base}_normal.png`, false), tex(`${base}_ao.jpg`, false)]);
+  const [buf, color, normal, ao] = await Promise.all([fetch(`${base}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}.bin ${r.status}`); return r.arrayBuffer(); }), tex(`${base}_color.jpg`, true), tex(`${base}_normal.${normalExt}`, false), tex(`${base}_ao.jpg`, false)]);
   const [nv, ni] = new Uint32Array(buf, 0, 2) as unknown as [number, number]; let o = 8;
   const f32 = (n: number): Float32Array => { const a = new Float32Array(buf, o, n); o += n * 4; return a; };
   const P = f32(nv * 3), Nn = f32(nv * 3), U = f32(nv * 2), I = new Uint16Array(buf, o, ni);
@@ -28,6 +28,6 @@ export function rawMeatInputs(b: Baked): { color: N; rough: N; normalW: N; ao: N
   const two = (s: Scan): N => mix(texture(s.c, at(s)), texture(s.c, at(s).mul(vec2(0.71, 0.77)).add(vec2(0.47, 0.29))), 0.5);
   const rat = (s: Scan): N => { const r = two(s).rgb.div(vec3(s.mean.x, s.mean.y, s.mean.z)), l = r.dot(lum); return mix(vec3(l, l, l), r, 0.5).clamp(0.3, 2.6); };
   const d = mix(rat(S.fibra), rat(S.grasa), fat), nd = mix(texture(S.fibra.n, at(S.fibra)).xy, texture(S.grasa.n, at(S.grasa)).xy, fat).mul(2).sub(1).mul(0.55);
-  const c = c0.mul(mix(vec3(1, 1, 1), d, 0.6)), n = n0.add(vec3(nd.x, nd.y.negate(), 0).mul(n0.z.abs())).normalize();
+  const blot = smoothstep(0.30, 0.75, two(S.membrana).r).mul(0.22), c = c0.mul(mix(vec3(1, 1, 1), d.mul(float(1).sub(blot)), 0.8)), n = n0.add(vec3(nd.x, nd.y.negate(), 0).mul(n0.z.abs())).normalize();
   return { color: c.mul(mix(float(0.8), 1, ao)), rough: mix(float(0.34), 0.55, fat).sub(smoothstep(1.3, 2.0, d.dot(lum)).mul(0.12)), normalW: modelNormalMatrix.mul(n).normalize(), ao };
 }
