@@ -142,8 +142,9 @@ export function toRms(o: Float32Array, v: number): Float32Array {
 export function drive(o: Float32Array, g: number): void { for (let i = 0; i < o.length; i++) { const x = o[i]! * g; o[i] = x / Math.sqrt(1 + x * x); } }
 /** One feed-forward reflection, in place. */
 export function echo(o: Float32Array, k: number, g: number): void { for (let i = o.length - 1; i >= k; i--) o[i]! += o[i - k]! * g; }
-/** Peak-normalise a one-shot and guarantee silent ends. */
+/** Peak-normalise a one-shot, take out what is below 20 Hz (it moves no air and eats headroom) and guarantee silent ends. */
 export function finish(o: Float32Array, sr: number, peak = 0.9): Float32Array {
+  const a = 1 - 125.7 / sr; for (let i = 0, x = 0, y = 0; i < o.length; i++) { const v = o[i]!; y = a * (y + v - x); x = v; o[i] = y; }
   const fo = Math.min(o.length >> 2, Math.floor(sr * 0.012)), n = o.length;
   for (let i = 0; i < fo; i++) o[n - 1 - i]! *= i / fo;
   for (let i = 0; i < 12; i++) o[i]! *= i / 12;

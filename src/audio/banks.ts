@@ -132,8 +132,8 @@ export function gota(r: Rng, sr: number): Float32Array {
   }
   const h = white(r, sr, d * 4, (t) => Math.min(1, t / 0.0015) * Math.exp(-t / (d * 0.7)));
   biquad(h, sr, 'hp', 3200, 0.7); mix(o, h, 0.16);
-  snap(o, sr, r, 0.001, 0.0005, 0.6); bubble(o, sr, 0.001, r.range(260, 480), 0.4, 0.006, 0.4);
-  return finish(o, sr);
+  snap(o, sr, r, 0.001, 0.0005, 0.6); bubble(o, sr, 0.001, r.range(320, 560), 0.4, 0.005, 0.16);
+  return finish(biquad(o, sr, 'hp', 260, 0.7), sr);
 }
 /** Cold wet meat meeting hot iron: grain burst over steam, 3 s, density and brightness falling. */
 export function chirrido(r: Rng, sr: number): Float32Array {

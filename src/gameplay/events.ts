@@ -52,7 +52,7 @@ export class EventDirector {
   private say(S: Stage, who: CharacterId, text: string): void { S.hud.say({ who: NAMES[who], text, interrupt: true }); }
 
   // ---- a sausage starts to roll toward the edge
-  private beginRoll(S: Stage): void { const l = this.rollers(S); this.target = l.reduce((a, c) => (c.sz.x > a.sz.x ? c : a)); S.note(`¡Se va rodando ${the(this.target.kind)}! Agarra${lo(this.target.kind)} con la pinza.`); }
+  private beginRoll(S: Stage): void { const l = this.rollers(S); this.target = l.reduce((a, c) => (c.sz.x > a.sz.x ? c : a)); S.note(`¡Se va rodando ${the(this.target.kind)}! Agarra${lo(this.target.kind)} con la pinza.`); S.audio?.play('rodar', this.target.sx.x, S.grillY, this.target.sz.x, 1); }
   private rueda(dt: number, S: Stage): void {
     const c = this.target!; if (S.held === c) { this.say(S, 'tincho', 'Uf. Ese era el mío.'); return this.end(); } if (c.pose.place !== 'parrilla') return this.end();
     // it wobbles first, then goes; about four seconds from the first wobble to the grass
@@ -61,7 +61,7 @@ export class EventDirector {
     if (c.pose.z > edge) { this.losses++; this.lastLost = true; S.lose(c, 'pancho'); this.end(); }
   }
   // ---- wind turns the smoke round into the cook's face
-  private beginSmoke(S: Stage): void { S.audio?.play('soplar', 0, 1.2, 0.2, 1); this.say(S, 'ruben', 'Te sigue porque sos feo. Es científico.'); }
+  private beginSmoke(S: Stage): void { S.audio?.play('rafaga', 0, 1.2, 0.2, 1); this.say(S, 'ruben', 'Te sigue porque sos feo. Es científico.'); }
   private humo(dt: number, S: Stage): void {
     const cam = S.view.camera.position, k = Math.sin(Math.PI * clamp(this.t / 7)); this.puffT -= dt; if (this.puffT < 0) { this.puffT = 0.07; const x = cam.x + this.rng.gauss() * 0.22, y = cam.y - 0.30 + this.rng.gauss() * 0.10, z = cam.z - 0.42 + this.rng.gauss() * 0.10; S.view.vfx.puff(x, y, z, 0.34 * k, 0.16, 0.18, 0.1); }
     S.view.post.sting.value = Math.max(S.view.post.sting.value, 0.10 * k); if (this.t > 7) { this.end(); }
@@ -73,7 +73,7 @@ export class EventDirector {
     if (this.t > T) { S.rain(0); this.say(S, 'viejo', 'Paró. Ni se mojó el fuego, mirá.'); this.end(); }
   }
   // ---- somebody "just tasting" from the board
-  private beginGrab(S: Stage): void { const l = this.tasty(S); this.target = l[this.rng.int(l.length)]!; S.note('Alguien anda cerca de la tabla. Pegá una mirada (E).'); S.audio?.play('click'); }
+  private beginGrab(S: Stage): void { const l = this.tasty(S); this.target = l[this.rng.int(l.length)]!; S.note('Alguien anda cerca de la tabla. Pegá una mirada (E).'); S.audio?.play('robo'); }
   private manoteo(_dt: number, S: Stage): void {
     const c = this.target!; if (c.pose.place !== 'tabla' || S.held === c) return this.end();
     if (S.tableView) { this.say(S, 'tincho', 'Estaba controlando la calidad. Pasó el control.'); return this.end(); }
@@ -95,7 +95,7 @@ export class EventDirector {
     if (this.t > 4.2) { this.end(); }
   }
   private bang(S: Stage, sp: number): void {
-    const first = !this.hits++; S.rig.kick(0.10); S.rig.shake = Math.max(S.rig.shake, clamp(sp / 5)); S.audio?.play('apoyar', this.p.x, S.grillY, this.p.z, 1); S.view.vfx.spark(this.p.x, FIREBOX.floorY + 0.1, this.p.z, first ? 60 : 14, 1.2);
+    const first = !this.hits++; S.rig.kick(0.10); S.rig.shake = Math.max(S.rig.shake, clamp(sp / 5)); S.audio?.play('pelotazo', this.p.x, S.grillY, this.p.z, clamp(sp / 4)); S.view.vfx.spark(this.p.x, FIREBOX.floorY + 0.1, this.p.z, first ? 60 : 14, 1.2);
     for (const c of S.cuts) if (c.pose.place === 'parrilla' && c.flipT < 0 && c !== S.held) { const d = Math.hypot(c.sx.x - this.p.x, c.sz.x - this.p.z), k = clamp(1.2 - d * 1.6) * clamp(sp / 4); if (k <= 0) continue; c.lift.v += 0.9 * k; c.slapped = false; c.squash.v += 3 * k; if (first) { c.pose.yaw += (this.rng.next() - 0.5) * 0.7 * k; S.nudge(c); } }
     if (first) this.say(S, 'primo', this.rng.next() < 0.5 ? '¡Perdón! ¡Fue al ángulo!' : 'Le dio sabor. A pelota, pero sabor.'); 
   }

@@ -15,7 +15,7 @@ export const NO_MEMORY: ShopMemory = { visits: 0, last: [], forgot: [], debt: 0 
 
 /** Names of the sound hooks passed to `sfx`. */
 export type ShopSfx = 'paso' | 'cuchillo' | 'sierra' | 'golpe_tabla' | 'balanza' | 'papel' | 'agarrar' | 'dejar' | 'bolsa' | 'plata' | 'cortina' | 'timbre' | 'gato' | 'radio' | 'ventilador' | 'heladera' | 'murmullo' | 'tiza';
-export type SfxFn = (name: ShopSfx, x: number, y: number, z: number, gain: number) => void;
+export type SfxFn = (name: ShopSfx, x: number, y: number, z: number, gain: number, /** what is being said, for 'murmullo' */ text?: string) => void;
 
 /** $ 12.350 */
 export const pesos = (n: number): string => '$ ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');

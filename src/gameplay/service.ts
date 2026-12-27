@@ -87,7 +87,7 @@ export class Service {
   update(dt: number, mx: number, my: number): void {
     this.t += dt; const B = this.v.yard.board;
     if (this.state === 'lleva') {
-      this.speed += ((this.walk && this.t > 1 ? 0.30 : 0) - this.speed) * (1 - Math.exp(-dt * 3)); this.k = Math.min(1, this.k + this.speed * dt); this.rig.path(PATH, this.k); this.v.sunOn(this.k > 0.4);
+      this.speed += ((this.walk && this.t > 1 ? 0.30 : 0) - this.speed) * (1 - Math.exp(-dt * 3)); const k0 = this.t * 3.1; if (this.speed > 0.08 && Math.floor(k0 / Math.PI) !== Math.floor((k0 - dt * 3.1) / Math.PI)) this.audio?.play('pasto', this.at.x, 0, this.at.z, 0.8); this.k = Math.min(1, this.k + this.speed * dt); this.rig.path(PATH, this.k); this.v.sunOn(this.k > 0.4);
       // each step tips the board a little; the mouse is the wrist that corrects it
       const w = this.speed / 0.30, n = (a: number) => (fbm3(this.t * 0.8, a, 0, 3, 41) - 0.5) * 2; this.roll.to(n(1) * 0.34 * w + 0.03 * Math.sin(this.t * 6.2) * w - mx * 0.20, dt); this.pitch.to(n(7) * 0.22 * w - my * 0.14 - 0.03, dt);
       this.v.camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); this.yaw = Math.atan2(-_f.x, -_f.z); const up = clamp((this.t - 0.6) / 0.8), e = up * up * (3 - 2 * up); _v.copy(this.v.camera.position).addScaledVector(_f, 0.50); _v.y -= 0.40 + Math.abs(Math.sin(this.t * 3.1)) * 0.006 * w; this.at.lerpVectors(_r.set(T0.x, T0.y, T0.z), _v, e);
@@ -110,20 +110,20 @@ export class Service {
     s.x += s.vx * dt * 0.5; s.z += s.vz * dt * 0.5; if (Math.abs(s.x) > BOARD.w / 2 + c.spec.length * 0.12 || Math.abs(s.z) > BOARD.d / 2 + c.spec.width * 0.12) { s.gone = 0.001; s.vx += Math.sign(s.x) * 0.2; }
   }
   private drop(c: Cut): void {
-    this.lost++; c.view.group.visible = false; const p = this.left.find((q) => q.from.includes(c)); if (p) { p.left = INFO[c.kind].beef ? 0 : p.left - 1; if (INFO[c.kind].beef) for (const q of this.left) if (q.from.includes(c)) q.left = 0; }
+    this.lost++; this.audio?.play('ladrido', this.at.x, 0.4, this.at.z, 0.9); c.view.group.visible = false; const p = this.left.find((q) => q.from.includes(c)); if (p) { p.left = INFO[c.kind].beef ? 0 : p.left - 1; if (INFO[c.kind].beef) for (const q of this.left) if (q.from.includes(c)) q.left = 0; }
     this.hud.hint(null); this.hud.hint(`Se fue ${the(c.kind)} al pasto. Pancho ya lo tiene resuelto.`); this.hud.say({ who: NAMES.tincho, text: c.kind === 'chorizo' ? '¿Ese chorizo se cayó? No vi nada. Servilo igual.' : 'Yo no vi nada. Pancho tampoco.', interrupt: true });
   }
   private asked(q: Guest): string { const has = this.left.some((p) => p.left > 0 && q.likes.includes(p.kind)); return has ? q.asks[this.rng.int(q.asks.length)]! : q.any; }
   private next(): void {
     this.i++; const q = this.queue[this.i], L = this.left.filter((p) => p.left > 0); this.speaking = q?.id ?? null;
     if (!q || !L.length) { this.state = 'listo'; this.hud.order(null); return; }
-    this.opts = L.slice(0, 9); this.hud.order({ who: NAMES[q.id], text: this.asked(q), options: this.opts.map((p) => ({ id: p.key, label: cap(INFO[p.kind].name) + (p.zone ? ` ${p.zone}` : ''), sub: p.point ? WORD[p.point][INFO[p.kind].art === 'el' ? 0 : 1] : p.score > 7 ? g(p.kind, 'bien dorado', 'bien dorada') : p.score > 5 ? 'pasable' : 'con historia', left: p.left })) });
+    this.opts = L.slice(0, 9); const ask = this.asked(q); this.audio?.mumble(q.id, ask); this.hud.order({ who: NAMES[q.id], text: ask, options: this.opts.map((p) => ({ id: p.key, label: cap(INFO[p.kind].name) + (p.zone ? ` ${p.zone}` : ''), sub: p.point ? WORD[p.point][INFO[p.kind].art === 'el' ? 0 : 1] : p.score > 7 ? g(p.kind, 'bien dorado', 'bien dorada') : p.score > 5 ? 'pasable' : 'con historia', left: p.left })) });
   }
   give(key: string): void {
     const p = this.opts.find((o) => o.key === key), q = this.queue[this.i]; if (!p || !q || this.state !== 'sirve') return;
     this.opts = []; p.left--; let s = rate(q.id, p); const big = INFO[p.kind].beef && this.i < 2 && this.left.some((o) => o.left > 0 && (o.kind === 'chorizo' || o.kind === 'morcilla')); if (big) s = Math.max(0, s - 0.6);
     const tier = s >= 7.6 ? 2 : s >= 5 ? 1 : 0, text = big && tier > 0 ? 'Pará, pará. Primero los choris, después la carne. Hay un orden.' : SAY[q.id][tier][this.rng.int(2)]!; this.served.push({ who: q.id, name: NAMES[q.id], score: s, text }); this.plates[q.id] = 1; this.hud.order(null); this.hud.say({ who: big && tier > 0 ? NAMES.viejo : NAMES[q.id], text, interrupt: true });
-    this.plate(q.id, p); this.audio?.play('tenazas', TABLE.x, TABLE.y, TABLE.z, 0.5); this.wait = 2.3; void this.lost;
+    this.plate(q.id, p); this.audio?.play('plato', TABLE.x, TABLE.y, TABLE.z, 0.7); this.wait = 2.3; void this.lost;
   }
   /** A slab with its crust and its colour inside, or the sausage itself, on that person's plate. */
   private plate(who: CharacterId, p: Portion): void {

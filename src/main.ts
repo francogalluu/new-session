@@ -32,13 +32,13 @@ const hearth: { lit?: boolean; fuel?: FuelLoad } = P.has('prendido') ? {} : { li
 /** What Cacho remembers between Sundays. */
 const NOTEBOOK = 'asador.cacho', remembered = (): ShopMemory => { try { return { ...NO_MEMORY, ...(JSON.parse(read(NOTEBOOK) ?? '{}') as Partial<ShopMemory>) }; } catch { return NO_MEMORY; } };
 /** Sounds of the shop that go by another name in the engine. The rest share the name; what has none stays silent. */
-const SHOP_SOUND: Partial<Record<ShopSfx, [OneShot, number]>> = { golpe_tabla: ['leno', 0.5], agarrar: ['apoyar', 0.35], dejar: ['apoyar', 0.6], tiza: ['sal', 0.5], ...Object.fromEntries((['cuchillo', 'timbre', 'cortina', 'papel', 'bolsa', 'sierra', 'balanza', 'plata', 'gato', 'paso'] as const).map((k) => [k, [k, 1]])) };
+const SHOP_SOUND: Partial<Record<ShopSfx, [OneShot, number]>> = { golpe_tabla: ['leno', 0.5], agarrar: ['apoyar', 0.35], dejar: ['apoyar', 0.6], tiza: ['papel', 0.35], ...Object.fromEntries((['cuchillo', 'timbre', 'cortina', 'papel', 'bolsa', 'sierra', 'balanza', 'plata', 'gato', 'paso'] as const).map((k) => [k, [k, 1]])) };
 
 async function boot(): Promise<void> {
   let pieces = order();
   let game: Game | null = null, audio: AudioEngine | null = null, view: View, sim: SimClient, snap: Snapshot;
   const hud = new Hud(ui, {
-    onPlay: (direct) => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (!game) return; game.audio = audio; if (!direct) void visit(); else if (stale) void restart(null); else game.start(); },
+    onPlay: (direct) => { audio ??= AudioEngine.live(); void audio?.resume(); audio?.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); if (!game) return; game.audio = audio; if (!direct) void visit(); else if (stale) void restart(null); else game.start(); },
     onTool: (t) => game?.setTool(t), onView: (v) => game?.setView(v),
     onPause: (p) => { if (game) { game.paused = p; hud.pause(p); audio?.setMuted(p); } }, onSpeed: (x) => game?.setSpeed(x), onRestart: (shop) => { void (shop ? visit() : restart()); },
     onSetting: (k, v) => { if (k === 'volumen') audio?.setVolume(+v > 1 ? +v / 100 : +v); if (k === 'sensibilidad' && game) game.rig.sens = +v > 3 ? +v / 50 : +v; if (k === 'calidad') { scaleMax = SCALE[v as Quality]; scale = Math.min(scale, scaleMax); resize(); } },
@@ -55,7 +55,7 @@ async function boot(): Promise<void> {
   const restart = async (bought: Purchase | null = lastBuy): Promise<void> => {
     if (!game) return; if (!fixed && !capture && !bought) seed = 1 + Math.floor(Math.random() * 9999); lastBuy = bought;
     game.dispose(); game.paused = true; pieces = bought?.pieces.length ? bought.pieces : order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...hearth, ...(bought ? { lit: false, fuel: bought.fuel } : {}) });
-    const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, ...table()); stale = false; game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); game.start(); game.rig.snap();
+    const s = await sim.step(0); s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, ...table()); stale = false; game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setRoom('patio'); audio?.setMuted(false); game.start(); game.rig.snap();
     if (bought && !bought.pieces.length) game.note('Volviste sin carne. Por suerte tu suegro trajo la suya, y lo va a contar toda la vida.');
     else if (bought && !bought.extras.sal) game.note('Te olvidaste la sal. Te prestó la vecina, y ya lo sabe todo el barrio.');
   };
@@ -66,14 +66,14 @@ async function boot(): Promise<void> {
     try {
       const why = 'Don Cacho está levantando la persiana...', memory = { ...remembered(), fame: career.fame }; hud.loading(0, why); await new Promise((r) => setTimeout(r, 30));
       if (shopView) shopView.restock(seed); else shopView = await ShopView.create(view.renderer, view.mats, quality, { seed, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests, onProgress: (p) => hud.loading(p, why) });
-      resize(); hud.hidden(true); audio?.setMuted(false);
-      shop = new ShopGame(shopView, ui, (n, x, y, z, g) => { const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests }); shop.bind(canvas);
+      resize(); hud.hidden(true); audio?.setRoom('tienda'); audio?.setMuted(false);
+      shop = new ShopGame(shopView, ui, (n, x, y, z, g, text) => { if (text) audio?.mumble('cacho', text, undefined, [x, y, z]); const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests }); shop.bind(canvas);
       const buy = await shop.done, m = shop.memory(); write(NOTEBOOK, m);
       hud.loading(0.9, 'Volviendo a casa con la bolsa...'); hud.hidden(false); shop.dispose(); shop = null; await new Promise((r) => setTimeout(r, 30));
       await restart(buy); return buy;
     } finally { visiting = false; }
   };
-  let resize = (): void => {}; hud.loading(0);
+  let resize = (): void => {}; hud.loading(0); AudioEngine.prepare();
   const SCALE: Record<Quality, number> = { alta: 1.25, media: 1, baja: 0.75 }, quality = (P.get('calidad') ?? hud.settings.calidad) as Quality;
   let scaleMax = capture ? 1 : SCALE[quality], scale = Math.min(scaleMax, Math.max(0.5, capture ? 1 : devicePixelRatio));
   const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, preset === 'inicio' ? { pieces, ...hearth } : { pieces });

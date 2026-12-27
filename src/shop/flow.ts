@@ -35,9 +35,9 @@ const and = (l: string[]): string => (l.length < 2 ? l.join('') : l.slice(0, -1)
 export class ShopFlow {
   readonly done: Promise<Purchase>; private finish!: (p: Purchase) => void;
   hit: Hit | null = null; talking = false; paid = false; left = false; private voice: { s: Said; t: number }[] = []; private speaking = 0; private ticketT = 0; private looked = new Set<number>(); private stare = 0; private pats = 0; private time = 0;
-  constructor(readonly core: ShopCore, private stage: Stage, private panel: Panel, private sfx: (n: ShopSfx, x: number, y: number, z: number, g: number) => void = () => {}) { this.done = new Promise((r) => (this.finish = r)); }
+  constructor(readonly core: ShopCore, private stage: Stage, private panel: Panel, private sfx: (n: ShopSfx, x: number, y: number, z: number, g: number, text?: string) => void = () => {}) { this.done = new Promise((r) => (this.finish = r)); }
   start(): void { this.snd('cortina', -2.9, 1.2, 0, 0.8); this.snd('timbre', -2.7, 2.2, 0, 0.5); this.snd('heladera', 0, 0.6, -0.7, 0.4); this.snd('ventilador', -0.1, 2.6, -2.4, 0.3); this.snd('radio', 2.1, 2.1, -2.6, 0.4); this.snd('murmullo', -4, 1.4, 0, 0.3); this.say(this.core.greet()); this.refresh(); }
-  private snd(n: ShopSfx, x: number, y: number, z: number, g: number): void { this.sfx(n, AT + x, y, z, g); }
+  private snd(n: ShopSfx, x: number, y: number, z: number, g: number, text?: string): void { this.sfx(n, AT + x, y, z, g, text); }
   /** Newer lines push out what has not been said yet, so he never lags behind the player. */
   private say(l: Said[]): void { if (!l.length) return; if (this.voice.length > 1) this.voice.length = 1; for (const s of l) this.voice.push({ s, t: 1.5 + s.text.length * 0.045 }); }
 
@@ -119,7 +119,7 @@ export class ShopFlow {
   refresh(): void { const b = this.core.basket, h = this.hint(); this.panel.state({ hint: h.text, urge: h.urge, spent: pesos(b.spent), left: pesos(b.left), fiado: b.fiado > 0 ? pesos(b.fiado) : '', low: b.left < 6000, items: b.size, station: this.stage.station, list: this.rows(), bag: this.bagRows(), ready: !missing(b).length }); }
   update(dt: number): void {
     this.time += dt; if (this.speaking > 0) { this.speaking -= dt; if (this.speaking <= 0) this.panel.say(null); }
-    if (this.speaking <= 0 && this.voice.length) { const v = this.voice.shift()!; this.speaking = v.t; this.panel.say(v.s); if (v.s.who === 'Don Cacho') this.stage.speak(Math.min(v.t - 0.6, v.s.text.length * 0.055)); }
+    if (this.speaking <= 0 && this.voice.length) { const v = this.voice.shift()!; this.speaking = v.t; this.panel.say(v.s); if (v.s.who === 'Don Cacho') this.snd('murmullo', 0, 1.6, -1.4, 1, v.s.text); if (v.s.who === 'Don Cacho') this.stage.speak(Math.min(v.t - 0.6, v.s.text.length * 0.055)); }
     if (this.ticketT > 0) { this.ticketT -= dt; if (this.ticketT <= 0) this.panel.ticket(null); }
     // stare at a piece long enough and Cacho has something to say about it
     if (this.hit?.t === 'pieza' && this.speaking <= 0 && !this.voice.length) { this.stare += dt; if (this.stare > 1.6 && !this.looked.has(this.hit.id)) { this.looked.add(this.hit.id); const o = this.offer(this.hit.id), l = o && this.core.look(o); if (l) this.say([l]); } }

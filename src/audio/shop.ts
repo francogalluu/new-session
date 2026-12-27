@@ -29,7 +29,7 @@ export function bolsa(r: Rng, sr: number): Float32Array {
 }
 /** Hand saw through a rib: long forward strokes, short dull returns. */
 export function sierra(r: Rng, sr: number): Float32Array {
-  const o = buf(sr, 1.7); for (let s = 0; s < 4; s++) { const t0 = 0.02 + s * 0.4, d = 0.24, n = 58;
+  const o = buf(sr, 1.85); for (let s = 0; s < 4; s++) { const t0 = 0.02 + s * 0.4, d = 0.24, n = 58;
     for (let k = 0; k < n; k++) { const x = k / n, t = t0 + x * d, a = Math.sin(Math.PI * x) * heavy(r, 0.4) * 0.4; strike(o, sr, r, t, [[640, 0.005, 0.5], [1450, 0.004, 0.8], [2900, 0.003, 0.6]], a, 0.06); snap(o, sr, r, t, 0.0010, a * 0.5, 0.6); }
     const b = white(r, sr, 0.13, pts([0, 0], [0.05, 1], [0.13, 0])); biquad(b, sr, 'bp', 1100, 0.7); mix(o, b, 0.12, Math.floor((t0 + 0.25) * sr)); }
   strike(o, sr, r, 1.62, [[230, 0.02, 0.8], [510, 0.012, 0.5]], 0.6); return finish(o, sr);
