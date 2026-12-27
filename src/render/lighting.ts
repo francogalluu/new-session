@@ -101,6 +101,8 @@ export function leafGobo(tile: THREE.Texture, time: N): N {
   const n1 = texture(tile, q.mul(0.21).add(sway.mul(0.4)).add(vec2(0.13, 0.41))).level(3).r;
   const n2 = texture(tile, q.mul(0.62).add(sway)).level(2.6).g;
   const m = smoothstep(0.31, 0.50, n1.mul(0.75).add(n2.mul(0.35)));
-  return mix(float(0.16), 1, m);
+  // the neighbour's wall (x = 9.42, 2.2 m high) keeps the sun off the far end of the garden
+  const wall = smoothstep(-0.16, 0.16, float(9.42).sub(p.x).sub(float(2.2).sub(p.y).max(0).mul(SUN_DIR.x / SUN_DIR.y))).max(smoothstep(2.12, 2.24, p.y));
+  return mix(float(0.16), 1, m).mul(wall);
 }
 void vec4;

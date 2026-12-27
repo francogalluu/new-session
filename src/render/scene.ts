@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { tsl, type N } from './tsl';
 import { BOARD, BRASERO, FIREBOX, GRILL, TABLE, TRAY } from '../config/layout';
 import type { FireSnap } from '../shared/protocol';
-import { hedge, layTable } from './table'; import { prop } from './props'; import { CHAIRS } from './people/cast';
+import { hedge, layTable } from './table'; import { choppingBoard, clutter, greenery, lawn, loadSky, neighbours, photoSky, yardWalls, type Greenery } from './yardprops'; import { prop } from './props'; import { CHAIRS } from './people/cast';
 import { circle, merge, rbox, sweep, v3, vChannel, charcoal, brickGeometry, grassTuft } from './geo';
 import type { Materials } from './materials';
 import { Firewood } from './wood';
@@ -160,7 +160,13 @@ export class Backyard {
   /** Swap a few procedural props for scanned ones (Poly Haven, CC0); whatever fails to load stays as it was. */
   async dress(): Promise<void> {
     await Promise.all([
-      prop('plastic_monobloc_chair_01').then((ch) => { for (const c of this.chairs) { for (const k of [...c.children]) k.visible = false; const o = ch.clone(true); o.rotation.y = Math.PI; c.add(o); } }),
+      prop('silla_plastica.glb').then((ch) => { for (const c of this.chairs) { for (const k of [...c.children]) k.visible = false; const o = ch.clone(true); o.rotation.y = Math.PI; c.add(o); } }),
+      loadSky(),
+      lawn(this.mats).then((mt) => { this.ground.material = mt; }),
+      yardWalls(this.mats).then(async (W) => { this.walls[0]!.material = W.back; this.walls[1]!.material = W.side; this.gardenRoot.add(await neighbours(this.mats, W)); }),
+      greenery(this.mats, { time: this.time, wind: this.wind, quality: this.quality, canes: this.canes, santaRita: this.santaRita }).then((g) => { this.gardenRoot.add(g); }, (e) => { this.paperGarden(); throw e; }),
+      clutter(this.mats, this.time, this.wind).then((g) => { this.gardenRoot.add(g); }),
+      choppingBoard(BOARD.w, 0.03, BOARD.d).then((b) => { if (!b || !this.board) return; this.board.geometry = b.geometry; this.board.material = b.material; }),
       prop('wine_bordeaux.glb').then((g) => { const b = g.getObjectByName('wine_bottles_01_bordeaux')?.clone(true) ?? g.clone(true); b.position.set(0, 0, 0); const v = this.root.getObjectByName('vino'); if (!b || !v) return; v.visible = false; b.position.copy(v.position); b.rotation.y = 2.2; b.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshPhysicalMaterial).clone(); const nm = mt.name.replace('wine_bottles_01_', ''); if (nm.startsWith('glass')) { mt.color.setRGB(0.03, 0.10, 0.04); mt.opacity = 0.93; } else if (nm.startsWith('wine')) { mt.color.setRGB(0.12, 0.0, 0.02); mt.opacity = 1; mt.transparent = false; mt.depthWrite = true; } m.material = mt; }); v.parent!.add(b);   /* a dark green bottle of red, like the one it replaces */ }),
     ].map((p) => p.catch((e) => console.warn('prop', e))));
   }
@@ -294,14 +300,10 @@ export class Backyard {
     };
     grow(foot, v3(r.gauss() * 0.05, 1, r.gauss() * 0.05), trunk, girth, 0); return merge(parts);
   }
-  private garden(quality: number): void {
-    const m = this.mats, g = new THREE.Group(), r = new Rng(77), t = m.noise.tile;
-    g.add(mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), this.turf(), 0, 0, 0, false));
-    this.patio(g, quality);
-    // garden wall: whitewashed, exposed bricks on top
-    const wall = m.world(m.tex.plaster, 2, (s) => ({ color: mix(s.color.mul(0.95), vec3(0.17, 0.16, 0.09), smoothstep(0.55, 0.0, s.p.y.add(texture(t, s.p.xy.mul(0.4)).r.sub(0.5).mul(0.7))).mul(0.6)), embers: false }));
-    g.add(mesh(new THREE.BoxGeometry(16, 2.15, 0.16), wall, 4.2, 1.07, -5.6)); g.add(mesh(new THREE.BoxGeometry(0.16, 2.15, 16), wall, 9.5, 1.07, 0)); const cope: { p: THREE.Vector3; r: [number, number, number] }[] = []; for (let x = -3.5; x < 12; x += 0.245) cope.push({ p: v3(x, 2.18, -5.6), r: [0, r.gauss() * 0.01, r.gauss() * 0.01] }); g.add(inst(rbox(0.235, 0.055, 0.20, 0.006), m.brick(0), cope));
-    // foliage: hedge, tree crown, creeper on the wall; two-sided translucent leaves
+  private gardenRoot!: THREE.Group; private quality = 1; private ground!: THREE.Mesh; private walls: THREE.Mesh[] = []; private canes: Greenery['canes'] = []; private santaRita: Greenery['santaRita'] = [];
+  /** Leaves cut out of the shader, as the yard was before the photographed ones: only if those files do not arrive. */
+  private paperGarden(): void {
+    const m = this.mats, g = this.gardenRoot, r = new Rng(77), quality = this.quality;
     const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -0.28, 0.42, 0.06, 0, 1, 0, 0.28, 0.42, 0.06, 0, 0.45, -0.03], 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0, 0, 0.4, 0.5, 1, 1, 0.4, 0.5, 0.45], 2)); leaf.setIndex([0, 4, 1, 1, 4, 2, 0, 3, 4, 3, 2, 4]); leaf.computeVertexNormals();
     const id = float(instanceIndex), h1 = hash(id), h2 = hash(id.add(77)), S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z), v = cameraPosition.sub(positionWorld).normalize(), trans = pow(dot(v.negate(), S).clamp(0, 1), 3).mul(1.4).add(0.35).mul(abs(dot(normalWorld, S)));
     const base = mix(vec3(0.020, 0.050, 0.010), vec3(0.075, 0.115, 0.020), h1), lm = m.make({ color: base, rough: float(0.42), embers: false, side: THREE.DoubleSide, emissive: mix(vec3(0.10, 0.16, 0.025), vec3(0.34, 0.31, 0.05), h2.mul(h2)).mul(trans).mul(mix(float(0.35), 1.7, h1.mul(h1))) }) as N;
@@ -312,12 +314,24 @@ export class Backyard {
     const LS = Math.pow(quality, -0.35);                                    // fewer leaves on low, so each one a little larger
     const leaves: { p: THREE.Vector3; r: [number, number, number]; s: THREE.Vector3 }[] = [], pinks: typeof leaves = [];
     g.add(hedge(m, leaf, lm, quality, 0.55, 9.4, -5.18));
-    // creeper: canes climb out of the hedge and fork over the plaster, leaves lie flat along them
-    const wood: THREE.BufferGeometry[] = [], cane = (x: number, y: number, dx: number, len: number, lv: number): void => { const path: THREE.Vector3[] = []; let X = x, Y = y, D = dx; for (let i = 0; i <= 14; i++) { path.push(v3(X, Y, -5.508 + 0.006 * r.next())); D += r.gauss() * 0.16 - D * 0.08; X += (D * len) / 14; Y += (len / 14) * (0.75 - 0.35 * Math.abs(D)); if (Y > 2.10) break; for (let j = 0; j < 5.5 * quality; j++) { const k = r.range(0.055, 0.105) * LS * (1 - 0.35 * (i / 14)); leaves.push({ p: v3(X + r.gauss() * 0.055, Y + r.gauss() * 0.05, -5.495 + r.next() * 0.035), r: [0.35 + r.gauss() * 0.25, r.gauss() * 0.4, Math.PI + D + r.gauss() * 0.8], s: v3(k, k, k) }); } if (lv < 2 && i > 2 && r.next() < 0.22) cane(X, Y, D + (r.next() < 0.5 ? -0.8 : 0.8), len * 0.6, lv + 1); } if (path.length > 2) wood.push(sweep(circle(0.006 - lv * 0.0015, 4), path, v3(0, 0.1, 1), () => [1, 1], false)); };
-    for (let i = 0; i < 17; i++) { const x = r.range(-3.2, 9.0); if (fbm3(x * 0.5, 1, 1, 2, 91) > 0.40) cane(x, 0.95, r.gauss() * 0.5, r.range(0.9, 1.7), 0); }
+    const wood: THREE.BufferGeometry[] = []; for (const [X, Y, D] of this.canes) for (let j = 0; j < 5; j++) { const k = r.range(0.055, 0.105) * LS; leaves.push({ p: v3(X + r.gauss() * 0.055, Y + r.gauss() * 0.05, -5.495 + r.next() * 0.035), r: [0.35 + r.gauss() * 0.25, r.gauss() * 0.4, Math.PI + D + r.gauss() * 0.8], s: v3(k, k, k) }); }
     const bunch = (n: number, spread: number, size: number, pink = 0) => (p: THREE.Vector3, out: THREE.Vector3, last: boolean) => { for (let i = 0; i < n * quality * (last ? 1 : 0.5); i++) { const k = size * LS * r.range(0.65, 1.25), a = r.next() * 6.283, d = spread * Math.sqrt(r.next()); (r.next() < pink ? pinks : leaves).push({ p: v3(p.x + Math.cos(a) * d + out.x * spread * 0.4, p.y + r.gauss() * spread * 0.42 - 0.25 * d, p.z + Math.sin(a) * d + out.z * spread * 0.4), r: [1.9 + r.gauss() * 0.5, r.gauss() * 0.4, a + Math.PI / 2 + r.gauss() * 0.5], s: v3(k, k, k) }); } };
     wood.push(this.tree(11, v3(5.9, -0.05, -4.15), 2.15, 1.10, 0.125, 3, bunch(13, 0.20, 0.150))); wood.push(this.tree(12, v3(-0.9, -0.05, -8.2), 2.3, 1.25, 0.14, 2, bunch(34, 0.42, 0.22))); wood.push(this.tree(13, v3(9.9, -0.05, -8.4), 2.4, 1.45, 0.15, 2, bunch(34, 0.46, 0.24))); wood.push(this.tree(14, v3(3.1, 0.3, -5.44), 1.45, 0.75, 0.030, 2, bunch(20, 0.20, 0.12, 0.62)));
     g.add(inst(sprig, lm, leaves)); g.add(inst(sprig, m.make({ color: vec3(0.42, 0.03, 0.14), rough: float(0.6), embers: false, side: THREE.DoubleSide, emissive: vec3(0.55, 0.05, 0.16).mul(trans).mul(1.2) }), pinks));
+    g.add(mesh(merge(wood), m.make({ color: vec3(0.09, 0.07, 0.055), rough: float(0.95), embers: false, spec: false })));
+  }
+  private garden(quality: number): void {
+    const m = this.mats, g = new THREE.Group(), r = new Rng(77), t = m.noise.tile;
+    this.gardenRoot = g; this.quality = quality; this.ground = mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), this.turf(), 0, 0, -8, false); g.add(this.ground);
+    this.patio(g, quality);
+    // garden wall: whitewashed, exposed bricks on top
+    const wall = m.world(m.tex.plaster, 2, (s) => ({ color: mix(s.color.mul(0.95), vec3(0.17, 0.16, 0.09), smoothstep(0.55, 0.0, s.p.y.add(texture(t, s.p.xy.mul(0.4)).r.sub(0.5).mul(0.7))).mul(0.6)), embers: false }));
+    this.walls = [mesh(new THREE.BoxGeometry(16, 2.15, 0.16), wall, 1.6, 1.07, -5.6), mesh(new THREE.BoxGeometry(0.16, 2.15, 16), wall, 9.5, 1.07, 2.4)]; g.add(...this.walls); const cope: { p: THREE.Vector3; r: [number, number, number] }[] = []; for (let x = -6.3; x < 9.4; x += 0.245) cope.push({ p: v3(x, 2.18 + r.gauss() * 0.002, -5.6), r: [r.gauss() * 0.012, r.gauss() * 0.012, r.gauss() * 0.010] }); for (let z = -5.35; z < 9; z += 0.245) cope.push({ p: v3(9.5, 2.18 + r.gauss() * 0.002, z), r: [r.gauss() * 0.012, Math.PI / 2 + r.gauss() * 0.012, r.gauss() * 0.010] }); g.add(inst(rbox(0.235, 0.055, 0.20, 0.006), m.brick(0), cope));
+    // canes of the creeper and of the bougainvillea; their leaves are photographs (yardprops.ts), so only where each bunch hangs is worked out here
+    const id = float(instanceIndex), h1 = hash(id), S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z), v = cameraPosition.sub(positionWorld).normalize();
+    const wood: THREE.BufferGeometry[] = [], cane = (x: number, y: number, dx: number, len: number, lv: number): void => { const path: THREE.Vector3[] = []; let X = x, Y = y, D = dx; for (let i = 0; i <= 14; i++) { path.push(v3(X, Y, -5.508 + 0.006 * r.next())); D += r.gauss() * 0.16 - D * 0.08; X += (D * len) / 14; Y += (len / 14) * (0.75 - 0.35 * Math.abs(D)); if (Y > 2.10) break; if (r.next() < 0.80) this.canes.push([X, Y, D]); if (lv < 2 && i > 2 && r.next() < 0.22) cane(X, Y, D + (r.next() < 0.5 ? -0.8 : 0.8), len * 0.6, lv + 1); } if (path.length > 2) wood.push(sweep(circle(0.006 - lv * 0.0015, 4), path, v3(0, 0.1, 1), () => [1, 1], false)); };
+    for (let i = 0; i < 17; i++) { const x = r.range(1.6, 9.0); if (fbm3(x * 0.5, 1, 1, 2, 91) > 0.40) cane(x, 0.95, r.gauss() * 0.5, r.range(0.9, 1.7), 0); }
+    wood.push(this.tree(14, v3(2.6, 0.3, -5.42), 1.55, 0.80, 0.030, 2, (p, out) => { this.santaRita.push({ p: p.clone(), out: out.clone() }); }));
     const bt2 = texture(t, vec2(positionWorld.x.add(positionWorld.z).mul(3.1), positionWorld.y.mul(0.7))), bark = m.make({ color: mix(vec3(0.030, 0.023, 0.018), vec3(0.185, 0.150, 0.118), smoothstep(0.30, 0.68, bt2.r)).mul(mix(float(0.55), 1, smoothstep(0, 0.12, bt2.b))), rough: float(0.95), embers: false, spec: false }); g.add(mesh(merge(wood), bark));
     // the family table, waiting: cloth, plates, bread, bottle, chairs
     const T = layTable(m, quality); T.position.set(TABLE.x, 0, TABLE.z); T.rotation.y = TABLE.rot;
@@ -329,7 +343,7 @@ export class Backyard {
     const pm = this.fire.pile(), PS = Firewood.shapes(6, 5, 0.42, 0.054, quality > 0.9 ? 12 : 8); PS.forEach((q, k) => g.add(inst(q, pm, pile.filter((_, i) => (i * 7) % 6 === k))));
     // lawn: real blades where the player can see them, over the baked turf
     const blade = grassTuft(9), bt = uv().y, tufts: typeof pile = [], ng = Math.round(15000 * quality); for (let i = 0; i < ng; i++) { const near = r.next() < 0.55, x = near ? r.range(-0.4, 4.6) : r.range(-2.2, 9.3), z = near ? -1.52 - 2.2 * r.next() ** 1.3 : r.next() < 0.7 ? r.range(-5.45, -1.5) : r.range(-1.6, 2.4); if (z > -1.52 && x < 3.72) { i--; continue; } const k = r.range(0.55, 1.25) * (0.65 + 0.7 * fbm3(x * 0.9, z * 0.9, 0, 2, 5)); tufts.push({ p: v3(x, -0.004, z), r: [r.gauss() * 0.12, r.next() * 6.283, r.gauss() * 0.12], s: v3(1, k, 1) }); }
-    const dryB = smoothstep(0.52, 0.80, texture(t, positionWorld.xz.mul(0.21)).r.mul(0.7).add(hash(id.add(9)).mul(0.35))), gm = m.make({ color: mix(vec3(0.012, 0.022, 0.006), mix(mix(vec3(0.060, 0.105, 0.020), vec3(0.115, 0.150, 0.034), h1), vec3(0.25, 0.205, 0.085), dryB.mul(0.55)), smoothstep(0.0, 0.75, bt)), rough: float(0.55), embers: false, side: THREE.DoubleSide, normalW: vec3(0, 1, 0).add(normalWorld.mul(0.45)).normalize(), emissive: vec3(0.13, 0.19, 0.030).mul(pow(dot(v.negate(), S).clamp(0, 1), 2).mul(1.2).add(0.09)).mul(bt) }) as N;
+    const dryB = smoothstep(0.52, 0.80, texture(t, positionWorld.xz.mul(0.21)).r.mul(0.7).add(hash(id.add(9)).mul(0.35))), gm = m.make({ color: mix(vec3(0.012, 0.022, 0.006), mix(mix(vec3(0.060, 0.105, 0.020), vec3(0.115, 0.150, 0.034), h1), vec3(0.25, 0.205, 0.085), dryB.mul(0.55)), smoothstep(0.0, 0.75, bt)), rough: float(0.95), embers: false, spec: false, specTint: vec3(0.10), side: THREE.DoubleSide, normalW: vec3(0, 1, 0).add(normalWorld.mul(0.45)).normalize(), emissive: vec3(0.13, 0.19, 0.030).mul(pow(dot(v.negate(), S).clamp(0, 1), 2).mul(1.2).add(0.09)).mul(bt) }) as N;
     gm.positionNode = positionLocal.add(vec3(sin(this.time.mul(1.7).add(positionWorld.x.mul(2.2)).add(positionWorld.z)).mul(0.006).mul(this.wind).mul(bt.mul(bt)), 0, 0)); g.add(inst(blade, gm, tufts, false));
     this.root.add(g);
   }
@@ -344,7 +358,7 @@ export function skyColor(dir: N, tile: THREE.Texture, forEnv: boolean): N {
   let sky = mix(vec3(1.15, 0.70, 0.40), vec3(0.25, 0.36, 0.56), pow(up, 0.55)).mul(1.0);
   sky = sky.add(vec3(1.5, 0.80, 0.34).mul(pow(c.max(0), 6)).mul(0.75)).add(vec3(3.2, 2.0, 1.0).mul(pow(c.max(0), 60)));
   const cl = texture(tile, d.xz.div(y.max(0.06).add(0.12)).mul(0.055)).level(1).r; sky = mix(sky, vec3(1.7, 1.18, 0.82), smoothstep(0.50, 0.72, cl).mul(smoothstep(0.03, 0.25, y)).mul(0.55));
-  if (!forEnv) return sky;
+  if (!forEnv) return photoSky(d, sky);
   // surroundings: lawn/patio bounce, hedge and wall band, dark hood above the grill
   const az = tsl.atan(d.z, d.x), tree = texture(tile, vec2(az.mul(0.32), 0.2)).level(1).r.sub(0.5).mul(0.5).add(0.24), band = smoothstep(tree.add(0.05), tree.sub(0.05), y), grd = smoothstep(0.02, -0.06, y);
   const back = smoothstep(-0.55, -0.75, d.z);
