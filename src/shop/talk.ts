@@ -3,7 +3,7 @@ import type { CutKind, CutSpec } from '../shared/cuts';
 import { Rng } from '../shared/rng';
 import { Basket } from './basket';
 import { GESTURES, GOSSIP, SAY, type Tag } from './lines';
-import { calculate, makeList, missing, usualOrder, type CalcIn, type Usual, type Wish } from './list';
+import { calculate, company, makeList, missing, usualOrder, type CalcIn, type Usual, type Wish } from './list';
 import { canTrim, CUTS, cutOrder, isOld, makePrices, makeStock, trimFat, type Offer, type Prices, type Thick } from './stock';
 import { fem } from './words';
 import { kilos, NO_MEMORY, pesos, type GoodId, type Purchase, type ShopMemory } from './types';
@@ -30,11 +30,11 @@ export class ShopCore {
 
   constructor(readonly seed: number, readonly mem: ShopMemory = NO_MEMORY, budget = 95000, guests = 8) {
     this.r = new Rng(seed * 101 + 3); this.prices = makePrices(seed); this.stock = makeStock(seed); this.nextId = this.stock.length + 1;
-    this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed); const kids = Math.max(0, Math.round(guests * 0.25)); this.guests = { grandes: guests - kids, chicos: kids, hambre: 'normal' };
+    this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed); this.guests = company(guests);
     this.gossip = GOSSIP.map((_, i) => i); for (let i = this.gossip.length - 1; i > 0; i--) { const j = this.r.int(i + 1); [this.gossip[i], this.gossip[j]] = [this.gossip[j]!, this.gossip[i]!]; }
     // somebody who already owes gets nothing; otherwise most Sundays he gives in, never by much
     this.fiadoLimit = mem.debt > 0 || new Rng(seed * 17 + 11).next() < 0.3 ? 0 : 8000 + 2000 * new Rng(seed * 19 + 2).int(5);
-    this.usualKg = Math.min(4, calculate(this.guests, 0).kg);
+    this.usualKg = calculate(this.guests, 0).kg;
   }
   /** Never the same line twice in a visit; when a subject runs dry he makes a gesture instead. */
   line(tag: Tag, fill: Record<string, string> = {}): Said {

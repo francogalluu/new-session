@@ -68,7 +68,7 @@ export function makeVerdict(stats: MeatStats, extra: VerdictExtra): Verdict { re
 export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; realSeconds: number; flares: number; hard: boolean; hurry?: number }): Verdict {
   const extra = (c: Cut): VerdictExtra => { const s = c.stats; return { ...x, flips: c.flips, rested: c.rested, coreMax: c.peak, evenness: 1 - clamp(Math.abs(s.brown[0] - s.brown[1]) * 1.3 + Math.abs(s.char[0] - s.char[1])) }; };
   const mark = (c: Cut) => { if (!c.cooked) return c.grilled > 20 ? { score: 2, note: 'Quedó en la parrilla. Nadie se animó a ir a buscarlo.', b: null } : { score: 1, note: 'Quedó sin cocinar. Para mañana, dijeron.', b: null }; if (!INFO[c.kind].beef) return { ...judge(c.kind, c.stats, c.peak, cuts.filter((q) => q.kind === c.kind).length > 1), b: null };
-    const b = build({ ...c.stats, saltG: c.stats.saltG * 3.3 / Math.max(0.5, c.spec.massKg) }, { ...extra(c), target: c.kind === 'matambre' ? 'cocido' : x.target }), w = [...b.v.items].sort((p, q) => p.score - q.score)[0]!; const say = (t: string) => (INFO[c.kind].art === 'la' ? t : t.replace('Quedó jugosa', 'Quedó jugoso').replace('Roja en', 'Rojo en').replace('Quedó rosada', 'Quedó rosado').replace('A punto: rosada', 'A punto: rosado').replace('Quedó cocida', 'Quedó cocido').replace('Bien cocida', 'Bien cocido').replace('Cruda en', 'Crudo en').replace(/^Pálida/, 'Pálido').replace(/^Negra\b/, 'Negro').replace(/^Pareja/, 'Parejo').replace(/^Seca\b/, 'Seco').replace('Jugosa y', 'Jugoso y')); return { score: b.v.total, note: say(b.v.total >= 6.8 ? b.v.items[0]!.note : w.note), b }; };
+    const b = build({ ...c.stats, saltG: c.stats.saltG * 3.3 / Math.max(0.5, c.spec.massKg) }, /* a matambre is eaten well done: what would dry out a vacío is where it turns tender */ c.kind === 'matambre' ? { ...extra(c), target: 'cocido', coreMax: c.peak - 14 } : extra(c)), w = [...b.v.items].sort((p, q) => p.score - q.score)[0]!; const say = (t: string) => (INFO[c.kind].art === 'la' ? t : t.replace('Quedó jugosa', 'Quedó jugoso').replace('Roja en', 'Rojo en').replace('Quedó rosada', 'Quedó rosado').replace('A punto: rosada', 'A punto: rosado').replace('Quedó cocida', 'Quedó cocido').replace('Bien cocida', 'Bien cocido').replace('Cruda en', 'Crudo en').replace(/^Pálida/, 'Pálido').replace(/^Negra\b/, 'Negro').replace(/^Pareja/, 'Parejo').replace(/^Seca\b/, 'Seco').replace('Jugosa y', 'Jugoso y')); return { score: b.v.total, note: say(b.v.total >= 6.8 ? b.v.items[0]!.note : w.note), b }; };
   if (cuts.length === 1 && INFO[cuts[0]!.kind].beef) return build(cuts[0]!.stats, extra(cuts[0]!)).v;
   let W = 0, T = 0; const items: Verdict['items'] = [], beef: { w: number; k: Outcome }[] = [];
   for (const k of [...new Set(cuts.map((c) => c.kind))]) {
@@ -78,6 +78,24 @@ export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; real
   const total = Math.round(clamp(T / W - (x.realSeconds * (x.hard ? 1.35 : 1) * (x.hurry ?? 1) > 1300 ? 1 : 0), 0, 10) * 10) / 10, main = beef.sort((a, b) => b.w - a.w)[0]?.k, kind: Outcome = total >= 8.2 ? 'gloria' : total >= 6.6 ? 'bien' : main && main !== 'gloria' && main !== 'bien' ? main : 'floja';
   const p = PHRASES[kind].filter(([, t]) => !t.startsWith('Jugoso') && !t.includes('vacío') && !t.startsWith('Sin nada rojo')), n = Math.floor(hash3(Math.round(total * 10), Math.round(x.realSeconds), cuts.length, 5) * 997), [who, phrase] = p[n % p.length]!;
   return { total, phrase, who: NAMES[who], applause: total >= 7.5, items: items.slice(0, 7), title: 'El asado del domingo' };
+}
+
+/** What happened between the knife and the plates. */
+export interface Table { served: { name: string; score: number }[]; /** Pieces that slid off the board, and pieces that somebody ate before their time. */ lost: number; stolen: number; /** Raw kilos that reached the table, and what this many people eat. */ kg: number; need: number; }
+const AFTER: Record<'poco' | 'pasto' | 'mesa', [CharacterId, string][]> = {
+  poco: [['tincho', 'Rico lo poco que hubo. ¿Pedimos una pizza?'], ['vieja', 'La próxima avisá, que hago unos fideos.'], ['viejo', 'Me tocó un bocado. Buen bocado, eh. Uno.']],
+  pasto: [['tincho', 'Lo mejor del asado se lo comió Pancho.'], ['viejo', 'La carne la hiciste bien. La caminata, no.'], ['abuela', 'Lo que cae al pasto se sopla, mi amor. Pero esto fue mucho pasto.']],
+  mesa: [['caro', 'La carne estaba bien. A mí me tocó la de otro.'], ['ruben', 'Cocinaste bien y repartiste como un árbitro.'], ['viejo', 'Hay que preguntarle a cada uno qué quiere. Y después, dárselo.']],
+};
+/** The table has the last word: who got what they like, what fell on the way and whether there was enough. The closing line agrees with the final mark. */
+export function settle(v: Verdict, t: Table): Verdict {
+  const mesa = t.served.length ? t.served.reduce((a, q) => a + q.score, 0) / t.served.length : 0, ratio = t.need > 0 ? t.kg / t.need : 1, scarce = clamp((0.75 - ratio) / 0.75), empty = !t.served.length;
+  let total = v.total * 0.6 + mesa * 0.4 - t.lost * 0.4 - t.stolen * 0.3 - 4.5 * scarce; if (empty) total = Math.min(total, 1.5); total = Math.round(clamp(total, 0, 10) * 10) / 10;
+  const best = t.served.reduce((a, b) => (b.score > a.score ? b : a), t.served[0]!), worst = t.served.reduce((a, b) => (b.score < a.score ? b : a), t.served[0]!);
+  const note = empty ? 'La tabla llegó vacía. Hubo ensalada, y silencio.' : t.lost ? 'Llegó la tabla, pero no toda. Pancho agradece.' : t.stolen ? `Faltó algo en la tabla. ${t.stolen > 1 ? 'Pancho y El Tincho no declaran.' : 'Nadie vio nada.'}` : worst.score < 5 ? (best.score < 5 ? 'Nadie recibió lo que había pedido.' : `${best.name}, feliz. ${worst.name}, no tanto.`) : mesa > 7.6 ? 'Cada uno recibió lo suyo. Eso no pasa nunca.' : 'Comieron todos y casi nadie cambió el plato.';
+  const extra = scarce > 0.02 && !empty ? [{ label: 'Cantidad', score: Math.round(100 * (1 - scarce)) / 10, note: ratio < 0.35 ? 'Para tantos, una picada. Los demás comieron pan.' : 'Quedó corto: se repartió con cuchillo y con culpa.' }] : [];
+  const tier = (x: number) => (x >= 8.2 ? 2 : x >= 6.6 ? 1 : 0), why = empty || t.lost * 0.4 > 4.5 * scarce && t.lost ? 'pasto' : scarce > 0.1 ? 'poco' : 'mesa', l = AFTER[why], [who, phrase] = l[Math.floor(hash3(Math.round(total * 10), t.served.length, t.lost, 9) * 997) % l.length]!, turned = tier(total) < tier(v.total) || empty;
+  return { ...v, total, applause: total >= 7.5, items: [...v.items.slice(0, 6 - extra.length), ...extra, { label: 'La mesa', score: Math.round(mesa * 10) / 10, note }], ...(turned ? { who: NAMES[who], phrase } : {}) };
 }
 
 function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {

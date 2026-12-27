@@ -255,3 +255,6 @@
   .eh-order .eh-opt { padding: .3em .6em .3em .5em; font-size: .94em; }
   .eh-order .eh-opt i { display: inline; margin-left: .35em; }
 }
+.eh-after { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.2em; }
+.eh-home { font-size: 1.05em; color: #6b4a26; }
+.eh-home .eh-line { opacity: .55; }

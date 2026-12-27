@@ -44,6 +44,8 @@ export function makeList(seed: number, n = 3): Wish[] {
 
 export interface CalcIn { grandes: number; chicos: number; hambre: 'poca' | 'normal' | 'mucha'; }
 export interface CalcOut { kg: number; verdict: string; ratio: number; perHead: number; logs: number; }
+/** One in four is a child. */
+export const company = (guests: number): CalcIn => { const chicos = Math.max(0, Math.round(guests * 0.25)); return { grandes: guests - chicos, chicos, hambre: 'normal' }; };
 const HAMBRE = { poca: 0.8, normal: 1, mucha: 1.25 };
 /** Raw kilos to buy: 450 g a grown-up with bone and fat, 220 g a child. */
 export function calculate(c: CalcIn, meatKg: number): CalcOut {
@@ -59,15 +61,16 @@ export interface Usual { offers: Offer[]; goods: GoodId[]; }
  * then the drink if there is change. Never more than the money in the pocket: essentials are reserved before the meat.
  */
 export function usualOrder(b: Basket, stock: readonly Offer[], kg: number): Usual {
-  const need: GoodId[] = []; if (!b.hasFire) need.push('quebracho'); if (!b.count('diario')) need.push('diario'); if (!b.count('astillas')) need.push('astillas'); if (!b.count('sal')) need.push('sal'); if (!b.count('pan')) need.push('pan');
+  const need: GoodId[] = [], fill = (g: GoodId, n: number) => { for (let i = b.count(g); i < n; i++) need.push(g); }; if (!b.hasFire) fill('quebracho', kg > 7 ? 3 : kg > 3 ? 2 : 1); fill('diario', 2); fill('astillas', 2); if (!b.count('sal')) need.push('sal'); if (!b.count('pan')) need.push('pan');
   const price = (g: GoodId) => b.prices.good[g]; let cash = b.budget - b.spent, reserve = need.reduce((t, g) => t + price(g), 0), got = b.meatKg;
-  if (reserve > cash * 0.3 && need.includes('quebracho')) { need[need.indexOf('quebracho')] = 'comun'; reserve = need.reduce((t, g) => t + price(g), 0); }
-  const free = stock.filter((o) => !b.pieces.includes(o) && !isOld(o.spec)), offers: Offer[] = [], take = (o: Offer | undefined): void => { if (!o || got >= kg * 0.97) return; const p = b.priceOf(o.spec); if (p > cash - reserve) return; offers.push(o); cash -= p; got += o.spec.massKg; };
+  if (reserve > cash * 0.3 && need.includes('quebracho')) { for (let i = 0; i < need.length; i++) if (need[i] === 'quebracho') need[i] = 'comun'; if (need.filter((g) => g === 'comun').length > 1 && kg < 7) need.splice(need.indexOf('comun'), 1); reserve = need.reduce((t, g) => t + price(g), 0); }
+  const free = stock.filter((o) => !b.pieces.includes(o) && !isOld(o.spec)), offers: Offer[] = [], take = (o: Offer | undefined, room = 0.97): void => { if (!o || got >= kg * room) return; const p = b.priceOf(o.spec); if (p > cash - reserve) return; offers.push(o); cash -= p; got += o.spec.massKg; };
   const of = (k: CutKind) => free.filter((o) => o.spec.kind === k), mid = (k: CutKind, th: number) => of(k).sort((a, z) => Math.abs(a.spec.thickness - th) - Math.abs(z.spec.thickness - th));
   if (!b.pieces.some((o) => o.spec.kind === 'tira')) take(mid('tira', 0.036)[0]);
+  /* an asado without a chorizo is not one, even when the kilos already add up */ const ch = of('chorizo'); for (let i = b.pieces.filter((o) => o.spec.kind === 'chorizo').length; i < 4; i++) take(ch[i], 1.35);
   if (!b.pieces.some((o) => o.spec.kind === 'vacio')) take(of('vacio').sort((a, z) => a.spec.massKg - z.spec.massKg)[0]);
-  const ch = of('chorizo'); for (let i = 0; i < 4; i++) take(ch[i]); take(of('morcilla')[0]); take(of('morcilla')[1]);
-  for (const o of [...mid('tira', 0.036).slice(1), ...ch.slice(4)]) if (got < kg * 0.9) take(o);
+  const mo = of('morcilla'); take(mo[0], 1.35); take(mo[1], 1.35);
+  for (const o of [...of('vacio').sort((a, z) => a.spec.massKg - z.spec.massKg).slice(1), ...of('matambre'), ...mid('tira', 0.036).slice(1), ...ch.slice(4), ...mo.slice(2)]) if (got < kg * 0.9) take(o);
   const goods: GoodId[] = []; for (const g of need) if (price(g) <= cash) { goods.push(g); cash -= price(g); }
   for (const g of ['tomate', 'lechuga', 'vino'] as GoodId[]) if (!b.count(g) && price(g) <= cash * 0.6) { goods.push(g); cash -= price(g); }
   return { offers, goods };

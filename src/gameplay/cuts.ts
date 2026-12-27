@@ -24,7 +24,11 @@ export const lo = (k: CutKind): string => (INFO[k].art === 'el' ? 'lo' : 'la');
 export const g = (k: CutKind, m: string, f: string): string => (INFO[k].art === 'el' ? m : f);
 
 export const inner = (k: CutKind, m: MeatStats): number => (k === 'provoleta' ? m.melt * 100 : m.coreC);
-export const isReady = (k: CutKind, m: MeatStats): boolean => inner(k, m) >= INFO[k].ready;
+export type Target = 'jugoso' | 'punto' | 'cocido';
+/** Core °C at which to take beef off for a table that wants it this way; it climbs a few more while it rests. Set where the verdict's own mark for "punto" peaks. */
+const FOR: Record<Target, Partial<Record<CutKind, number>>> = { jugoso: { vacio: 48, tira: 49 }, punto: { vacio: 55, tira: 57 }, cocido: { vacio: 61, tira: 62 } };
+export function limits(k: CutKind, t: Target = 'punto'): { low: number; ready: number; over: number } { const i = INFO[k], ready = FOR[t][k] ?? i.ready; return { ready, low: Math.min(i.low, ready - 5), over: i.over + (ready - (FOR.punto[k] ?? i.ready)) }; }
+export const isReady = (k: CutKind, m: MeatStats, t?: Target): boolean => inner(k, m) >= limits(k, t).ready;
 export const isRaw = (k: CutKind, m: MeatStats, peak = 0): boolean => Math.max(peak, inner(k, m)) < INFO[k].low;
 
 /** Words for a row that speaks of several pieces: crudo -> crudos. */
@@ -38,8 +42,8 @@ export function faceWord(k: CutKind, brown: number, char: number): Word {
   if (brown > 0.16) return { text: 'tomando color', tone: 'nada' };
   return { text: g(k, 'pálido', 'pálida'), tone: 'nada' };
 }
-export function innerWord(k: CutKind, m: MeatStats): Word {
-  const i = INFO[k], v = inner(k, m);
+export function innerWord(k: CutKind, m: MeatStats, t?: Target): Word {
+  const i = limits(k, t), v = inner(k, m);
   if (k === 'provoleta') return v < i.low ? { text: 'firme todavía', tone: 'nada' } : v < i.ready ? { text: 'se está ablandando', tone: 'nada' } : v < i.over ? { text: 'derretida, sacala', tone: 'bien' } : { text: 'se desarma', tone: 'ojo' };
   if (v < i.low - 12) return { text: g(k, 'crudo', 'cruda'), tone: 'nada' };
   if (v < i.low) return { text: 'le falta', tone: 'nada' };
