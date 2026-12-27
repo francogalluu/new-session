@@ -45,6 +45,8 @@ const S = {
 const ref = (n: string, t: string): N => materialReference(`_maps.${n}`, t);
 /** Reads one of the drawn material's own textures at `at`. */
 const read = (n: string, at: N): N => ref(n, 'texture').context({ getUV: () => at });
+/** The scans are photographed bright: real skin gives back about a third of the light, not half. */
+const TONE = vec3(0.70, 0.775, 0.86) as N;
 /** Where the iris sits in every Rocketbox head map, and its radius. */
 const IRIS = { u: 0.2637, v: 0.9326, r: 0.0173 };
 const lum = (c: N): N => dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -132,17 +134,17 @@ function graph(kind: Kind, q: SkinQuality): Graph {
       S.lid.assign(mix(float(1), smoothstep(0.36, 0.0, y).mul(0.80).add(0.20).mul(smoothstep(-0.52, -0.16, y).mul(0.45).add(0.55)).mul(smoothstep(0.80, 0.34, x).mul(0.6).add(0.4)), eye)); S.strand.assign(lum(M.rgb).mul(6).clamp(0, 1)); }
   };
   const mottle = S.det.w.sub(0.5), pore = S.det.z.sub(0.5);
-  let c: N = M.rgb.mul(ref('tint', 'color')); if (head) c = c.mul(mix(vec3(1), vec3(0.74, 0.79, 0.83), max(S.piel, smoothstep(0.10, 0.26, lum(M.rgb)))));
-  // the scans are photographed bright: real skin gives back about a third of the light, not half. Blood close to the surface takes green and blue; the skin over bone and in the hollows of the neck is paler and yellower
-  const b = S.blood.mul(ref('rubor', 'float')).add(mottle.mul(0.55)), skinC = c.mul(head ? vec3(1) : vec3(0.74, 0.79, 0.83)).mul(mix(vec3(1.02, 1.0, 0.965), vec3(1.05, 0.79, 0.77), b.clamp(0, 1))).mul(pore.mul(0.14).add(1)).mul(mottle.mul(0.12).add(1));
+  let c: N = M.rgb.mul(ref('tint', 'color')); if (head) c = c.mul(mix(vec3(1), TONE, max(S.piel, smoothstep(0.10, 0.26, lum(M.rgb)))));
+  // blood close to the surface takes green and blue; the skin over bone and in the hollows of the neck is paler and yellower
+  const b = S.blood.mul(ref('rubor', 'float')).add(mottle.mul(0.55)), skinC = c.mul(head ? vec3(1) : TONE).mul(mix(vec3(1.02, 1.0, 0.965), vec3(1.05, 0.79, 0.77), b.clamp(0, 1))).mul(pore.mul(0.14).add(1)).mul(mottle.mul(0.12).add(1)), skinS = mix(vec3(lum(skinC)), skinC, 0.90);
   if (head) {
     // the photographed iris keeps its fibres and takes this person's colour; the studio lamps caught in it are held down
     const r = q1.length(), l = lum(M.rgb), fib = min(l.div(0.075), float(1.9)).add(max(l.sub(0.16), 0).mul(1.2)), I = ref('iris', 'color'), irisC = mix(I.mul(1.25).add(vec3(0.006, 0.003, 0)), I.mul(0.9), smoothstep(0.35, 0.75, r)).mul(fib).mul(mix(float(1), 0.30, smoothstep(0.80, 1.02, r))).mul(mix(float(1), 0.10, S.pupil));
     const white = M.rgb.mul(vec3(1.02, 0.95, 0.90)).min(0.62).mul(mix(vec3(0.66, 0.47, 0.41), vec3(1), S.lid)), eyeC = mix(white, irisC, S.iris);
-    c = mix(mix(c.mul(ref('pelo', 'color')).mul(mix(float(0.62), 1, S.ao)), skinC, S.piel), eyeC, S.ojo);
-  } else c = mix(c.mul(mottle.mul(0.10).add(pore.mul(0.24)).add(1)), skinC, S.piel);
+    c = mix(mix(c.mul(ref('pelo', 'color')).mul(mix(float(0.62), 1, S.ao)), skinS, S.piel), eyeC, S.ojo);
+  } else c = mix(c.mul(mottle.mul(0.10).add(pore.mul(0.24)).add(1)), skinS, S.piel);
   // normals: the scan's relief plus pores or threads; both melt away with distance through the detail map's own mip levels
-  const map = S.data.xy.mul(2).sub(1), dn = S.det.xy.mul(2).sub(1), amp = mix(float(0.55), head ? 0.36 : 0.36, S.piel), xy = map.mul(1.12).add(dn.mul(amp)), nMap = normalize(F.T.mul(xy.x).add(F.B.mul(xy.y)).add(back.mul(map.dot(map).oneMinus().max(0.05).sqrt())));
+  const map = S.data.xy.mul(2).sub(1), dn = S.det.xy.mul(2).sub(1), amp = mix(float(0.55), head ? 0.36 : 0.36, S.piel), xy = map.mul(head ? 1.12 : mix(float(1.12), 1.5, S.piel)).add(dn.mul(amp)), nMap = normalize(F.T.mul(xy.x).add(F.B.mul(xy.y)).add(back.mul(map.dot(map).oneMinus().max(0.05).sqrt())));
   const bulge = S.eyeUv, cornea = normalize(back.add(F.T.mul(bulge.x).add(F.B.mul(bulge.y)).mul(smoothstep(1.35, 0.7, bulge.length()).mul(0.30))));
   const normal = head ? mix(nMap, cornea, S.ojo).normalize() : nMap;
   const rough = head ? mix(mix(float(0.60), S.gloss.mul(-0.6).add(0.60).clamp(0.32, 0.65), S.piel), 0.07, S.ojo) : mix(mix(float(0.92), 0.45, smoothstep(0.13, 0.40, S.gloss)), S.gloss.mul(-0.9).add(0.62).clamp(0.36, 0.65), S.piel);
@@ -164,7 +166,7 @@ export class PersonMaterial extends THREE.MeshStandardNodeMaterial {
   override setupDiffuseColor(b: N): void { graph(this.kind, this.level).assign(); (THREE.MeshStandardNodeMaterial.prototype as N).setupDiffuseColor.call(this, b); }
   /** The post chain's contact shadows are hard and black: right for cloth and wood, wrong inside flesh and between strands. */
   override setupLighting(b: N): N { const o = (THREE.MeshStandardNodeMaterial.prototype as N).setupLighting.call(this, b); return this.kind === 'cuerpo' ? o : tsl.vec3(o).context({ shadow: null, shadowLight: null }); }
-  override setupSpecular(): void { const f = (this.kind === 'cabeza' ? mix(mix(float(0.022), 0.028, S.piel), 0.030, S.ojo) : this.kind === 'cuerpo' ? mix(float(0.016), 0.028, S.piel) : float(0.020)); (tsl.specularColor as N).assign(vec3(f)); (tsl.specularColorBlended as N).assign(vec3(f)); (tsl.specularF90 as N).assign(this.kind === 'cabeza' ? mix(mix(float(0.25), 0.7, S.piel), 1, S.ojo) : this.kind === 'cuerpo' ? mix(float(0.2), 0.7, S.piel) : float(0.25)); }
+  override setupSpecular(): void { const f = (this.kind === 'cabeza' ? mix(mix(float(0.012), 0.028, S.piel), 0.030, S.ojo) : this.kind === 'cuerpo' ? mix(float(0.016), 0.028, S.piel) : float(0.012)); (tsl.specularColor as N).assign(vec3(f)); (tsl.specularColorBlended as N).assign(vec3(f)); (tsl.specularF90 as N).assign(this.kind === 'cabeza' ? mix(mix(float(0.12), 0.7, S.piel), 1, S.ojo) : this.kind === 'cuerpo' ? mix(float(0.2), 0.7, S.piel) : float(0.12)); }
   override setupLightingModel(): THREE.PhysicalLightingModel { return new PersonLight(this.kind); }
   override customProgramCacheKey(): string { return `${super.customProgramCacheKey()}${this.kind}${this.level}${this.lit}`; }
 }
@@ -212,7 +214,7 @@ function skinMask(col: Px, seeds: number[], head: boolean, area: { face: Float32
     const dc = Math.hypot(cr[i]! - r0, (cb[i]! - b0) * 1.15), dl = L[i]! / l0;
     m[i] = head ? (1 - ss(0.045, 0.13, rough[i]!)) * ss(0.20, 0.42, sm[i]! / l0) * (1 - ss(0.13, 0.22, dc)) : (1 - ss(0.055, 0.095, dc)) * ss(0.22, 0.42, dl) * (1 - ss(2.0, 2.8, dl));
   }
-  if (area) for (let i = 0; i < N2; i++) { const e = area.ear[i]!; if (e > 0.02) m[i] = Math.max(m[i]!, e * ss(0.07, 0.17, sm[i]! / l0) * (1 - ss(0.20, 0.30, Math.hypot(cr[i]! - r0, (cb[i]! - b0) * 1.15))) * (1 - ss(0.10, 0.18, rough[i]!))); m[i] = Math.max(m[i]!, area.face[i]!); }
+  if (area) for (let i = 0; i < N2; i++) { const e = area.ear[i]!; if (e > 0.02) m[i] = Math.max(m[i]!, e * ss(0.07, 0.17, sm[i]! / l0) * (1 - ss(0.20, 0.30, Math.hypot(cr[i]! - r0, (cb[i]! - b0) * 1.15))) * (1 - ss(0.24, 0.34, rough[i]!))); m[i] = Math.max(m[i]!, area.face[i]!); }
   return blur(m, n, head ? 3 : 1);
 }
 /** The part of the head map that is skin whatever its colour: everything the face's own bones move (lids, lips, nostrils, brows), and the ears where they are not under hair. */
@@ -221,7 +223,7 @@ function faceArea(m: THREE.SkinnedMesh, n: number): { face: Float32Array; ear: F
   const p = g.attributes.position!, ear = new Float32Array(t.count); let ex = 0, ey = 0, ez = 0, ne = 0; for (let i = 0; i < t.count; i++) if (d.getW(i) > 1.5) { ex += p.getX(i); ey += p.getY(i); ez += p.getZ(i); ne++; } ex /= ne || 1; ey /= ne || 1; ez /= ne || 1;
   for (let i = 0; i < t.count; i++) {
     if (d.getW(i) > 1.5) continue; let s = 0; for (let j = 0; j < 4; j++) if (ok[si.getComponent(i, j)]) s += sw.getComponent(i, j); const x = Math.abs(p.getX(i) - ex), y = p.getY(i) - ey, z = p.getZ(i) - ez;
-    w[i] = Math.max(Math.min(1, s * 1.6), smooth(0.062, 0.052, x) * smooth(0.034, 0.020, y) * smooth(-0.045, -0.03, z)); ear[i] = smooth(0.056, 0.064, x) * smooth(-0.065, -0.05, y) * smooth(0.045, 0.03, y) * smooth(-0.02, -0.04, z);
+    w[i] = Math.max(Math.min(1, s * 1.6), smooth(0.062, 0.052, x) * smooth(0.034, 0.020, y) * smooth(-0.045, -0.03, z)); ear[i] = smooth(0.056, 0.064, x) * smooth(-0.065, -0.05, y) * smooth(0.045, 0.03, y) * smooth(-0.02, -0.04, z) * smooth(0.05, 0.22, Math.max(d.getZ(i), d.getW(i)));
   }
   const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true })!; x.fillStyle = '#000'; x.fillRect(0, 0, n, n);
   for (let f = 0; f < ix.count; f += 3) { const a = ix.getX(f), b = ix.getX(f + 1), e = ix.getX(f + 2), k = Math.round((255 * (w[a]! + w[b]! + w[e]!)) / 3), l = Math.round((255 * (ear[a]! + ear[b]! + ear[e]!)) / 3); if (k + l < 8) continue; x.fillStyle = x.strokeStyle = `rgb(${k},${l},0)`; x.beginPath(); x.moveTo(t.getX(a) * n, t.getY(a) * n); x.lineTo(t.getX(b) * n, t.getY(b) * n); x.lineTo(t.getX(e) * n, t.getY(e) * n); x.closePath(); x.fill(); x.stroke(); }
@@ -277,7 +279,7 @@ function attributes(meshes: THREE.SkinnedMesh[]): { headSeeds: number[]; handSee
   const lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = lo.clone().negate(), v = new THREE.Vector3(); for (const p of P) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); lo.min(v); hi.max(v); } const wide = new Voxels(T, lo.clone().subScalar(0.02), hi.clone().addScalar(0.02), 0.014);
   const box = (c: THREE.Vector3 | null, r: number, cell: number): Voxels | null => (c ? new Voxels(T, c.clone().subScalar(r), c.clone().addScalar(r), cell) : null), head = at('Head') ?? new THREE.Vector3(0, 1.6, 0), hc = head.clone().add(new THREE.Vector3(0, 0.07, 0.03)), fine = box(hc, 0.16, 0.0035)!, hands = ['L', 'R'].map((s) => ({ c: at(`${s} Finger2`), g: box(at(`${s} Finger2`), 0.13, 0.0035) }));
   const spots: [THREE.Vector3, number, number][] = [], add = (n: string, r: number, k: number, dx = 0, dy = 0, dz = 0): void => { const p = at(n); if (p) spots.push([p.add(new THREE.Vector3(dx, dy, dz)), r, k]); };
-  add('MNose', 0.017, 0.75, 0, -0.004, 0.012); for (const s of ['L', 'R']) { const q = s === 'L' ? 1 : -1; add(`${s}Cheek`, 0.024, 0.42, q * 0.004, 0, 0); add(`${s} Forearm`, 0.035, 0.35); for (let f = 0; f < 5; f++) for (const j of ['', '1', '2']) add(`${s} Finger${f}${j}`, j ? 0.010 : 0.013, j === '2' ? 0.75 : 0.50); } add('MBottomLip', 0.015, 0.15); add('MJaw', 0.02, 0.15, 0, -0.03, 0.05);
+  add('MNose', 0.017, 0.75, 0, -0.004, 0.012); for (const s of ['L', 'R']) { const q = s === 'L' ? 1 : -1; add(`${s}Cheek`, 0.024, 0.42, q * 0.004, 0, 0); add(`${s} Forearm`, 0.035, 0.35); for (let f = 0; f < 5; f++) for (const j of ['', '1', '2']) add(`${s} Finger${f}${j}`, j ? 0.010 : 0.013, j === '2' ? 0.95 : 0.80); } add('MBottomLip', 0.015, 0.15); add('MJaw', 0.02, 0.15, 0, -0.03, 0.05);
   const eyes = (['LEye', 'REye'] as const).map((n) => ({ i: names.indexOf(n), c: at(n) ?? new THREE.Vector3(), r: 0.017 }));
   const headSeeds: number[] = [], handSeeds: number[] = [], perUv = new Map<THREE.SkinnedMesh, number>(), face = new Set(['LCheek', 'RCheek', 'MNose', 'LMasseter', 'RMasseter', 'MUpperLip'].map((n) => names.indexOf(n))), palm = new Set(names.map((n, i) => (/Finger|Hand$/.test(n) ? i : -1)));
   const nose = names.indexOf('MNose');
@@ -304,7 +306,7 @@ function attributes(meshes: THREE.SkinnedMesh[]): { headSeeds: number[]; handSee
         dat.set([Math.min(1, 0.12 + Math.sqrt(d) / 0.022), near ? 1 : 0.35 + 0.65 * wide.open(x, y, z, nx / q, ny / q, nz / q, 0.09), near ? 1 : 0, 0], i * 4); continue;
       }
       let blood = 0; for (const [q, r, w] of spots) { const d = ((x - q.x) ** 2 + (y - q.y) ** 2 + (z - q.z) ** 2) / (r * r); if (d < 6) blood = Math.max(blood, w * Math.exp(-d)); }
-      const inHead = hc.distanceTo(v.set(x, y, z)) < 0.15, h = hands.find((q) => q.c && q.c.distanceTo(v) < 0.12), vox = inHead ? fine : h?.g; let thick = 0.03; if (h || (inHead && (Math.abs(x - hc.x) > 0.06 || b === nose))) thick = Math.min(vox!.depth(x, y, z, nx, ny, nz, 0.022), 0.03); const thin = Math.exp(-Math.max(0, thick - 0.003) / 0.0055);
+      const inHead = hc.distanceTo(v.set(x, y, z)) < 0.15, h = hands.find((q) => q.c && q.c.distanceTo(v) < 0.12), vox = inHead ? fine : h?.g; let thick = 0.03; if (h || (inHead && (Math.abs(x - hc.x) > 0.06 || b === nose))) thick = Math.min(vox!.depth(x, y, z, nx, ny, nz, 0.022), 0.03); const thin = Math.exp(-Math.max(0, thick - 0.003) / 0.0085);
       if (inHead && Math.abs(x - hc.x) > 0.066 && y < hc.y + 0.05) blood = Math.max(blood, 0.6 * smooth(0.066, 0.078, Math.abs(x - hc.x)));   // ears
       let open = wide.open(x, y, z, nx, ny, nz, 0.13); if (vox) open = Math.min(1, open * 1.02) * (0.25 + 0.75 * vox.open(x, y, z, nx, ny, nz, 0.022)); const w = one[i]!, kv = cn[w] ? cu[w]! / cn[w]! : 0;
       dat.set([Math.max(0, blood + 0.10 + 0.13 * noise(x, y, z)), Math.min(1, 0.12 + 1.02 * open), thin > 0.04 ? thin : 0, Math.min(1, Math.max(0, kv / 70))], i * 4);
@@ -351,7 +353,7 @@ export function avatarMaterials(meshes: THREE.SkinnedMesh[], o: SkinOpts = {}): 
       if (k === 'lentes') { const n = new THREE.MeshStandardNodeMaterial(); n.setValues({ map: s.map, color: s.color, roughness: Math.min(s.roughness, 0.25), metalness: s.metalness, transparent: s.transparent, opacity: s.opacity, side: THREE.DoubleSide, depthWrite: !s.transparent }); made = n; }
       else {
         const seeds = k === 'cabeza' ? A.headSeeds : A.handSeeds, small = s.map && k !== 'pelo' && seeds.length ? pixels(s.map, 256, 256) : null, mask = small && !/boina|gorro|delantal/.test(s.name) ? skinMask(small, seeds, k === 'cabeza', k === 'cabeza' ? faceArea(m, 256) : null) : null, per = A.perUv.get(m) ?? 1;
-        const maps = { color: k === 'pelo' && s.map ? bleed(s.map) : s.map ?? white(), data: k === 'pelo' ? white() : pack(s.normalMap, s.roughnessMap, mask, 256, 20), detail: detail(), tint: s.color.clone(), iris: new THREE.Color(...(Array.isArray(o.iris) ? o.iris : [0.034, 0.0145, 0.0065]) as [number, number, number]), pelo: new THREE.Color(...((o.pelo ?? [1, 1, 1]) as [number, number, number])), skinK: per / 0.025, clothK: per / 0.022, rubor: o.rubor ?? 1 };
+        const maps = { color: k === 'pelo' && s.map ? bleed(s.map) : s.map ?? white(), data: k === 'pelo' ? white() : pack(s.normalMap, s.roughnessMap, mask, 256, 20), detail: detail(), tint: s.color.clone(), iris: new THREE.Color(...(Array.isArray(o.iris) ? o.iris : [0.021, 0.0088, 0.0042]) as [number, number, number]), pelo: new THREE.Color(...((o.pelo ?? [1, 1, 1]) as [number, number, number])), skinK: per / 0.025, clothK: per / 0.022, rubor: o.rubor ?? 1 };
         maps.color.anisotropy = 4; made = new PersonMaterial(k, q, maps);
       }
       made.name = s.name; done.set(s, made); out.push(made);

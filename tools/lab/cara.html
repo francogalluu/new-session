@@ -14,7 +14,7 @@ import { sunSoft, sunPenumbra } from '/src/render/sunshadow.ts';
 import { Post } from '/src/render/post.ts';
 const Q = new URLSearchParams(location.search), g = (k, d) => Q.get(k) ?? d, T0 = performance.now(), log = [], tic = (s) => log.push(`${s} ${performance.now() - T0 | 0}`);
 const W = +g('w', 420), H = +g('h', 480), q = g('q', 'alta'), luz = g('luz', 'patio'), glbs = g('glb', '/piel/med.glb').split(','), vers = g('ver', 'viejo,nuevo').split(','), cams = g('cam', 'frente,34').split(',');
-const r = new THREE.WebGPURenderer({ forceWebGL: true, antialias: false }); r.setPixelRatio(1); r.setSize(W, H); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; await r.init(); skinQuality.value = q;
+const r = new THREE.WebGPURenderer({ forceWebGL: !Q.has('webgpu'), antialias: false }); r.setPixelRatio(1); r.setSize(W, H); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; await r.init(); r.backend.device?.addEventListener('uncapturederror', (e) => console.error('GPU error', e.error.message.slice(0, 1200))); log.push(r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'); skinQuality.value = q;
 const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 60);
 // sky photo, warmed and turned as View.photoLight does
 const hdr = await new HDRLoader().loadAsync('/env/qwantani_patio_1k.hdr'); hdr.mapping = THREE.EquirectangularReflectionMapping;
