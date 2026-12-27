@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { B } from './figure';
 import type { Layout } from './build';
 import type { PersonRig } from './rig';
+import { avatarMaterials, relightPerson } from './skin';
 
 /**
  * A scanned avatar (Microsoft Rocketbox, MIT: see docs/ASSETS.md) worn over a guest's rig. The sculpted rig still decides
@@ -72,10 +73,10 @@ export class Avatar {
     const inv: THREE.Matrix4[] = []; for (let j = 0; j < joints.length; j++) { const o = new THREE.Bone(); o.name = joints[j]!.name; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; this.bones.push(o); inv.push(W[j]!.clone().invert()); this.D.push(new THREE.Quaternion()); this.P.push(new THREE.Vector3()); }
     const skel = new THREE.Skeleton(this.bones, inv);
     for (const m of src) {
-      const g = m.geometry.clone(); g.applyMatrix4(F.clone().multiply(m.bindMatrix)); const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[];
-      for (const mt of mats) { mt.envMapIntensity = 0.6; if (mt.transparent || mt.alphaMap || mt.name.includes('opacity')) { mt.transparent = false; mt.alphaTest = 0.4; mt.side = THREE.DoubleSide; mt.depthWrite = true; } if (mt.name.includes('head')) { mt.roughness = 0.52; } }
+      const g = m.geometry.clone(); g.applyMatrix4(F.clone().multiply(m.bindMatrix));
       const o = new THREE.SkinnedMesh(g, m.material); o.bindMode = THREE.DetachedBindMode; o.bind(skel, new THREE.Matrix4()); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.mesh.push(o);
     }
+    avatarMaterials(this.mesh);
     { let t = -1e9; for (const o of this.mesh) { const p = o.geometry.attributes.position!; for (let i = 0; i < p.count; i++) t = Math.max(t, p.getY(i)); } this.top = t; }
     this.done = new Uint8Array(joints.length); this.fixed = new Uint8Array(joints.length);
     // parents before children
@@ -106,7 +107,7 @@ export class Avatar {
   /** Swap every material for a node material with the same maps, passed through `wrap` (the shop lights its own materials). */
   relight(wrap: (m: THREE.Material) => THREE.Material, gain = 1): void {
     const done = new Map<THREE.Material, THREE.Material>();
-    const conv = (m: THREE.Material): THREE.Material => { let n = done.get(m); if (n) return n; const o = m as THREE.MeshStandardMaterial, k = new THREE.MeshStandardNodeMaterial(); k.setValues({ map: o.map, normalMap: o.normalMap, color: o.color.clone().multiplyScalar(gain), roughness: o.roughness, metalness: o.metalness, alphaTest: o.alphaTest, side: o.side, transparent: o.transparent, vertexColors: o.vertexColors }); k.name = o.name; n = wrap(k); done.set(m, n); return n; };
+    const conv = (m: THREE.Material): THREE.Material => { let n = done.get(m); if (n) return n; if ((m as THREE.Material & { isNodeMaterial?: boolean }).isNodeMaterial) { n = relightPerson(m, wrap, gain); done.set(m, n); return n; } const o = m as THREE.MeshStandardMaterial, k = new THREE.MeshStandardNodeMaterial(); k.setValues({ map: o.map, normalMap: o.normalMap, color: o.color.clone().multiplyScalar(gain), roughness: o.roughness, metalness: o.metalness, alphaTest: o.alphaTest, side: o.side, transparent: o.transparent, vertexColors: o.vertexColors }); k.name = o.name; n = wrap(k); done.set(m, n); return n; };
     for (const o of this.mesh) o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     if (this.hat) this.hat.o.traverse((x) => { const mm = x as THREE.Mesh; if (mm.isMesh) mm.material = conv(mm.material as THREE.Material); });
   }
