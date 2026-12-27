@@ -32,6 +32,7 @@
 .ti-big.urge, .ti-st.urge { animation: ti-urge 1.7s infinite; } @keyframes ti-urge { 50% { box-shadow: 0 0 0 .32em rgba(230, 171, 69, .5); } }
 .ti-nav { position: absolute; left: 1.5em; bottom: 1.4em; display: flex; flex-direction: column; align-items: flex-start; gap: .4em; }
 .ti-st { display: flex; align-items: center; gap: .6em; font-size: 1.14em; padding: .38em .8em .4em .5em; border-radius: .3em; background: rgba(18, 8, 3, .5); } .ti-st:hover { background: rgba(80, 26, 14, .85); } .ti-st[aria-pressed=true] { background: rgba(156, 44, 27, .85); }
+.ti-tip { display: flex; align-items: center; gap: .55em; font-size: .98em; font-style: italic; margin: .15em 0 0 .3em; } .ti-tip kbd { font-style: normal; border: .09em solid rgba(248, 237, 211, .6); border-radius: .25em; padding: .25em .45em .2em; background: rgba(18, 8, 3, .5); }
 .ti-say { position: absolute; left: 50%; bottom: 1.2em; transform: translateX(-50%); width: min(33em, 44%); text-align: center; padding: .9em 1.6em .8em; background: radial-gradient(closest-side, rgba(18, 8, 3, .72), rgba(18, 8, 3, .45) 62%, transparent); opacity: 0; transition: opacity .15s; }
 .ti-say .who { color: var(--ocre); } .ti-say p { font-size: 1.36em; line-height: 1.22; text-wrap: balance; }
 .ti-talk { position: absolute; left: 50%; bottom: 8.4em; transform: translateX(-50%); width: min(37em, 52%); display: grid; grid-template-columns: 1fr 1fr; gap: .4em .5em; padding: .8em; background: rgba(18, 8, 3, .80); border-radius: .5em; pointer-events: auto; }
@@ -42,3 +43,18 @@
 .ti-bag { right: 1.6em; bottom: 15.6em; width: 25em; max-width: 60%; }
 .ti-sum { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 33em; max-width: 90%; } .ti-sum .ti-big { margin: .9em auto 0; width: max-content; }
 .ti[data-end] :is(.ti-money, .ti-nav, .ti-list, .ti-hint) { visibility: hidden; }
+@media (pointer: coarse) { .ti-tip { display: none; } }
+/* the open list needs the room of the hint */
+.ti-list.open { z-index: 2; } .ti:has(.ti-list.open) .ti-hint { opacity: 0; }
+/* his goodbye sits beside the bill, not on it */
+@media (min-aspect-ratio: 3/2) { .ti[data-end] .ti-say { left: 1.5em; bottom: auto; top: 50%; transform: translateY(-50%); width: calc(50% - 19em); padding-inline: 1em; } }
+/* small frames: the list folds to its title until it is pressed, the bag takes the whole height */
+@media (max-width: 760px), (max-height: 470px) {
+  .ti .ti-list:not(.open) { width: auto; padding: .5em .9em .45em; } .ti-list:not(.open) h2 { gap: 1em; margin: 0; } .ti-list:not(.open) ul { display: none; } .ti-list.open { z-index: 4; }
+  .ti-bag { top: 1em; bottom: auto; max-height: calc(100% - 2em); overflow: auto; } .ti-sum { max-height: 96%; overflow: auto; } .ti-hint { left: 50%; max-width: 40vw; font-size: 1.12em; padding: .4em 1em; } .ti-talk { bottom: 1em; z-index: 2; background: rgba(18, 8, 3, .94); width: min(37em, 76%); }
+  .ti-tip { display: none; } .ti:has(.ti-bag) :is(.ti-hint, .ti-money, .ti-say), .ti:has(.ti-talk:not([hidden])) :is(.ti-hint, .ti-money, .ti-nav), .ti:has(.ti-list.open) .ti-say { visibility: hidden; }
+  .ti:has(.ti-talk:not([hidden])) .ti-say { bottom: auto; top: .4em; }
+}
+@media (max-width: 520px) { .ti[data-end] .ti-say { display: none; }
+  .ti-hint { top: 4em; max-width: 90vw; } .ti-nav { flex-flow: row wrap; right: 1em; left: 1em; bottom: 1em; } .ti-money { bottom: 8em; } .ti-say { bottom: 22em; width: 94%; } .ti-talk { width: 94%; grid-template-columns: 1fr; } .ti-bag { max-width: 94%; right: 3%; }
+}

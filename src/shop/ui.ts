@@ -2,6 +2,7 @@
 import '../ui/hud.css';
 import './ui.css';
 import { lettering } from '../ui/brush';
+import { keyOf } from '../ui/teclas';
 import type { BagRow, Hit, LabelInfo, ListRow, Panel, PanelState, Station, Summary, Ticket } from './flow';
 import type { Choice, Said } from './talk';
 export interface UiCalls { usual(): void; pay(): void; talk(): void; endTalk(): void; choose(id: string): void; station(s: Station): void; takeOut(key: string): void; leave(): void; }
@@ -19,7 +20,7 @@ export class ShopUi implements Panel {
     this.root.lang = 'es-AR'; this.list.append(el('h2', '', lettering('La lista', 14, 5), el('kbd', '', 'L')), this.ul); this.list.addEventListener('click', () => this.toggleList()); this.hint.setAttribute('role', 'status'); this.sayB.setAttribute('aria-live', 'polite'); this.sayB.append(this.who, this.line); this.talkB.hidden = true;
     this.pay = btn('ti-big', () => calls.pay(), span('', 'Listo, cobrame'), el('kbd', '', 'Enter')); this.usual = btn('ti-big quiet', () => calls.usual(), span('', 'Dame lo de siempre'), el('kbd', '', 'F'));
     const nav = (s: Station, k: string, t: string) => btn('ti-st', () => calls.station(s), el('kbd', '', k), span('', t)); this.st = { mostrador: nav('mostrador', 'Q', 'Mostrador'), almacen: nav('almacen', 'E', 'Leña y almacén') };
-    this.box.append(this.hint, this.list, this.lab, this.tick, this.sayB, this.talkB, el('div', 'ti-money', btn('ti-total', () => this.toggleBag(), span('sm', 'Llevás'), this.big, this.left), this.usual, this.pay), el('div', 'ti-nav', this.st.mostrador, this.st.almacen, btn('ti-st', () => calls.talk(), el('kbd', '', 'T'), span('', 'Hablar con Cacho')), btn('ti-st', () => this.toggleBag(), el('kbd', '', 'B'), span('', 'Ver la bolsa')))); this.root.append(this.box); host.append(this.root);
+    this.box.append(this.hint, this.list, this.lab, this.tick, this.sayB, this.talkB, el('div', 'ti-money', btn('ti-total', () => this.toggleBag(), span('sm', 'Llevás'), this.big, this.left), this.usual, this.pay), el('div', 'ti-nav', this.st.mostrador, this.st.almacen, btn('ti-st', () => calls.talk(), el('kbd', '', 'T'), span('', 'Hablar con Cacho')), btn('ti-st', () => this.toggleBag(), el('kbd', '', 'B'), span('', 'Ver la bolsa')), el('div', 'ti-tip', el('kbd', '', 'Clic derecho'), span('', 'mantenelo y mirás de cerca')))); this.root.append(this.box); host.append(this.root);
   }
   state(s: PanelState): void {
     this.last = s; this.hint.textContent = s.hint; this.big.textContent = s.spent; this.left.textContent = s.fiado ? `Le debés ${s.fiado} a Cacho` : `Te quedan ${s.left}`; this.left.classList.toggle('low', s.low);
@@ -48,7 +49,7 @@ export class ShopUi implements Panel {
   private closeBag(): void { this.bag?.remove(); this.bag = null; }
   private paintBag(r: BagRow[]): void { this.bag!.replaceChildren(el('h2', '', lettering('En la bolsa', 14, 6)), r.length ? el('div', 'rows', ...r.map((q) => el('div', 'row', span('', q.text), span('', q.price), btn('x', () => this.calls.takeOut(q.key), 'Sacar')))) : el('p', '', 'Nada todavía. Ni un chorizo.')); }
   key(e: KeyboardEvent): boolean {
-    const k = e.key.toLowerCase(), c = this.calls; if (this.end) { if (k === 'enter') { c.leave(); return true; } return false; }
+    const k = keyOf(e), c = this.calls; if (this.end) { if (k === 'enter') { c.leave(); return true; } return false; }
     if (!this.talkB.hidden) { const n = Number(k); if (n >= 1 && n <= this.choices.length) { c.choose(this.choices[n - 1]!.id); return true; } if (k === 'escape') { c.endTalk(); return true; } }
     const act: Record<string, () => void> = { q: () => c.station('mostrador'), e: () => c.station('almacen'), t: () => c.talk(), l: () => this.toggleList(), b: () => this.toggleBag(), f: () => c.usual(), enter: () => c.pay(), escape: () => this.closeBag() }; if (!act[k]) return false; act[k]!(); return true;
   }

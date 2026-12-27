@@ -4,6 +4,7 @@ import { lettering, svgEl, type Pt } from './brush';
 import { filete, line, ring, sign, swoosh, truco } from './filete';
 import { icon, type IconName } from './icons';
 import { hash3 } from '../shared/rng';
+import { keyOf, shortcut } from './teclas';
 import { readMs } from '../gameplay/dialogue/types';
 
 export type Tool = 'pinza' | 'pala' | 'sal' | 'abanico' | 'mano' | 'cuchillo';
@@ -27,15 +28,24 @@ export interface OrderInfo { who: string; text: string; options: { id: string; l
 export interface HudLine { who: string; text: string; ms?: number; replies?: { id: string; label: string }[]; interrupt?: boolean }
 export interface Settings { calidad: 'baja' | 'media' | 'alta'; volumen: number; sensibilidad: number; dificultad: 'facil' | 'normal' | 'dificil' }
 
-const TOOLS: { id: Tool; name: string; how: string }[] = [
-  { id: 'pinza', name: 'Pinza', how: 'Agarrás y llevás. Con F das vuelta lo que tenés apuntado; con G, todo.' },
-  { id: 'pala', name: 'Pala', how: 'Arrimás brasa o la corrés. Con la L, otro leño.' },
-  { id: 'sal', name: 'Sal', how: 'Gruesa y desde arriba. De los dos lados, si te acordás.' },
-  { id: 'abanico', name: 'Abanico', how: 'Avivás la brasa. Suave, que vuela la ceniza.' },
-  { id: 'mano', name: 'Mano', how: 'Arriba de la brasa, contás. Arriba de la carne, tocás. Ese es el termómetro.' },
-  { id: 'cuchillo', name: 'Cuchillo', how: 'Para el final, y después de que descanse.' },
+/** `how` is read in the help screen; `now` is what to do with the mouse, shown beside the tool the first time it is picked up. */
+const TOOLS: { id: Tool; name: string; how: string; now: string }[] = [
+  { id: 'pinza', name: 'Pinza', how: 'Mantené apretado sobre la carne y llevala adonde quieras.', now: 'Mantené apretado sobre la carne y llevala.' },
+  { id: 'pala', name: 'Pala', how: 'Mantené apretado y arrastrá la brasa del brasero hasta abajo de la parrilla.', now: 'Mantené apretado y arrastrá la brasa.' },
+  { id: 'sal', name: 'Sal', how: 'Mantené apretado arriba de la carne. De los dos lados, si te acordás.', now: 'Mantené apretado arriba de la carne.' },
+  { id: 'abanico', name: 'Abanico', how: 'Mantené apretado y avivás la brasa. Suave, que vuela la ceniza.', now: 'Mantené apretado y avivás la brasa.' },
+  { id: 'mano', name: 'Mano', how: 'Apretada arriba de la brasa, contás cuánto aguantás. Con un clic en la carne, la tocás. Ese es el termómetro.', now: 'Apretá arriba de la brasa y contás. Clic en la carne y la tocás.' },
+  { id: 'cuchillo', name: 'Cuchillo', how: 'Un clic donde quieras el corte. Para el final, y después de que descanse.', now: 'Clic en la carne, donde quieras el corte.' },
 ];
+/** The rest of the keys, for the help screen. */
+const KEYS: [keys: string[], what: string][] = [
+  [['F', 'Clic derecho'], 'Dar vuelta lo que apuntás'], [['G'], 'Dar vuelta todo, de a uno'], [['Rueda', 'W', 'S'], 'Subir o bajar la parrilla. Más abajo, más fuerte'], [['Rueda', 'R'], 'Girar la pieza que llevás en la pinza'],
+  [['Q', 'E'], 'Mirar las brasas, la parrilla o la tabla'], [['D', 'A', 'L', 'P'], 'Diario, astillas, leño y fósforo'], [['C'], 'Chorizo listo en la tabla: choripán para la mesa, y esperan mejor'], [['Enter'], 'Servir. Después, llevá la tabla con W o apretando'],
+  [['Z', 'X', 'C'], 'Contestarle a la familia'], [['×2'], 'Arriba a la derecha: el tiempo va al doble'], [['Esc'], 'Pausa. La única manera de que esperen'],
+];
+const KEYS_SHOP: [keys: string[], what: string][] = [[['Clic'], 'Elegir lo que señalás'], [['Clic derecho'], 'Mantenerlo: mirar de cerca'], [['T'], 'Charlar: te corta a medida'], [['F'], '«Dame lo de siempre»'], [['L', 'B'], 'La lista y la bolsa'], [['Enter'], 'Pagar']];
 const VIEWS: { id: View; name: string }[] = [{ id: 'brasas', name: 'Brasas' }, { id: 'parrilla', name: 'Parrilla' }, { id: 'tabla', name: 'Tabla' }];
+const CRANK = 'Rueda o W y S: subís y bajás la parrilla', TURN = 'Rueda o R: girás la pieza';
 const REPLY_KEYS = ['z', 'x', 'c'];
 const LOADING = [
   'Prendiendo el fuego...', 'Buscando los fósforos que estaban acá recién...', 'Limpiando la parrilla con media cebolla...', 'Esperando al Tincho. Bueno, arrancamos sin el Tincho.',
@@ -49,7 +59,9 @@ function clean(o: unknown): Settings {
   return { calidad: pick('calidad', ['baja', 'media', 'alta'], DEFAULTS.calidad), volumen: num('volumen', 0, 1, DEFAULTS.volumen), sensibilidad: num('sensibilidad', 0.4, 2, DEFAULTS.sensibilidad), dificultad: pick('dificultad', ['facil', 'normal', 'dificil'], DEFAULTS.dificultad) };
 }
 const DEFAULTS: Settings = { calidad: 'alta', volumen: 0.8, sensibilidad: 1, dificultad: 'normal' };
-const STORE = 'el-asador.ajustes';
+const STORE = 'el-asador.ajustes', SEEN = 'el-asador.visto';
+/** Driven by tools/: a headless page loses and gains focus on its own. */
+const AUTO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('captura');
 const DIFF: Record<Settings['dificultad'], string> = {
   facil: 'Con termómetro. No se lo cuentes a nadie.', normal: 'A ojo, a oído y a mano. Como corresponde.', dificil: 'Brasa caprichosa y familia con hambre.',
 };
@@ -74,13 +86,18 @@ export class Hud {
   private game!: El; private clock!: El; private thermo!: El; private thermoN!: El; private hintEl!: El; private speedB!: El; private fuelBox!: El; private fuelB = new Map<Fuel, { b: El; n: El }>(); private fuelK = '';
   private tools = new Map<Tool, El>(); private views = new Map<View, El>();
   private subs!: El; private hand!: El; private stage!: El; private live!: El; private pieceEl!: El; private statusEl!: El; private serveB!: El; private crankEl!: El; private orderEl!: El; private orderIds: string[] = []; private pieceK = ''; private statusK = '';
-  private minute = -1; private thermoV = NaN; private hintT: string | null = null; private handLeft = 0;
+  private crankT!: El; private now1!: El; private carrying = false; private minute = -1; private thermoV = NaN; private hintT: string | null = null; private handLeft = 0;
   // subtitles
   private queue: HudLine[] = []; private cur: { l: HudLine; left: number } | null = null; private gap = 0;
   private timer: number; private last = performance.now();
   private loadI = 0; private loadT = 0; private loadFixed = false;
   private menuBack: (() => void) | null = null; private menuAt = 0;
   private onKey = (e: KeyboardEvent) => this.key(e);
+  /** Gone to another window, or to the page around the game: keys no longer arrive, so the fire waits instead of burning the meat. */
+  private onAway = () => { if (this.screen === 'play' && !this.paused && !this.el.classList.contains('eh-off') && !AUTO) { this.away = true; this.togglePause(true); } };
+  private onHide = () => { if (document.hidden) this.onAway(); };
+  private onSize = () => this.fit();
+  private away = false; private tipLeft = 0; private seen = new Set<string>();
 
   constructor(root: HTMLElement, cb: HudCallbacks) {
     this.cb = cb;
@@ -93,9 +110,12 @@ export class Hud {
     this.buildGame();
     this.el.append(this.game, this.subs, this.stage, this.live);
     root.append(this.el);
-    window.addEventListener('keydown', this.onKey, true);
+    window.addEventListener('keydown', this.onKey, true); window.addEventListener('blur', this.onAway); document.addEventListener('visibilitychange', this.onHide); window.addEventListener('resize', this.onSize);
+    try { this.seen = new Set(JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]); } catch { /* storage blocked: tips come back every time */ }
     this.timer = window.setInterval(() => this.tick(), 100);
   }
+  /** Came in through the door for phones (./celular): fingers only. */
+  private get visitor(): boolean { return this.el.parentElement?.dataset.visita !== undefined; }
   /** Saved settings, so the game can apply them at start-up. */
   get settings(): Readonly<Settings> { return this._settings; }
 
@@ -115,7 +135,13 @@ export class Hud {
     this.screen = s; this.el.dataset.screen = s;
     this.stage.replaceChildren(); this.stage.className = 'eh-stage'; this.menuBack = null;
   }
-  private focusFirst(): void { this.menuAt = performance.now(); (this.stage.querySelector('.eh-btn') as HTMLElement | null)?.focus({ preventScroll: true }); }
+  /** Menus and the verdict shrink a little when the window is short; past that they scroll, so nothing is ever out of reach. */
+  private fit(): void {
+    const e = this.stage.querySelector<HTMLElement>('.eh-col, .eh-paper'); if (!e) return; const paper = e.classList.contains('eh-paper'), S = this.stage; e.style.removeProperty('zoom'); S.classList.remove('eh-tall');
+    const room = S.clientHeight * (paper ? 0.985 : 0.96), need = (): number => (paper ? e.offsetHeight + e.offsetWidth * 0.02 /* it hangs a little crooked */ : [...e.children].reduce((a, c) => { const m = getComputedStyle(c); return a + (c as HTMLElement).getBoundingClientRect().height + Math.max(0, parseFloat(m.marginTop)) + Math.max(0, parseFloat(m.marginBottom)); }, 0));
+    const n = need(); if (!room || n <= room) return; const least = Math.min(1, 11.5 / parseFloat(getComputedStyle(this.el).fontSize)), z = Math.max(least, (room / n) * 0.995); e.style.setProperty('zoom', z.toFixed(3)); if (n * z > room * 1.01) S.classList.add('eh-tall');
+  }
+  private focusFirst(): void { this.fit(); this.menuAt = performance.now(); (this.stage.querySelector('.eh-btn') as HTMLElement | null)?.focus({ preventScroll: true }); }
 
   /* ---------------------------------------------------------------- loading */
   loading(p: number, text?: string): void {
@@ -148,7 +174,7 @@ export class Hud {
       this.menuItem('Ajustes', () => this.settingsMenu(() => this.titleMenu())),
       this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())));
     const c = this.career, l = c?.levels[c.at];
-    this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), ...(c && l ? [h('p', 'eh-now', h('b', '', l.name), ` · ${c.fame}`)] : []), nav);
+    this.side('eh-title', sign(), h('p', 'eh-motto', this.visitor ? 'Estás de visita: para cocinar en serio, una compu.' : 'El fuego no se apura. La familia, sí.'), ...(c && l ? [h('p', 'eh-now', h('b', '', l.name), ` · ${c.fame}`)] : []), nav);
     this.focusFirst();
   }
   private levelMenu(): void {
@@ -158,7 +184,7 @@ export class Hud {
       if (!l.open) b.setAttribute('aria-disabled', 'true'); if (i === c.at) b.setAttribute('aria-current', 'true'); return b;
     });
     this.side('eh-levels', h('h2', 'eh-h', lettering('¿Quiénes vienen?', 17, 3)), h('p', 'eh-motto', `En el barrio: ${c.fame.toLowerCase()}.`), h('nav', 'eh-menu', ...items, this.menuItem('Volver', () => this.titleMenu())));
-    (items[c.at] ?? items[0])?.focus({ preventScroll: true }); this.menuAt = performance.now();
+    this.fit(); (items[c.at] ?? items[0])?.focus({ preventScroll: true }); this.menuAt = performance.now();
   }
   private pauseMenu(): void {
     this.menuBack = () => this.togglePause(false);
@@ -167,7 +193,7 @@ export class Hud {
       if (sure) { this.pause(false); this.cb.onRestart(false); return; }
       sure = true; again.replaceChildren(swoosh(5), lettering('¿Seguro? Se tira todo', 15, 4)); again.setAttribute('aria-label', '¿Seguro? Se tira todo');
     });
-    this.side('eh-paused', h('h2', 'eh-h', lettering('Pausa', 17, 3)), h('p', 'eh-motto', 'El fuego te espera. La familia, no tanto.'),
+    this.side('eh-paused', h('h2', 'eh-h', lettering('Pausa', 17, 3)), h('p', 'eh-motto', this.away ? 'Te fuiste un segundo y paramos el reloj.' : 'El fuego te espera. La familia, no tanto.'),
       h('nav', 'eh-menu', this.menuItem('Seguir', () => this.togglePause(false)), this.menuItem('Ajustes', () => this.settingsMenu(() => this.pauseMenu())),
         this.menuItem('Cómo se juega', () => this.helpMenu(() => this.pauseMenu())), again));
     this.focusFirst();
@@ -210,10 +236,10 @@ export class Hud {
   private helpMenu(back: () => void): void {
     this.menuBack = back;
     const li = (key: string, ic: IconName, name: string, how: string) => h('li', '', h('kbd', '', key), icon(ic), h('div', '', h('b', '', lettering(name, 15, name.length)), h('span', '', how)));
+    const keys = (title: string, l: typeof KEYS, cls = '') => h('section', 'eh-keys ' + cls, h('h3', '', lettering(title, 15, title.length)), h('dl', '', ...l.map(([k, what]) => h('div', '', h('dt', '', ...k.map((x) => h('kbd', '', x))), h('dd', '', what)))));
     this.side('eh-help', h('h2', 'eh-h', lettering('Cómo se juega', 17, 3)),
       h('p', 'eh-lead', 'Un asado completo y una sola parrilla. Lo grande va primero, lo chico tarda menos, y todo tiene que llegar junto a la mesa. Apuntale a cada cosa y te dice cómo está.'),
-      h('ul', 'eh-tools', ...TOOLS.map((t, i) => li(String(i + 1), t.id, t.name, t.how)),
-        li('Rueda', 'manija', 'Manija', 'Sube y baja la parrilla. Más abajo, más fuerte.'), li('C', 'cuchillo', 'Choripán', 'Un chorizo listo en la tabla sale para la mesa en pan. La espera se hace más corta.'), li('Esc', 'pausa', 'Pausa', 'La única manera de que esperen.')),
+      h('div', 'eh-helpg', h('ul', 'eh-tools', ...TOOLS.map((t, i) => li(String(i + 1), t.id, t.name, t.how))), h('div', '', keys('Las teclas', KEYS), keys('En lo de Don Cacho', KEYS_SHOP, 'two'))),
       h('nav', 'eh-menu', this.menuItem('Entendido', back)));
     this.focusFirst();
   }
@@ -223,17 +249,18 @@ export class Hud {
     const rail = h('div', 'eh-rail'); rail.setAttribute('role', 'toolbar'); rail.setAttribute('aria-label', 'Herramientas'); rail.setAttribute('aria-orientation', 'vertical');
     TOOLS.forEach((t, i) => {
       const b = this.btn('eh-tool', `${t.name}, tecla ${i + 1}`, () => { this.setTool(t.id); this.cb.onTool(t.id); }, swoosh(i + 2), h('kbd', '', String(i + 1)), icon(t.id), h('span', 'eh-name', lettering(t.name, 15, i + 1)));
-      b.setAttribute('aria-pressed', 'false'); this.tools.set(t.id, b); rail.append(b);
+      b.setAttribute('aria-pressed', 'false'); b.title = t.how; this.tools.set(t.id, b); rail.append(b);
     });
+    this.now1 = h('p', 'eh-now1'); this.now1.setAttribute('role', 'status'); rail.append(this.now1);
     const vs = h('div', 'eh-views'); vs.setAttribute('role', 'group'); vs.setAttribute('aria-label', 'Mirar');
     for (const v of VIEWS) {
-      const b = this.btn('eh-view', `Mirar: ${v.name}`, () => { this.setView(v.id); this.cb.onView(v.id); }, lettering(v.name, 15, v.name.length), line(200, 9, v.name.length));
+      const b = this.btn('eh-view', `Mirar: ${v.name}, teclas Q y E`, () => { this.setView(v.id); this.cb.onView(v.id); }, lettering(v.name, 15, v.name.length), line(200, 9, v.name.length));
       b.setAttribute('aria-pressed', 'false'); this.views.set(v.id, b); vs.append(b);
     }
     vs.prepend(h('kbd', '', 'Q')); vs.append(h('kbd', '', 'E'));
     this.fuelBox = h('div', 'eh-fuel'); this.fuelBox.setAttribute('role', 'group'); this.fuelBox.setAttribute('aria-label', 'Fuego');
     for (const [id, name, say, key] of FUELS) { const n = h('i', ''), b = this.btn('eh-log', say, () => this.cb.onFuel(id), icon(id), h('span', '', name), n, h('kbd', '', key)); this.fuelB.set(id, { b, n }); this.fuelBox.append(b); }
-    const crank = this.crankEl = h('div', 'eh-crank', icon('manija'), h('span', '', 'Rueda: subís o bajás la parrilla'));
+    const crank = this.crankEl = h('div', 'eh-crank', icon('manija'), (this.crankT = h('span', '', CRANK)));
     this.clock = h('div', 'eh-clock'); this.clock.setAttribute('role', 'timer'); this.clock.setAttribute('aria-label', 'Hora');
     this.thermoN = h('span'); this.thermo = h('div', 'eh-thermo', icon('termo'), this.thermoN); this.thermo.hidden = true;
     this.speedB = this.btn('eh-speed', 'Velocidad', () => { const x = this.speed === 1 ? 2 : 1; this.setSpeed(x); this.cb.onSpeed(x); });
@@ -251,7 +278,14 @@ export class Hud {
     this.setScreen('play');
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
-  setTool(t: Tool): void { for (const [k, b] of this.tools) b.setAttribute('aria-pressed', String(k === t)); }
+  setTool(t: Tool): void { for (const [k, b] of this.tools) { const on = k === t; if (on && b.getAttribute('aria-pressed') !== 'true') this.tip(t); b.setAttribute('aria-pressed', String(on)); } }
+  /** The first time a tool is picked up it says what to do with the mouse; it goes on its own, or with the next tool. */
+  private tip(t: Tool): void {
+    this.now1.classList.remove('on'); this.tipLeft = 0; if (this.screen !== 'play' || this.seen.has(t)) return; this.seen.add(t); try { localStorage.setItem(SEEN, JSON.stringify([...this.seen])); } catch { /* private mode */ }
+    const T = TOOLS.find((q) => q.id === t)!; this.now1.replaceChildren(h('b', '', `${T.name}: `), T.now); this.now1.classList.add('on'); this.tipLeft = 8000;
+  }
+  /** The wheel turns the piece while the tongs hold it: the label by the crank says so. */
+  holding(on: boolean): void { if (on === this.carrying) return; this.carrying = on; this.crankT.textContent = on ? TURN : CRANK; this.crankEl.classList.toggle('on', on); }
   setView(v: View): void { for (const [k, b] of this.views) b.setAttribute('aria-pressed', String(k === v)); this.fuelBox.hidden = v !== 'brasas'; this.crankEl.hidden = v !== 'parrilla'; }
   /** What is left in the pile; null hides a button. `next` marks the step that is due. */
   fuel(left: Record<Fuel, number | null>, next: Fuel | null): void {
@@ -364,7 +398,7 @@ export class Hud {
     this.stage.className = 'eh-stage eh-end';
     this.stage.append(paper);
     if (v.applause) this.stage.append(h('div', 'eh-applause', lettering('¡Un aplauso', 18, 2), lettering('para el asador!', 18, 6), filete()));
-    this.menuAt = performance.now(); again.focus({ preventScroll: true });
+    this.fit(); this.menuAt = performance.now(); again.focus({ preventScroll: true });
   }
 
   /* ---------------------------------------------------------------- state */
@@ -373,7 +407,7 @@ export class Hud {
     if (p === this.paused || this.screen !== 'play') return;
     this.paused = p;
     if (p) { this.el.dataset.paused = ''; this.pauseMenu(); }
-    else { this.el.removeAttribute('data-paused'); this.menuBack = null; this.stage.className = 'eh-stage'; this.stage.replaceChildren(); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }
+    else { this.away = false; this.el.removeAttribute('data-paused'); this.menuBack = null; this.stage.className = 'eh-stage'; this.stage.replaceChildren(); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }
   }
   error(text: string): void {
     this.setScreen('error');
@@ -382,11 +416,11 @@ export class Hud {
     box.setAttribute('role', 'alert'); this.stage.append(box); this.focusFirst();
   }
   hidden(b: boolean): void { this.el.classList.toggle('eh-off', b); }
-  dispose(): void { window.clearInterval(this.timer); window.removeEventListener('keydown', this.onKey, true); this.el.remove(); }
+  dispose(): void { window.clearInterval(this.timer); window.removeEventListener('keydown', this.onKey, true); window.removeEventListener('blur', this.onAway); document.removeEventListener('visibilitychange', this.onHide); window.removeEventListener('resize', this.onSize); this.el.remove(); }
 
   private get inMenu(): boolean { return this.paused || this.screen === 'title' || this.screen === 'verdict' || this.screen === 'error'; }
   private key(e: KeyboardEvent): void {
-    if (/^F\d/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^F\d/.test(e.key) || shortcut(e)) return;
     if (this.inMenu) {
       // a key held from the game must not press a button that has just appeared
       if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || performance.now() - this.menuAt < 400)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -402,7 +436,7 @@ export class Hud {
     }
     if (this.screen === 'play' && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { this.togglePause(true); this.menuAt = performance.now(); } return; }
     if (this.screen === 'play' && this.cur?.l.replies && !e.repeat) {
-      const i = REPLY_KEYS.indexOf(e.key.toLowerCase());
+      const i = REPLY_KEYS.indexOf(keyOf(e));
       if (i >= 0 && i < this.cur.l.replies.length) { e.preventDefault(); e.stopImmediatePropagation(); this.answer(i); }
     }
   }
@@ -413,6 +447,7 @@ export class Hud {
       const p = this.stage.querySelector('.eh-loadtext') as HTMLElement | null; if (p) p.textContent = LOADING[this.loadI]!;
     }
     if ((this.screen !== 'play' && this.screen !== 'verdict') || this.paused || this.el.classList.contains('eh-off')) return;
+    if (this.tipLeft > 0 && (this.tipLeft -= dt) <= 0) this.now1.classList.remove('on');
     if (this.handLeft > 0 && (this.handLeft -= dt) <= 0) this.hand.classList.remove('on');
     if (this.cur) { if ((this.cur.left -= dt) <= 0) { this.cur = null; this.gap = 200; this.subs.classList.remove('on'); } }
     else if (this.gap > 0) this.gap -= dt;

@@ -1,6 +1,10 @@
 /** UI bench: dev.html?s=<screen>&bg=claro|oscuro. Never imported by the game. */
 import { Hud, type Verdict } from './hud';
 import { LEVELS, title } from '../gameplay/career';
+import { ShopCore } from '../shop/talk';
+import { ShopFlow, type Hit, type Stage, type Station } from '../shop/flow';
+import { ShopUi } from '../shop/ui';
+import { door } from './celular';
 const q = new URLSearchParams(location.search), s = q.get('s') ?? 'title', dark = q.get('bg') === 'oscuro';
 const c = document.getElementById('bg') as HTMLCanvasElement, W = (c.width = 960), H = (c.height = 540), g = c.getContext('2d')!;
 let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
@@ -27,6 +31,20 @@ const bad: Verdict = { total: 2.4, applause: false, who: 'El Tincho', phrase: 'U
   { label: 'Punto', score: 1, note: 'Pasó por cocido y siguió de largo.' }, { label: 'Costra', score: 0, note: 'Eso no es costra, es revestimiento.' }, { label: 'Parejo', score: 5, note: 'Un lado sí, un lado no.' },
   { label: 'Jugosidad', score: 2, note: 'Se pasó el vino como si fuera agua. Porque era necesario.' }, { label: 'Sal', score: 3, note: 'Alguien preguntó si era dietético.' }, { label: 'Tiempo', score: 4, note: 'El primo chico cumplió años esperando.' }] };
 const CAREER = { at: 1, fame: title(31), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: i === 0 ? 8.7 : 0, open: i < 2 })) };
+/** The real shop screen and conversation over a stage that does nothing. */
+const shop = (what: (f: ShopFlow, ui: ShopUi) => void): void => {
+  hud.hidden(true); let at: Station = 'mostrador', f!: ShopFlow; const no = () => {}, stage = { get station() { return at; }, busy: 0, goTo: (x: Station) => { at = x; }, highlight: no, speak: no, serve: (_: number, a: () => void, b: () => void) => { a(); b(); return true; }, serveGood: (_: string, b: () => void) => b(), addOffer: no, removeOffer: no, show: (_: number[], a: () => void) => a(), bagShown: (_: number[], b: () => void) => b(), returnShown: no, putBack: no, setBag: no } as Stage;
+  const ui = new ShopUi(document.getElementById('ui')!, { usual: () => f.usual(), pay: () => f.pay(), talk: () => f.talk(), endTalk: () => f.endTalk(), choose: (id) => f.choose(id), station: (x) => f.station(x), takeOut: (k) => f.takeOut(k), leave: () => f.leave() });
+  f = new ShopFlow(new ShopCore(3), stage, ui); (window as unknown as { shop: unknown }).shop = { f, ui }; f.start(); f.update(0.1); what(f, ui); window.addEventListener('keydown', (e) => ui.key(e));
+};
+const full = (): void => {
+  game(); hud.setTool('mano'); hud.setClock(5000); hud.hint('Va a llover: las brasas pierden calor. Juntalas debajo de la carne, bajá un poco la parrilla y no te vayas a ningún lado.');
+  hud.status([{ name: 'Fuego', text: 'brasas para arrastrar', tone: 'ojo', k: 0.4 }, { name: 'Vacío', text: 'dorado, para dar vuelta', tone: 'bien', k: 0.7 }, { name: 'Chorizos ×4', text: 'quemándose', tone: 'mal', k: 0.9 }, { name: 'Tira de asado', text: 'para mirar', tone: 'bien', k: 0.5 }, { name: 'Provoleta', text: 'para mirar', tone: 'bien', k: 0.5 }, { name: 'Mollejas ×2', text: 'crudas', tone: 'nada', k: 0.2 }]);
+  hud.piece({ name: 'Tira de asado', rows: [['Abajo', 'dorada, un poco pasada', 'ojo'], ['Arriba', 'pálida', 'nada'], ['Adentro', 'a punto', 'bien']], x: 0.5, y: 0.6 });
+  hud.say({ who: 'La abuela', text: 'Nene, yo no quiero apurar a nadie, pero a mi edad un asado de tres horas es una apuesta. ¿Falta mucho?', ms: 60000, replies: [{ id: 'a', label: 'Diez minutos, abuela' }, { id: 'b', label: 'Lo bueno se hace esperar' }, { id: 'c', label: 'Preguntale al viejo' }] });
+};
+const table = (n: number): void => { hud.play(); hud.setServing(true); hud.order({ who: 'La abuela', text: 'A mí dame algo blandito, que con estos dientes ya no negocio. Y si hay molleja, mejor.', options: [['Vacío de la punta', 'cocido', 1], ['Vacío del medio', 'jugoso', 3], ['Chorizo', 'bien dorado', 4], ['Morcilla', 'pasable', 2], ['Tira de asado', 'a punto', 2], ['Molleja', 'bien dorada', 1], ['Provoleta', 'con historia', 1], ['Matambre', 'seco', 2]].slice(0, n).map(([label, sub, left], i) => ({ id: 'o' + i, label: label as string, sub: sub as string, left: left as number })) }); };
+const menu = (label: string): void => { hud.career = CAREER; hud.title(); (document.querySelector(`[aria-label="${label}"]`) as HTMLElement | null)?.click(); };
 const game = () => { hud.play(); hud.setClock(2460); hud.setTool('pala'); };
 ({
   loading: () => hud.loading(0.62, 'Buscando los fósforos que estaban acá recién...'), title: () => { hud.career = CAREER; hud.title(); }, levels: () => { hud.career = CAREER; hud.title(); (document.querySelector('[aria-label="Elegir asado"]') as HTMLElement | null)?.click(); }, play: game,
@@ -36,5 +54,11 @@ const game = () => { hud.play(); hud.setClock(2460); hud.setTool('pala'); };
   noise: () => { game(); hud.say({ who: 'Pancho', text: '(Pancho cambia de lugar. Ahora está más cerca.)', ms: 60000 }); },
   hand: () => { game(); hud.setTool('mano'); hud.handTest(Number(q.get('n') ?? 4)); }, pause: () => { game(); hud.pause(true); },
   good: () => hud.verdict({ ...good, news: 'Se corrió la bola. Lo que sigue: Vienen los pibes.', next: 'El que sigue' }), bad: () => hud.verdict(bad), error: () => hud.error('Tu navegador no pudo encender la parrilla 3D. Probá con otro más nuevo o actualizá los controladores de video.'),
+  full, brasas: () => { full(); hud.setView('brasas'); hud.fuel({ diario: 3, astillas: 0, lenio: 7, fosforo: 1 }, 'lenio'); }, servir: () => { full(); hud.clearLines(); hud.setView('tabla'); hud.holding(true); hud.serve(true); hud.say({ who: 'El viejo', text: 'Dejala descansar un cachito, que se acomodan los jugos.', ms: 60000 }); }, mesa: () => table(4), mesa8: () => table(8), carga: () => { hud.play(); hud.setServing(true); hud.hint('Agarraste la tabla. Mantené apretado (o W) para caminar y equilibrala con el mouse.'); },
+  help: () => menu('Cómo se juega'), settings: () => menu('Ajustes'), paused_help: () => { game(); hud.pause(true); (document.querySelector('[aria-label="Cómo se juega"]') as HTMLElement).click(); },
+  largo: () => hud.verdict({ ...good, title: 'Conociendo al suegro', phrase: 'Yo de asados algo sé, y te digo la verdad: este estaba mejor que el mío. No lo repitas.', items: [...good.items, { label: 'La mesa', score: 8, note: 'Pancho, feliz. Ezequiel el primo chico, no tanto. Vieron irse un chorizo al pasto.' }], news: 'En el barrio ya te dicen otra cosa: el que sabe. Lo que sigue: El cumple de la abuela.', next: 'El que sigue' }),
+  puerta: () => { hud.hidden(true); void door(document.getElementById('ui')!).then((x) => console.log('puerta', x)); },
+  tienda: () => shop((f) => { f.usual(); for (let i = 0; i < 400; i++) f.update(0.05); const o = f.core.stock.find((x) => !f.core.basket.pieces.includes(x))!; f.point({ t: 'pieza', id: o.id } as Hit); (window as unknown as { shop: { ui: ShopUi } }).shop.ui.placeLabel(0.5, 0.5, true); f.click({ t: 'gato' }); f.update(0.05); }),
+  charla: () => shop((f) => { f.talk(); f.update(3); f.update(3); }), bolsa: () => shop((f, u) => { f.usual(); u.toggleBag(); }), cuenta: () => shop((f) => { f.usual(); f.station('almacen'); f.pay(); if (!f.paid) f.pay(); }), lista: () => shop((_, u) => u.toggleList()),
 } as Record<string, () => void>)[s]?.();
 if (q.has('over')) hud.say({ who: 'El viejo', text: 'El domingo que viene cocinás vos.', ms: 60000 });
