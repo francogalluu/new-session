@@ -16,6 +16,9 @@ def shape(m, J, c):
     p[:, 1] -= .016 * w * smooth(zp + .24, zp + .34, z) * smooth(zp + .48, zp + .38, z) * front
     h = m.verts('g_head') & (z < J['Head'][2]); k = smooth(J['Head'][2] + .0, J['Neck'][2] + .02, z) * h; p[:, 0] *= 1 + .07 * k; p[:, 1] -= .008 * k * (p[:, 1] < J['Neck'][1])
 
+def pre(o, J):
+    strip(o, J, 'Sports_Male_02', bareskin, .09, .12)
+
 def head_tex(c):
     L, P, J = c.L, c.P, c.J; hair = smooth(.60, .44, blur(L[..., 0], 5)) * (1 - boxmask([(.33, .19), (.67, .19), (.67, .53), (.33, .53)], .01)); mou = boxmask(MOU, .004); inner = boxmask([(0, .58), (.36, .58), (.36, 1), (0, 1)], .001); edge = J['LEye'][2] + .062 + .040 * smooth(-.02, .10, P[..., 1] - J['LEye'][1] - .06) + .022 * (noise(P, 45, 6, 3) - .5); bare = smooth(-.020, .020, P[..., 2] - edge + .030 * (noise(P * [1, 1, .18], 420, 12, 2) - .5)); L = c.L = L + (TONE + np.stack([-.02 + .5 * (L[..., 0] - blur(L[..., 0], 12)), .003 + 0 * hair, .004 + 0 * hair], -1) - L) * (bare * hair * .93)[..., None]; hair = hair * (1 - bare); m = (1 - hair) * (1 - inner) * smooth(.30, .42, L[..., 0]); ref = boxmask(K(120, 260, 550, 260, 520, 360, 150, 360), .01)
     brow = boxmask(BROW, .004); lip = boxmask(mirror([(.5, .388)] + K(290, 430, 240, 456, 290, 486) + [(.5, .4215)]), .003)
@@ -35,15 +38,17 @@ def crest(L):
     d.polygon(s(1), fill=(236, 226, 200, 255)); d.polygon(s(.88), fill=(26, 70, 88, 255)); d.polygon([(90, 26), (140, 26), (40, 150), (26, 118), (26, 100)], fill=(206, 152, 44, 255)); d.ellipse((66, 84, 114, 132), fill=(236, 226, 200, 255)); d.ellipse((74, 92, 106, 124), fill=(26, 70, 88, 255))
     im = im.resize((74, 90), Image.LANCZOS); a = np.asarray(im, 'f4'); y, x = 1140, 1060; q = L[y:y + 90, x:x + 74]; w = a[..., 3:] / 255; q[:] = q * (1 - w) + lab(a[..., :3]) * w
 
+def br_front(P, J): return (P[..., 1] < J['Spine1'][1] - .06) & (np.abs(P[..., 2] - J['Spine2'][2]) < .08)
+
 def body_tex(c):
     L, P, J = c.L, c.P, c.J; x, z = P[..., 0], P[..., 2]; skin = smooth(.035, .05, L[..., 1]) * smooth(.40, .5, L[..., 0]) * smooth(.12, .10, L[..., 1]); skin = smooth(.35, .6, blur(skin, 7)); sleeve = c.arm_w; red = smooth(.12, .15, L[..., 1]); ref = c.arm_w > .5
     f = cloth(c.N, 1.); uv_t = boxmask([(.34, .06), (.66, .06), (.70, .30), (.70, .60), (.68, .86), (.32, .86), (.30, .60), (.30, .30)], .002); Y, X = np.mgrid[0:S, 0:S].astype('f4') / S
     skin = skin * (1 - (uv_t > .5) * (sleeve < .5)); ang = np.arctan2(x, -(P[..., 1] - J['Spine1'][1])) * .150
     # shirt: broad stripes hang with the cloth; sleeves plain with a mustard cuff
-    s = np.abs((((X - .5) / .040 + .5) % 2) - 1); st = smooth(.47, .53, s)[..., None]; cl = PET * (1 - st) + MUS * st; plain = np.maximum(smooth(.25, .35, sleeve + 0 * x), smooth(.175, .185, np.abs(x)) * smooth(J['Spine2'][2] + .05, J['Spine2'][2] + .09, z))[..., None]; cl = cl * (1 - plain) + PET * plain; trim = (red * (np.abs(z - J['Neck'][2]) < .14) * (np.abs(x) < .10))
+    fr = (uv_t > .5) & br_front(P, J); kx = ((X[fr] - .5) * x[fr]).sum() / (x[fr] ** 2).sum(); hi_ = smooth(J['Spine2'][2] + .02, J['Spine2'][2] + .10, z); XX = (X - .5) * (1 - hi_) + kx * x * hi_; s = np.abs(((XX / .040 + .5) % 2) - 1); st = smooth(.47, .53, s)[..., None]; cl = PET * (1 - st) + MUS * st; plain = np.maximum(smooth(.25, .35, sleeve + 0 * x), smooth(.175, .185, np.abs(x)) * smooth(J['Spine2'][2] + .05, J['Spine2'][2] + .09, z))[..., None]; cl = cl * (1 - plain) + PET * plain; trim = (red * (np.abs(z - J['Neck'][2]) < .14) * (np.abs(x) < .10))
     neckring = red * smooth(.036, .030, np.abs(np.hypot((X - .5) / 1.2, Y - .478) - .012) - .012); cuff = red * smooth(.30, .5, sleeve) * smooth(.21, .23, np.abs(x)); k = np.maximum(np.clip(neckring, 0, 1), cuff)[..., None]; cl = cl * (1 - k) + MUS * k
     cl = cl + np.stack([f + .018 * (noise(P, 900, 3, 2) - .5) + .03 * (noise(P, 14, 5, 2) - .5), 0 * f, 0 * f], -1); leg = smooth(J['Pelvis'][2] - .06, J['Pelvis'][2] - .10, z) * (1 - uv_t); sh = NAVY + np.stack([f * .8, 0 * f, 0 * f], -1); foot = z < .5
-    out = np.where((uv_t > .5)[..., None] | (sleeve > .3)[..., None], cl, np.where(foot[..., None], L * [1, .3, .3], sh)); crest(out); inside = (L[..., 0] < .1) & (np.hypot(X - .5, Y - .478) < .04); out[inside] = PET * .55
+    out = np.where((uv_t > .5)[..., None] | (sleeve > .3)[..., None], cl, np.where(foot[..., None], L * [1, .3, .3], sh)); crest(out); inside = (L[..., 0] < .1) & (np.hypot(X - .5, Y - .478) < .04); out[inside] = PET * .85
     sk = skintone(L, skin, TONE + np.array([-.008, .002, .004]), ref.astype('f4'), .40, 1.0); m = skin; A = arms(c, sk, m, .7, 5); out = out * (1 - m[..., None]) + A * m[..., None]
     c.L = out.astype('f4'); c.G = np.where(m > .5, 26 + c.G * .8, 34 + 20 * noise(P, 600, 2, 1)); c.N = addnormal(c.N, noise(P, 900, 7, 1) * (1 - m), .5)
 
@@ -52,5 +57,5 @@ def hair(c, T):
     T.plant(120, lambda uv, p: at(boxmask(BROW, .002))(uv, p) * (np.abs(p[:, 0]) > .013), browway, lambda p: .0078 + 0 * p[:, 0], width=.0024, lift=11, droop=.05, face=.1, sink=.0005, tiles=range(6), segs=1)
     T.plant(360, at(boxmask(MOU, .003)), way, lambda p: .0135 - .10 * np.abs(np.abs(p[:, 0]) - .015), width=.0050, lift=30, droop=.45, face=.3, sink=.0008)
 
-R = hombre(dict(id='ruben', body='Sports_Male_02', head='Medical_Male_03', drop=('stetoskop',), seed=4, face={'AU_12_LipCornerPuller': .42, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .12, 'AU_41_LidDroop': .12}, shape=shape,
+R = hombre(dict(pre=pre, id='ruben', body='Sports_Male_02', head='Medical_Male_03', drop=('stetoskop',), seed=4, face={'AU_12_LipCornerPuller': .42, 'AU_06_CheekRaiser': .35, 'AU_01_InnerBrowRaiser': .12, 'AU_41_LidDroop': .12}, shape=shape,
     refine=[('g_head', .013, .8), ('g_body', .055, .6)], head_tex=head_tex, body_tex=body_tex, hair=hair, tones=[[.20, .005, .010]] * 6 + [[.27, .006, .014]] * 3 + [[.55, .002, .012]]))

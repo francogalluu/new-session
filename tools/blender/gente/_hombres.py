@@ -108,7 +108,8 @@ def addnormal(N, h, k):
 def refine(o, name, longest, bulge=.6, where=None):
     """Split the long edges of a part and round the new points out along the normals: smooth outlines on a bald head or a belly."""
     bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update(); i = [m.name for m in o.data.materials].index(name)
-    E = {e for f in bm.faces if f.material_index == i for e in f.edges if e.calc_length() > longest and (where is None or where((e.verts[0].co + e.verts[1].co) / 2))}; new = {}
+    xl = bm.verts.layers.float.get('ext'); low = {v for f in bm.faces if xl and any(v[xl] > 0 for v in f.verts) for v in f.verts}      # the added ring of neck stays as it is: splitting its seam folds slivers
+    E = {e for f in bm.faces if f.material_index == i for e in f.edges if not (e.verts[0] in low and e.verts[1] in low) and e.calc_length() > longest and (where is None or where((e.verts[0].co + e.verts[1].co) / 2))}; new = {}
     for e in E: a, b = e.verts; m = (a.co + b.co) / 2; pa = m - (m - a.co).dot(a.normal) * a.normal; pb = m - (m - b.co).dot(b.normal) * b.normal; new[tuple(round(x, 6) for x in m)] = m + min(bulge, .10 * (b.co - a.co).length / max(1e-6, ((pa + pb) / 2 - m).length)) * ((pa + pb) / 2 - m) * (1 if a.normal.dot(b.normal) > .3 and not e.is_boundary else 0)
     dl = bm.verts.layers.deform.verify(); ws = {}
     for e in E:
@@ -147,6 +148,7 @@ def neck(o, arm, rings=4, step=.014, out=.1, fall=1.2):
     L = min((l for l in loops if len(l) > 8), key=lambda l: sum(v.co.z for e in l for v in e.verts) / len(l)); body = [v for v in bm.verts if any(f.material_index != hi for f in v.link_faces)]; kd = cKDTree(np.array([v.co for v in body])); vs = {v for e in L for v in e.verts}; run = {v: sum(((v.co - x.co).normalized() for x in (e.other_vert(v) for e in v.link_edges) if x not in vs), Vector()) for v in vs}; nb = {v: [e.other_vert(v) for e in v.link_edges if e in seen and e.other_vert(v) in vs and e.is_boundary] for v in vs}
     for _ in range(12): run = {v: (run[v] + sum((run[x] for x in nb[v]), Vector())) / (1 + len(nb[v])) for v in vs}
     run = {v: r.normalized() for v, r in run.items()}; prev = {v: v for v in vs}; uvp = {(e, l.vert): l[uv].uv.copy() for e in L for l in e.link_loops[0].face.loops if l.vert in e.verts}
+    way = {e: (e.link_loops[0].vert, e.link_loops[0].link_loop_next.vert) for e in L}      # read once: a new face changes which loop comes first
     for k in range(1, rings + 1):
         cur = {}
         for v in vs:
@@ -155,8 +157,8 @@ def neck(o, arm, rings=4, step=.014, out=.1, fall=1.2):
             for g, w in body[kd.query(np.array(n.co))[1]][dl].items(): n[dl][g] = n[dl].get(g, 0) + w * t
             cur[v] = n
         for e in L:
-            a, b = e.link_loops[0].vert, e.link_loops[0].link_loop_next.vert; f = bm.faces.new((prev[a], prev[b], cur[b], cur[a])); f.material_index = hi; f.smooth = True
-            for l, (v, kk) in zip(f.loops, ((a, k - 1), (b, k - 1), (b, k), (a, k))): l[uv].uv = uvp[(e, v)] + Vector((0, -.012 * kk))
+            a, b = way[e]; f = bm.faces.new((prev[b], prev[a], cur[a], cur[b])); f.material_index = hi; f.smooth = True
+            for l, (v, kk) in zip(f.loops, ((b, k - 1), (a, k - 1), (a, k), (b, k))): l[uv].uv = uvp[(e, v)] + Vector((0, -.012 * kk))
         prev = cur
     bm.to_mesh(o.data); bm.free(); o.data.update()
 
@@ -366,6 +368,16 @@ def uncover(o, test, names=('g_head', 'g_opacity')):
     """Drop what a hat hides, so nothing can poke through it: faces of those parts whose every corner passes test(co)."""
     bm = bmesh.new(); bm.from_mesh(o.data); ns = [x.name for x in o.data.materials]; bmesh.ops.delete(bm, geom=[f for f in bm.faces if ns[f.material_index] in names and all(test(v.co) for v in f.verts)], context='FACES'); bm.to_mesh(o.data); bm.free(); o.data.update()
 
+def strip(o, J, body, test, drop=.06, reach=.11):
+    """Delete the body's own bits round the neck (a stub of skin, a collar) by the colour of its map: test(OKLab) -> gone."""
+    a = lab(src(body, 'body_color')); me = o.data; bi = [m.name for m in me.materials].index('g_body'); n = J['Neck']; bm = bmesh.new(); bm.from_mesh(me); ul = bm.loops.layers.uv.active; kill = []
+    for f in bm.faces:
+        if f.material_index != bi: continue
+        q = f.calc_center_median(); u = sum((l[ul].uv for l in f.loops), Vector((0, 0))) / len(f.loops)
+        if q.z > n[2] - drop and np.hypot(q.x - n[0], q.y - n[1]) < reach and test(a[min(S - 1, max(0, int((1 - u.y) * S))), min(S - 1, max(0, int(u.x * S)))]): kill.append(f)
+    print('strip', len(kill)); bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.to_mesh(me); bm.free()
+def bareskin(c): return c[1] > .026 and c[0] > .35 and c[1] < .12
+
 # ---------------------------------------------------------------- the whole man
 def hombre(spec):
     g = spec.get
@@ -375,6 +387,7 @@ def hombre(spec):
         m = Mesh(o); oid = np.empty(len(me.vertices), 'i4'); me.attributes['oid'].data.foreach_get('value', oid); hv = m.verts('g_head') | (m.verts('g_opacity') if 'g_opacity' in m.names else False); K = deltas(spec['head'], list(spec['face']))
         for k, w in spec['face'].items(): m.co[hv] += w * K[k][oid[hv]]
         m.put()
+        if g('pre'): g('pre')(o, J)
         if g('neck', True): neck(o, arm, **g('neckfit', {}))
         for r in g('refine', [('g_head', .013, .8)]): refine(o, *r)
         if g('shape'): m = Mesh(o); g('shape')(m, J, c); m.put()
@@ -383,7 +396,8 @@ def hombre(spec):
         L = lab(src(spec['head'], 'head_color')); N = np.asarray(src(spec['head'], 'head_normal')); G = np.asarray(src(spec['head'], 'head_specular'), 'f4').mean(-1); c.P, c.R = hr.get(m.co), hr; c.L, c.N, c.G = L, N.copy(), G
         old = hr.on & (c.P[..., 2] < 9); s = np.asarray(nd.distance_transform_edt(~nd.binary_erosion(L[..., 0] > .12, iterations=6), return_distances=False, return_indices=True)); c.L = L[s[0], s[1]]; ex = np.zeros(len(me.vertices), 'f4')
         if 'ext' in me.attributes: me.attributes['ext'].data.foreach_get('value', ex)
-        c.ext = np.maximum(hr.get(ex), smooth(4, 14, nd.distance_transform_edt(~hr.on))); w = blur(smooth(.0, .5, c.ext), 5)[..., None]; soft = mblur(c.L, (c.ext < .02).astype('f4'), 34); c.L = c.L * (1 - w) + (soft + .06 * (noise(c.P, 420, 3, 3)[..., None] - .5) * np.array([1, .1, .1])) * w; c.N = (c.N * (1 - w) + np.array([128, 128, 255]) * w).astype('u1'); spec['head_tex'](c); hl, hn, hg = c.L, c.N, c.G
+        c.ext = np.maximum(hr.get(ex), smooth(4, 14, nd.distance_transform_edt(~hr.on))); soft = mblur(c.L, ((c.ext < .02) & (c.L[..., 0] > .45)).astype('f4'), 34); rim = smooth(60, 30, nd.distance_transform_edt(~((c.ext > .02) & hr.on))) * smooth(.02, .06, soft[..., 0] - c.L[..., 0]); w = blur(np.maximum(smooth(.0, .5, c.ext), rim), 5)[..., None];      # the collar's shadow painted on the source's neck goes too
+        c.L = c.L * (1 - w) + (soft + .06 * (noise(c.P, 420, 3, 3)[..., None] - .5) * np.array([1, .1, .1])) * w; c.N = (c.N * (1 - w) + np.array([128, 128, 255]) * w).astype('u1'); spec['head_tex'](c); hl, hn, hg = c.L, c.N, c.G
         L = lab(src(spec['body'], 'body_color')); c.P, c.R = br.get(m.co), br; c.L, c.N, c.G = L, np.asarray(src(spec['body'], 'body_normal')).copy(), np.asarray(src(spec['body'], 'body_specular'), 'f4').mean(-1); c.arm_w = br.get(m.weight('Forearm', 'Hand', 'Finger', 'UpperArm')); c.hand_w = br.get(m.weight('Hand', 'Finger')); c.leg_w = br.get(m.weight('Thigh', 'Calf', 'Foot', 'Toe', 'Pelvis')); spec['body_tex'](c); bl, bn, bg = c.L, c.N, c.G
         # hair and hat (cards take their skin from the finished head)
         own = src(spec['head'], 'opacity_color') if 'g_opacity' in m.names else None; opa = strandmap(spec['tones'], 3, g('own', lambda i: i)(own) if own is not None else None); om = material('g_opacity', tmp, opa, alpha=True, rough=.55)

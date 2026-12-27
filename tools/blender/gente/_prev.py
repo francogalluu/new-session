@@ -33,7 +33,7 @@ def sit():      # the same two-bone reach the game uses (src/render/people/avata
         for k in range(5):
             for q in range(3):
                 n = f'{s} Finger{k}{q or ""}'; axw = (H @ ax); turn(n, Matrix.Rotation((.12 + .1 * q if k == 0 else .22 + .16 * q + .05 * k), 3, axw))
-sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = N; sc.cycles.use_denoising = True; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; sc.cycles.max_bounces = 4
+sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = N; sc.cycles.use_denoising = True; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; sc.cycles.max_bounces = 4; sc.cycles.transparent_max_bounces = 40
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = 0.1
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; tc = w.node_tree.nodes.new('ShaderNodeTexCoord'); sp = w.node_tree.nodes.new('ShaderNodeSeparateXYZ'); cr = w.node_tree.nodes.new('ShaderNodeValToRGB'); w.node_tree.links.new(tc.outputs['Generated'], sp.inputs[0]); w.node_tree.links.new(sp.outputs[2], cr.inputs[0]); w.node_tree.links.new(cr.outputs[0], bg.inputs[0])
 e = cr.color_ramp.elements; e[0].position = 0; e[0].color = (.09, .12, .05, 1); e[1].position = .9; e[1].color = (.30, .5, .95, 1); k = cr.color_ramp.elements.new(.02); k.color = (.75, .85, 1, 1); bg.inputs[1].default_value = 0.85
