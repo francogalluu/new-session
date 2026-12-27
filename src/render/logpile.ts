@@ -31,7 +31,7 @@ export class LogPile {
       for (let k = 0; k <= s.bits.length; k++) { const q = this.pile.add(); q.hull = k ? s.bits[k - 1]!.hull : hull; s.bodies.push(q); }
       this.slots.push(s); this.hearths.push({ x: CX, y: BRASERO.barsY, z: CZ, yaw: 0, half: L * 0.36, level: 0, size: 1 });
     });
-    this.pile.onHit = (x, y, z, k, first) => this.onImpact?.(x, y, z, k, y < BRASERO.barsY - 0.02 ? 'miga' : first ? 'cae' : 'golpe');
+    this.pile.onHit = (x, y, z, k, first) => { if (y > BRASERO.barsY - 0.02) this.onImpact?.(x, y, z, k, first ? 'cae' : 'golpe'); };
   }
 
   /** The basket as the sim has it. */
@@ -57,7 +57,7 @@ export class LogPile {
     const P = this.pile; for (const s of this.slots) {
       if (s.broken && s.key) { s.age += dt; this.size(s); }
       if (s.dying < 0) continue; s.dying += dt; this.size(s);
-      const bits = s.bodies.slice(1), t = s.dying / DYING; bits.forEach((b, k) => { if (b.on && !b.loose && t > 0.35 + 0.18 * k) { b.loose = true; P.wake(); } if (b.on && b.loose && t > 0.72 + 0.09 * k) b.on = false; }); if (t >= 1) this.clear(s);
+      const bits = s.bodies.slice(1), t = s.dying / DYING; bits.forEach((b, k) => { if (b.on && !b.loose && t > 0.35 + 0.18 * k) { b.loose = true; b.hit = false; P.wake(); } if (b.on && b.loose && !b.hit && b.p[1]! < FIREBOX.floorY + 0.06) { b.hit = true; this.onImpact?.(b.p[0]!, b.p[1]!, b.p[2]!, 0.35, 'miga'); } if (b.on && b.loose && t > 0.72 + 0.09 * k) b.on = false; }); if (t >= 1) this.clear(s);
     }
     if (P.asleep && !this.woke) return; this.woke = P.asleep ? 0 : 1; const a = P.advance(dt); this.follow(1 - Math.exp(-dt * 9)); this.draw(a);
   }
