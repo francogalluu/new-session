@@ -11,7 +11,7 @@ const { attribute, texture, texture3D, uv, vec2, vec3, float, mix, smoothstep, p
 const VARIANTS = 8, CAP = 1800, FW = 68, FH = 30, CS = 0.024, half = THREE.DataUtils.toHalfFloat;
 
 /** Glow of hot charcoal from temperature / 1000 °C: from a dull blood red at 600 to orange at 900, where it stops, so coals never bloom into yellow lava or white haze. */
-export const ember = (t: N): N => { const x = float(t).sub(0.80).clamp(-0.55, 0.13); return vec3(exp(x.mul(12)).mul(1.55), exp(x.mul(16.5)).mul(0.205), exp(x.mul(22)).mul(0.011)); };
+export const ember = (t: N): N => { const x = float(t).sub(0.80).clamp(-0.55, 0.10); return vec3(exp(x.mul(11.5)).mul(1.75), exp(x.mul(16)).mul(0.215), exp(x.mul(22)).mul(0.010)); };
 
 /** Instanced coals. Transforms and thermal state come straight from the sim's ember entities. */
 export class EmberBed {
@@ -44,13 +44,13 @@ export class EmberBed {
     const at = (o: N): N => texture(this.field, p.xz.add(o).sub(vec2(FIREBOX.x0, FIREBOX.z0)).div(vec2(FW * CS, FH * CS))).rg, here = at(vec2(0, 0)), there = at(n.xz.mul(0.021)), y = p.y.sub(FIREBOX.floorY), reach = 0.019;
     const deep = smoothstep(-0.004, 0.026, here.r.sub(y)), blocked = smoothstep(-0.006, 0.020, there.r.sub(y.add(n.y.mul(reach)))), shut = deep.mul(0.45).add(blocked.mul(0.55)).toVar();   // 1 = closed in by other coals, 0 = open sky
     // heat: the core's, less what the open faces lose to the sky; the whole bed breathes slowly, nothing twinkles
-    const breath = texture3D(mats.noise.vol, vec3(p.x.mul(1.6), this.time.mul(0.045), p.z.mul(1.6))).r.sub(0.5), crack = C.g.mul(end.mul(0.5).oneMinus()), face = T.mul(1.06).add(air.mul(0.05)).add(breath.mul(0.10)).add(r2.sub(0.5).mul(0.07)).add(puff.y.sub(0.5).mul(0.16));
+    const breath = texture3D(mats.noise.vol, vec3(p.x.mul(1.6), this.time.mul(0.045), p.z.mul(1.6))).r.sub(0.5), crack = C.g.mul(end.mul(0.5).oneMinus()), face = T.mul(1.08).add(air.mul(0.05)).add(breath.mul(0.10)).add(r2.sub(0.5).mul(0.08)).add(puff.y.sub(0.5).mul(0.24)).add(C.r.sub(0.5).mul(0.13)).add(fine.sub(0.5).mul(0.08));
     // ash: a soft pale coat, thick where the air is still and the coal is old, worn off corners, never in the cracks
     const cover = smoothstep(0.30, 0.78, st.y.mul(0.62).add(n.y.mul(0.17)).add(r1.sub(0.5).mul(0.44)).add(puff.x.sub(0.5).mul(1.25)).add(C.r.sub(0.5).mul(0.55)).add(fine.sub(0.5).mul(0.45)).sub(crack.mul(0.55)).sub(C.b.mul(0.20)).sub(air.mul(0.15)).add(0.10)).toVar();
-    const skin = ember(face.sub(shut.oneMinus().mul(0.235))).mul(mix(float(0.16), 1, shut)).mul(cover.mul(0.72).oneMinus()), slit = ember(face.sub(shut.oneMinus().mul(0.10))).mul(crack).mul(mix(float(0.10), 0.55, shut));
+    const skin = ember(face.sub(shut.oneMinus().mul(0.27))).mul(mix(float(0.16), 1, shut)).mul(cover.mul(0.72).oneMinus()).mul(mix(float(0.55), 1.2, C.r)), slit = ember(face.sub(shut.oneMinus().mul(0.10))).mul(crack).mul(mix(float(0.10), 0.55, shut));
     const coal = mix(vec3(0.0050, 0.0050, 0.0053), vec3(0.040, 0.038, 0.0385), smoothstep(0.20, 0.85, C.r.add(fine.sub(0.5).mul(0.35)))).mul(crack.mul(0.8).oneMinus()).mul(mix(float(0.7), 1.25, r3)), ashC = mix(vec3(0.155, 0.150, 0.145), vec3(0.44, 0.425, 0.405), smoothstep(0.30, 0.72, fine.mul(0.55).add(C.r.mul(0.45)))).mul(mix(float(0.72), 1.08, r2)), col = mix(coal, ashC, cover.mul(0.88)).mul(mix(float(1), 0.55, shut));
     // light the neighbours throw on it: this is what turns pale ash orange down in the gaps
-    const lit = ember(there.g.mul(1.03)).mul(blocked).mul(shut).mul(col.mul(0.8).add(0.015)).mul(0.9);
+    const lit = ember(there.g.mul(1.10)).mul(blocked).mul(shut).mul(col.mul(0.8).add(0.015)).mul(0.9);
     return mats.make({ color: col, rough: mix(float(0.72), 0.97, cover), normalW: mats.perturb(n, F.T, F.B, Cn.mul(mix(float(0.9), 0.5, cover)).mul(mix(float(1), 0.6, end)), 0.85), emissive: skin.add(slit).add(lit), spec: false });
   }
   update(e: Float32Array, count: number): void {
