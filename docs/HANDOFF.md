@@ -66,3 +66,11 @@ Real voices, if any, go in `/voices/<character>/<line-id>.mp3`; the script is ex
 - Software renderer only: low opens in 45 to 90 s, then 3 to 5 s per frame; high needs ~4 min for the first picture. Run captures in the background with `tools/cap.sh`; it writes to `shots/` (ignored by git).
 - `tools/serve.sh` does not watch files: restart it after edits. Under load, tests can hit their 5 s limit; rerun alone before believing a failure.
 - To drive a capture: `asador.game.phase='cocinando'`, then `setTool`, `setView`, `aim`. Specs cannot contain "/" inside the script.
+
+## Scenery and objects (branch `wip/escenario`, paused 27 Dec 06:45 UTC)
+First pass of the three areas, merged together on this branch, NOT on `main`. `tsc` is clean; the tests and pictures of the merged game were cut off, so run them before merging.
+- Table (`render/tableprops.ts`): scanned bread, salad, ham, siphon, sauces, glass, cutlery. Seen with the family in place: good.
+- Shop (`shop/dress.ts`, `room.ts`, `goods.ts`): steel and enamel trays, thicker hanging sausages, turn number, clock, cash register, cold-room door, scanned vegetables, firewood. Seen once in medium. Weak: shelf a bit dark, steel trays show blotches, firewood too black.
+- Yard (`render/yardprops.ts`): photographed sky, scanned walls and lawn, hedge and trees from real leaves, neighbours' house, clothesline, pots, charcoal sack, new board. Weak: the left wall ends in view, log pile cut faces look like loose half moons, purple tree too dark blue, right wall reads as mud.
+- `public` grew from 18 MB to about 23 MB.
+Tools: `tools/blender/prop_prep.py`, `tools/prop_pack.sh`, `tools/lab.sh` (fast bench). Next: tests, same-angle pictures, fix the weak list, then fresh critics until 8/10.
