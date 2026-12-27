@@ -8,6 +8,8 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
 export class Props {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private tint: number[] = []; private surf: number[] = []; private idx: number[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+  /** Where the builder is standing: a copy of the innermost frame. */
+  get frame(): THREE.Matrix4 { return this.stack[this.stack.length - 1]!.clone(); }
   /** Everything added inside `f` is placed relative to this frame. */
   in(at: [number, number, number], rot: [number, number, number], f: () => void, s = 1): void { this.stack.push(this.stack[this.stack.length - 1]!.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(s, s, s)))); f(); this.stack.pop(); }
   add(g: THREE.BufferGeometry, o: PropOpts = {}): void {
