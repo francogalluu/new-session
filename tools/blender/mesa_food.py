@@ -75,7 +75,7 @@ if 'pan' in ONLY:
                 if f.normal.dot(n) < 0: f.normal_flip()
                 for l in f.loops: l[uv].uv = (l.vert.co.y / 0.060 + 0.5 + x * 3, l.vert.co.z / 0.060 + 0.08)
         b.to_mesh(q.data); b.free(); center(q); return q
-    save('pan', [pan, cut('codo', None, 0.012, 0.18), cut('rodaja', 0.020, 0.038, 0.18)])
+    save('pan', [pan, cut('codo', None, 0.012, 0.08), cut('rodaja', 0.020, 0.034, 0.05)])
 
 if 'ensalada' in ONLY:
     o = load(UID['ensalada']); P = co(o); o.data.transform(Matrix.Scale(0.232 / np.ptp(P[:, 0]), 4)); center(o); c, C = facecolor(o), centers(o); mx, mn = c.max(1), c.min(1); sat = (mx - mn) / np.maximum(mx, 1e-3); r = np.hypot(C[:, 0], C[:, 1])
