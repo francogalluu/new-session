@@ -5,6 +5,8 @@ import type { Quality } from './render/post';
 import { SimClient } from './sim/client';
 import { AudioEngine } from './audio/engine';
 import { Hud, type Verdict, type View as ViewName, type Tool } from './ui/hud';
+import { entry } from './ui/celular';
+import { calm } from './ui/teclas';
 import { Game } from './gameplay/game';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
@@ -35,6 +37,7 @@ const NOTEBOOK = 'asador.cacho', remembered = (): ShopMemory => parseMemory(read
 const SHOP_SOUND: Partial<Record<ShopSfx, [OneShot, number]>> = { golpe_tabla: ['leno', 0.5], agarrar: ['apoyar', 0.35], dejar: ['apoyar', 0.6], tiza: ['sal', 0.5], ...Object.fromEntries((['cuchillo', 'timbre', 'cortina', 'papel', 'bolsa', 'sierra', 'balanza', 'plata', 'gato', 'paso'] as const).map((k) => [k, [k, 1]])) };
 
 async function boot(): Promise<void> {
+  if (!capture && (await entry(ui)) === 'visita') P.set('calidad', 'baja');   // a phone is told before anything heavy loads
   let pieces = order();
   let game: Game | null = null, audio: AudioEngine | null = null, view: View, sim: SimClient, snap: Snapshot;
   const hud = new Hud(ui, {
@@ -75,6 +78,7 @@ async function boot(): Promise<void> {
       await restart(buy); return buy;
     } finally { visiting = false; }
   };
+  document.addEventListener('visibilitychange', () => { if (visiting) audio?.setMuted(document.hidden); });   // at the grill the HUD pauses, which mutes too
   let resize = (): void => {}; hud.loading(0);
   const SCALE: Record<Quality, number> = { alta: 1.25, media: 1, baja: 0.75 }, quality = (P.get('calidad') ?? hud.settings.calidad) as Quality;
   let scaleMax = capture ? 1 : SCALE[quality], scale = Math.min(scaleMax, Math.max(0.5, capture ? 1 : devicePixelRatio));
@@ -84,7 +88,7 @@ async function boot(): Promise<void> {
   snap = await sim.step(1);
   resize = () => { view.resize(innerWidth, innerHeight, scale); shopView?.resize(innerWidth, innerHeight, scale); }; resize(); addEventListener('resize', () => resize());
   game = new Game(view, sim, hud, seed, pieces, ...table()); game.bind(canvas); game.adopt(snap, preset); game.rig.sens = hud.settings.sensibilidad;
-  view.apply(snap); view.vfx.wind.set(-0.10, 0, 0.05);
+  view.apply(snap); view.vfx.wind.set(-0.10, 0, 0.05); if (calm()) view.post.blur.value = 0;
   if (!capture) { hud.loading(0.92); await view.post.compile().catch(() => undefined); }
   const over = P.has('debug') ? new Overlay(view.renderer) : null;
   const cam = P.get('camara'); if (cam) { game.rig.shot = cam as ViewName; game.rig.snap(); }

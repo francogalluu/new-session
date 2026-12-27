@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { fbm3 } from '../shared/rng';
+import { calm } from '../ui/teclas';
 import type { View as ViewName } from '../ui/hud';
 import { BOARD, FIREBOX, GRILL } from '../config/layout';
 
@@ -22,7 +23,7 @@ export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredict
 };
 export class CameraRig {
   private p = new THREE.Vector3(); private t = new THREE.Vector3(); private vp = new THREE.Vector3(); private vt = new THREE.Vector3(); private fov = 42; private vf = 0;
-  private lx = 0; private ly = 0; shot: keyof typeof SHOTS = 'titulo'; bokeh = 2; focus = 1; sens = 1; shake = 0; private kv = 0; private ky = 0; private step = 0; private roll = 0; still = false;
+  private lx = 0; private ly = 0; shot: keyof typeof SHOTS = 'titulo'; bokeh = 2; focus = 1; sens = 1; shake = 0; private kv = 0; private ky = 0; private step = 0; private roll = 0; /** No shake, sway, dips or roll: captures, and people whose system asks for less motion. */ still = calm();
   constructor(private cam: THREE.PerspectiveCamera) { this.snap(); }
   snap(): void { const s = SHOTS[this.shot]; this.p.set(...s.p); this.t.set(...s.t); this.fov = s.fov; this.bokeh = s.bokeh; this.vp.set(0, 0, 0); this.vt.set(0, 0, 0); this.vf = 0; }
   /** Guided walk: `path` = [x, y, z, how far the eyes have turned toward the table 0..1]. */
