@@ -3,8 +3,9 @@ import { tsl, type N } from './tsl';
 import { loadBaked, type Baked } from './baked';
 import type { CutKind, CutSpec } from '../shared/cuts';
 import type { MatOpts } from './materials';
+import { meatScans, type Scan } from './meatscans';
 
-const { texture, uv, vec3, float, mix, modelNormalMatrix, smoothstep, uniform } = tsl;
+const { texture, uv, vec2, vec3, float, mix, modelNormalMatrix, smoothstep, uniform } = tsl;
 
 /**
  * The raw pieces in the display case, where nothing cooks: models baked offline in place of the simulated slabs.
@@ -12,11 +13,11 @@ const { texture, uv, vec3, float, mix, modelNormalMatrix, smoothstep, uniform } 
  * sausages, sweetbreads and provoleta are modelled in detail by tools/blender/vitrina.py. Each is baked at a typical size
  * (`size`, metres, game frame: x length, y thickness, z width) and stretched to the piece it stands in for.
  */
-interface Look { grade: number; rough: [number, number]; coat: [number, number]; coatRough: number }
+interface Look { grade: number; rough: [number, number]; coat: [number, number]; coatRough: number; /** photo-scan grain laid over a modelled piece's lean and fat, 0..1 */ detail?: number }
 const SCAN: Look = { grade: 1, rough: [0.40, 0.52], coat: [0.32, 0.18], coatRough: 0.2 };   // photographed beef: graded deeper, a thin wet film
 const CASING: Look = { grade: 0, rough: [0.30, 0.30], coat: [0.85, 0.85], coatRough: 0.10 };  // taut glossy casing over the mince
 const LOOKS: Partial<Record<Kind, Look>> = {
-  vacio: SCAN, colgado: SCAN, tira: { grade: 0, rough: [0.40, 0.50], coat: [0.30, 0.18], coatRough: 0.2 }, matambre: SCAN, chorizo: CASING,
+  vacio: SCAN, colgado: SCAN, tira: { grade: 0, rough: [0.40, 0.50], coat: [0.30, 0.18], coatRough: 0.2, detail: 1 }, matambre: SCAN, chorizo: CASING,
   morcilla: { grade: 0, rough: [0.42, 0.42], coat: [0.45, 0.45], coatRough: 0.22 },
   molleja: { grade: 0, rough: [0.28, 0.32], coat: [0.75, 0.75], coatRough: 0.12 },        // the membrane shines
   provoleta: { grade: 0, rough: [0.55, 0.62], coat: [0.20, 0.20], coatRough: 0.35 },
@@ -55,7 +56,12 @@ export function scanCutInputs(first: ScanCut): MatOpts {
   const c0 = map((c) => c.b.color).rgb, t = map((c) => c.b.normal).xyz.mul(2).sub(1), n0 = vec3(t.x, t.z, t.y.negate()), ao = map((c) => c.b.ao).r;
   const lum = c0.dot(vec3(0.2126, 0.7152, 0.0722)), fat = smoothstep(0.16, 0.34, c0.g.div(c0.r.max(0.02))).mul(smoothstep(0.06, 0.18, lum)), nW = modelNormalMatrix.mul(n0).normalize();
   // the scans were shot in soft daylight and read pink under the case's lamps: lean pulled toward the deep red of fresh beef, fat left ivory
-  const g = val((c) => c.look.grade), graded = c0.mul(mix(vec3(0.92, 0.62, 0.70), vec3(0.97, 0.93, 0.90), fat)), col = mix(c0, graded, g).mul(mix(float(0.72), 1, ao));
+  const g = val((c) => c.look.grade), graded = c0.mul(mix(vec3(0.92, 0.62, 0.70), vec3(0.97, 0.93, 0.90), fat));
+  // a modelled piece (the tira) is painted clean: the scans' marbling, grain and wet flecks go over it, at the piece's own scale
+  const S = meatScans(), dk = val((c) => c.look.detail ?? 0), q = uv().mul(vec2(2.6, 1.3)), lumW = vec3(0.2126, 0.7152, 0.0722);
+  const rat = (s: Scan, k: number): N => { const a = texture(s.c, q.mul(k).div(s.tile.x * 4)), b = texture(s.c, q.mul(k * 0.73).add(vec2(0.41, 0.23)).div(s.tile.x * 4)), r = mix(a, b, 0.5).rgb.div(vec3(s.mean.x, s.mean.y, s.mean.z)), l = r.dot(lumW); return mix(vec3(l, l, l), r, 0.55).clamp(0.35, 2.4); };
+  const det = mix(mix(rat(S.marmol, 1), rat(S.fibra, 1.6), 0.45), rat(S.grasa, 1.2), fat), blot = smoothstep(0.30, 0.75, texture(S.membrana.c, q.mul(0.6)).r).mul(0.18);
+  const col = mix(c0, graded, g).mul(mix(vec3(1, 1, 1), det.mul(float(1).sub(blot)), dk.mul(0.75))).mul(mix(float(0.72), 1, ao));
   const r0 = val((c) => c.look.rough[0]), r1 = val((c) => c.look.rough[1]), k0 = val((c) => c.look.coat[0]), k1 = val((c) => c.look.coat[1]);
   return { color: col, rough: mix(r0, r1, fat), normalW: nW, ao, coat: mix(k0, k1, fat), coatRough: val((c) => c.look.coatRough), coatNormalW: nW };
 }

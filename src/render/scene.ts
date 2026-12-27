@@ -78,7 +78,7 @@ export class Backyard {
     // wood ash is a powder: almost no grain, soft clouds of white and grey, charcoal dust smeared along the tracks
     const t = m.noise.tile, p = positionWorld, a1 = texture(t, p.xz.mul(1.9)).r, a2 = texture(t, p.xz.mul(6.3).add(0.3)).r, a3 = texture(m.noise.fine, p.xz.mul(2.3)).r, tk = attribute('turned', 'float'), drag = texture(t, vec2(p.x.mul(1.1), p.z.mul(17))).level(1).r, tone = a1.mul(0.50).add(a2.mul(0.34)).add(a3.mul(0.16)), dust = smoothstep(0.50, 0.70, texture(t, p.xz.mul(3.1).add(0.61)).r.mul(0.7).add(a3.mul(0.3))).mul(0.55).max(tk.mul(smoothstep(0.42, 0.62, drag)).mul(0.60));
     const f = m.box(p, normalWorld), bump = vec2(a2.sub(texture(t, p.xz.mul(6.3).add(vec2(0.312, 0.3))).r), a2.sub(texture(t, p.xz.mul(6.3).add(vec2(0.3, 0.312))).r)).mul(0.9).add(vec2(a3.sub(0.5).mul(0.05)));
-    this.root.add(mesh(ag, m.make({ color: mix(mix(vec3(0.215, 0.205, 0.195), vec3(0.500, 0.485, 0.460), smoothstep(0.34, 0.66, tone)), vec3(0.085, 0.080, 0.077), dust), rough: float(1), normalW: m.perturb(normalWorld, f.T, f.B, bump), spec: false }), mid, FIREBOX.floorY, 0, false));
+    this.root.add(mesh(ag, m.make({ color: mix(mix(vec3(0.150, 0.142, 0.135), vec3(0.330, 0.318, 0.300), smoothstep(0.40, 0.72, tone)), vec3(0.060, 0.056, 0.054), dust.mul(1.4).min(1)), rough: float(1), normalW: m.perturb(normalWorld, f.T, f.B, bump), spec: false }), mid, FIREBOX.floorY, 0, false));
     // hood
     const hood = new THREE.CylinderGeometry(0.30, 1.02, 0.95, 4, 1, true, Math.PI / 4); hood.scale(1.0, 1, 0.62);
     const hm = m.world(m.tex.plaster, 2, (s) => ({ color: mix(s.color, vec3(0.03, 0.025, 0.02), smoothstep(2.25, 2.02, s.p.y).mul(0.7)) })); hm.side = THREE.DoubleSide;
