@@ -5,7 +5,7 @@ import type { Hud, OrderInfo, Verdict } from '../src/ui/hud';
 import { SimClient } from '../src/sim/client';
 import { Game } from '../src/gameplay/game';
 import { LEVELS, orderFor } from '../src/gameplay/career';
-import type { Cut } from '../src/gameplay/piece';
+import { covered, type Cut } from '../src/gameplay/piece';
 import { doneness, makeVerdict } from '../src/gameplay/dialogue/verdict';
 import { INFO, isReady } from '../src/gameplay/cuts';
 import type { Service } from '../src/gameplay/service';
@@ -33,17 +33,17 @@ export async function play(level: number, style: Style, { seed = 7, shop = false
   let hint = '', order: OrderInfo | null = null, verdict: Verdict | null = null; const hints = new Map<string, number>(), stuck: string[] = [];
   const hud = ghost({ settings: { dificultad: difficulty, sensibilidad: 1, volumen: 1, calidad: 'baja' }, hint: (t: string | null) => { hint = t ?? ''; }, order: (o: OrderInfo | null) => { order = o; }, verdict: (v: Verdict) => { verdict = v; } }) as Hud;
   const game = new Game(view, sim, hud, seed, pieces, L); game.adopt(sim.latest, 'inicio'); game.start(); game.rig.snap(); const R = new Rng(seed * 3 + level), peek = game as unknown as { service: { state: Service['state']; lost: number; roll: { x: number }; pitch: { x: number } } | null; floorOf(c: Cut): number; events: typeof game.events; hover: Cut | null };
-  let real = 0; const run = async (sec: number, dt = 0.1): Promise<void> => { for (let i = Math.ceil(sec / dt); i > 0 && !verdict; i--) { const s = game.paused ? sim.latest : await sim.step(Math.max(1, Math.round(dt * 60))); game.update(dt, s, true); s.events = []; camera.updateMatrixWorld(); real += dt; if (hint) hints.set(hint, (hints.get(hint) ?? 0) + dt); } };
+  /* twice the step, half the ticks: the same cooking for half the arithmetic */ const COARSE = 2; sim.send({ t: 'speed', scale: COARSE }); let real = 0; const run = async (sec: number, dt = 0.1): Promise<void> => { for (let i = Math.ceil(sec / dt); i > 0 && !verdict; i--) { const s = game.paused ? sim.latest : await sim.step(Math.max(1, Math.round(dt * 60 / COARSE))); game.update(dt, s, true); s.events = []; camera.updateMatrixWorld(); real += dt; if (hint) hints.set(hint, (hints.get(hint) ?? 0) + dt); } };
   const v = new THREE.Vector3(), aimAt = (x: number, y: number, z: number): void => { v.set(x, y, z).project(camera); game.aim(v.x, -v.y); }, on = (c: Cut): void => aimAt(c.sx.x, peek.floorOf(c) + c.rest.x + c.spec.thickness * 0.6, c.sz.x);
   const point = async (c: Cut, n = 4): Promise<void> => { for (let i = 0; i < n; i++) { on(c); await run(0.2); } on(c); }, look = async (w: 'brasas' | 'parrilla' | 'tabla'): Promise<void> => { if (game.view3 !== w) { game.setView(w); await run(0.9); } };
   const carry = async (c: Cut, x: number, z: number, to: 'parrilla' | 'tabla'): Promise<boolean> => { await look(to === 'parrilla' ? 'tabla' : 'parrilla'); game.setTool('pinza'); await point(c); game.press(); await run(0.3); if (game.held !== c) { game.release(); return false; } game.aim(to === 'parrilla' ? -0.8 : 0.94, 0.1); await run(1.2); for (let i = 0; i < 4; i++) { aimAt(x, to === 'parrilla' ? 1.07 : 1, z); await run(0.4); } game.release(); await run(0.4); return c.pose.place === to; };
-  const rake = async (): Promise<void> => { game.setTool('pala'); await run(0.8); for (const z of [-0.12, 0, 0.12]) { aimAt(-0.85, 0.82, z); await run(0.3); game.press(); for (const x of [-0.6, -0.4, -0.2, 0, 0.2]) { aimAt(x, 0.82, z); await run(0.25); } game.release(); await run(0.1); } }, S = () => sim.latest, salty = (c: Cut) => (c.saltedG * 3) / Math.max(0.4, c.spec.massKg) > 10;
+  const rake = async (): Promise<void> => { const b0 = S().bed; game.setTool('pala'); await run(0.8); for (const z of [-0.2, -0.07, 0.06, 0.18]) { aimAt(-1, 0.82, z); await run(0.3); game.press(); for (const x of [-0.8, -0.6, -0.4, -0.2, 0, 0.2]) { aimAt(x, 0.82, z); await run(0.25); } game.release(); await run(0.1); } const b1 = S().bed; log(`   ${real.toFixed(0)}s pala: bajo ${b0.massUnderGrill.toFixed(2)} -> ${b1.massUnderGrill.toFixed(2)} de ${b1.massTotal.toFixed(2)}, leños ${S().fire.logs.length}`); }, S = () => sim.latest, salty = (c: Cut) => (c.saltedG * 3) / Math.max(0.4, c.spec.massKg) > 10;
   const FUEL = { D: 'diario', A: 'astillas', L: 'lenio', P: 'fosforo' } as const, idle = style === 'lento' ? 15 : 0;
 
   /* the fire, by what the hint says */
   await run(1); let last = '', same = 0; for (let i = 0; i < 500 && game.phase === 'previa'; i++) {
-    same = hint === last ? same + 1 : 0; last = hint; if (same === 80) stuck.push(hint); if (idle && !same) await run(idle); const k = /\((D|A|L|P)\)/.exec(hint);
-    if (k) { game.fuel(FUEL[k[1] as 'D']); await run(0.8); } else if (/sal \(3\)|salá la carne/.test(hint)) { if (style === 'descuidado') { if (/O arrancá directo/.test(hint)) break; await run(5); continue; } await look('tabla'); game.setTool('sal'); const c = game.cuts.find((q) => INFO[q.kind].salt && !salty(q)); if (!c) { await run(1); continue; } await point(c, 2); game.press(); for (let j = 0; j < 30 && !salty(c); j++) await run(0.2); game.release(); await run(0.5); }
+    if (hint !== last) log(`   ${real.toFixed(0)}s ${hint}`); same = hint === last ? same + 1 : 0; last = hint; if (same === 80) stuck.push(hint); if (idle && !same) await run(idle); const k = /\((D|A|L|P)\)/.exec(hint);
+    if (k) { game.fuel(FUEL[k[1] as 'D']); await run(0.8); } else if (/sal \(3\)|salá la carne/.test(hint)) { if (style === 'descuidado') { if (/O arrancá directo/.test(hint)) break; await run(5); continue; } await look('tabla'); game.setTool('sal'); const c = game.cuts.find((q) => INFO[q.kind].salt && !salty(q) && !covered(q, game.cuts)); if (!c) { await run(1); continue; } await point(c, 2); game.press(); for (let j = 0; j < 30 && !salty(c); j++) await run(0.2); game.release(); await run(0.5); }
     else if (/pala \(2\)/.test(hint)) await rake(); else if (/pinza \(1\)/.test(hint)) break; else await run(3);
   }
   const fireAt = real; log(`fuego ${real.toFixed(0)}s: ${hint}`);
@@ -63,7 +63,8 @@ export async function play(level: number, style: Style, { seed = 7, shop = false
       if (/bajá (un poco )?la parrilla/.test(t) && game.grillH > 0.13) { game.crank(-0.04); await run(4); continue; }
       const k = /\((D|A|L|P)\)/.exec(t); if (k) { game.fuel(FUEL[k[1] as 'D']); await run(4); continue; } if (/pala \(2\)/.test(t)) { await rake(); await look('parrilla'); game.setTool('pinza'); continue; }
       if (s.bed.massTotal < 2.2 && s.bed.logsBurning < 1 && !s.fire.logs.length) { game.fuel('lenio'); game.fuel('lenio'); await run(0.5); await look('parrilla'); continue; } if (s.bed.massUnderGrill < 1.9 && s.bed.massTotal - s.bed.massUnderGrill > 0.7) { await rake(); await look('parrilla'); game.setTool('pinza'); continue; }
-      const next = raw.find((q) => BIG.includes(q.kind)) ?? (real - t0 > 70 || !grill.length ? raw[0] : undefined); if (next && full < 3) { if (await carry(next, ...SPOTS[slot++ % SPOTS.length]!, 'parrilla')) full = 0; else full++; continue; }
+      if (/sal \(3\) sobre/.test(t)) { const d = raw.find((q) => INFO[q.kind].salt && !salty(q) && !covered(q, raw)); if (d) { await look('tabla'); game.setTool('sal'); await point(d, 2); game.press(); for (let j = 0; j < 30 && !salty(d); j++) await run(0.2); game.release(); await run(0.4); continue; } }
+      const free = raw.filter((q) => !covered(q, raw)), next = free.find((q) => BIG.includes(q.kind)) ?? (real - t0 > 70 || !grill.length ? free[0] : undefined); if (next && full < 3) { if (await carry(next, ...SPOTS[slot++ % SPOTS.length]!, 'parrilla')) full = 0; else full++; continue; }
       full = Math.max(0, full - 0.1); await look('parrilla'); await run(2);
     } if (real - t0 >= LIMIT) stuck.push('no terminó: ' + hint);
   }
