@@ -1,6 +1,7 @@
 /** Downloaded models standing in the shop (docs/ASSETS.md, "Butcher shop"). The builders ask `kit.has(id)` and keep their hand-made version for anything that did not arrive. */
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ShopMats, ScanLook } from './mats';
 
 type V3 = [number, number, number];
@@ -31,8 +32,8 @@ export class Kit {
   }
   /** Plain float copy of the first mesh, in metres: for shapes that take the shop's own material. */
   geometry(id: string): THREE.BufferGeometry | null {
-    const p = this.parts.get(id)?.[0]; if (!p) return null; const g = new THREE.BufferGeometry(), v = new THREE.Vector3(), n3 = new THREE.Matrix3().getNormalMatrix(p.local), P = p.geo.attributes.position!, N = p.geo.attributes.normal!, a = new Float32Array(P.count * 3), b = new Float32Array(P.count * 3);
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(p.local).toArray(a, i * 3); v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize().toArray(b, i * 3); } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b, 3)); if (p.geo.index) g.setIndex(p.geo.index.clone()); return g;
+    const p = this.parts.get(id)?.[0]; if (!p) return null; const g = new THREE.BufferGeometry(), v = new THREE.Vector3(), n3 = new THREE.Matrix3().getNormalMatrix(p.local), P = p.geo.attributes.position!, N = p.geo.attributes.normal, a = new Float32Array(P.count * 3), b = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(p.local).toArray(a, i * 3); if (N) v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize().toArray(b, i * 3); } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b, 3)); if (p.geo.index) g.setIndex(p.geo.index.clone()); if (N) return g; g.deleteAttribute('normal'); const w = mergeVertices(g, 1e-5); w.computeVertexNormals(); return w;
   }
   /** All copies asked for so far, one instanced draw per model and material, lit by the shop. */
   build(S: ShopMats): THREE.Group {

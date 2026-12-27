@@ -47,8 +47,8 @@ export function slots(kind: CutKind, n: number): Slot[] {
   for (let i = 0; i < n; i++) {
     if (kind === 'tira') out.push({ kind, x: cx + j(i, 0.02), z: t.z1 - 0.085 - i * ((D - 0.16) / (n - 1)), yaw: j(i + 3, 0.10) });
     else if (kind === 'vacio' || kind === 'matambre') out.push({ kind, x: cx + j(i, 0.02), z: cz + (i ? -1 : 1) * D * 0.245, yaw: j(i + 1, 0.10) + (i ? Math.PI : 0) });
-    else if (kind === 'molleja' || kind === 'provoleta') out.push({ kind, x: cx + j(i, 0.03), z: t.z1 - D * ((i + 0.5) / n), yaw: j(i, 1.2) });
-    else { const c = Math.max(2, Math.ceil(n / 2)), r = Math.floor(i / c), m = i % c; out.push({ kind, x: t.x0 + W * ((m + 0.5) / c), z: cz + (r ? -0.165 : 0.115), yaw: Math.PI / 2 + j(i, 0.16) }); }
+    else if (kind === 'molleja' || kind === 'provoleta') out.push({ kind, x: cx + (i % 2 ? 1 : -1) * (n > 3 ? 0.030 : 0) + j(i, 0.012), z: t.z1 - D * ((i + 0.55) / (n + 0.1)), yaw: j(i, 1.2) });
+    else { const c = Math.max(2, Math.ceil(n / 2)), r = Math.floor(i / c), m = i % c; out.push({ kind, x: t.x0 + 0.018 + (W - 0.036) * ((m + 0.5) / c) + j(i + 5, 0.006), z: cz + (r ? -0.165 : 0.115) + j(i + 9, 0.03), yaw: Math.PI / 2 + j(i, 0.10) }); }
   }
   return out;
 }

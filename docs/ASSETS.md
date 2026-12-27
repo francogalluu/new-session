@@ -57,3 +57,32 @@ SOFTWARE.
 | public/env/qwantani_patio_1k.hdr | Poly Haven, "Qwantani Patio" (polyhaven.com/a/qwantani_patio), 1k HDR | CC0 |
 
 The yard's fill light and reflections come from this photographed sky, turned so its sun sits where the game's sun is. `?sinhdri=1` falls back to the old generated sky. The butcher shop keeps its own light probe built from the room, since a photo of another interior would show the wrong walls in the glass.
+
+## Butcher shop
+
+In `public/models/props/tienda/`, prepared with `tools/blender/shop_props.py` (decimated, normals baked from the dense scan) and `tools/prop_pack.sh`; placed by `src/shop/dress.ts`. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (changes: fewer triangles, smaller textures, colours corrected).
+
+| File | What | Source | Licence |
+|---|---|---|---|
+| `tomate.glb` | tomatoes in the crate | "Tomato 2" by Moshe Caine, https://sketchfab.com/3d-models/201d42a9e5e54f1b836eff39a892ed88 | CC BY 4.0 |
+| `lechuga.glb` | lettuces | "F020 Lettuce" by bimage, https://sketchfab.com/3d-models/0e3052b91eab49899344154d60d16bc1 | CC BY 4.0 |
+| `morron_rojo.glb` | red bell peppers | "Holidays in the fridge - Mrs. Red Pepper." by svnfbgr, https://sketchfab.com/3d-models/cd80232e4ce145daa0d4c22045c22b55 | CC BY 4.0 |
+| `morron_verde.glb` | green bell peppers | "Holidays in the fridge - Mr. Green Pepper" by svnfbgr, https://sketchfab.com/3d-models/8e689f15a8be4af1806c8165c6f0940b | CC BY 4.0 |
+| `ajo.glb` | heads of the garlic string | "Garlic (Game Ready / 2K PBR)" by Meerschaum Digital, https://sketchfab.com/3d-models/65c61cd8b9be4d7eb66c201833cb7765 | CC BY 4.0 |
+| `pan.glb` | bread in the basket | "Baguette" by Terrie Simmons-Ehrhardt, https://sketchfab.com/3d-models/ba8e9641ce0b433bbcb0416e035a9079 | CC BY 4.0 |
+| `lena.glb` | five split logs: the three kinds of firewood bundle | "Dry Firewood" by DigitalSouls, https://sketchfab.com/3d-models/01edee22484048ff94c64e404e20771b | CC BY 4.0 |
+| `cajon.glb` | vegetable crates | "Low-Poly Fruit Box Assets" by Bowen154, https://sketchfab.com/3d-models/9c66e47273b14057a1c6a646336cffda | CC BY 4.0 |
+| `perejil.glb` | parsley (the coriander of the scene) | "Terrarium (basil, rosemary and coriander)" by edouard.angebault, https://sketchfab.com/3d-models/076330e66e024443888fc49fff47dd05 | CC BY 4.0 |
+| `mate.glb` | Cacho's mate (cut off its board) | "Yerba Mate Cup" by Guillermo, https://sketchfab.com/3d-models/bdb4a5ed00384621b388491e916178a1 | CC BY 4.0 |
+| `virgen.glb` | the little Virgin on the shelf | "Our Lady of Grace statue Virgin Mary SCAN" by Austin Beaulier, https://sketchfab.com/3d-models/a1e63357f3fa4a8d9a310db3ae35c2fb | CC BY 4.0 |
+| `radio.glb` | radio | "Vintage radio" by Loïc, https://sketchfab.com/3d-models/e2b64f5031fa45e8be661a89baeae3f0 | CC BY 4.0 |
+| `cuchilla.glb` | cleaver on the magnetic bar | "Butcher Knife" by beyondmatter, https://sketchfab.com/3d-models/a8677d9c7a5b43fe966ac48d2798dad2 | CC BY 4.0 |
+| `cuchillos.glb` | three knives on the bar | "Knife collection" by Helindu, https://sketchfab.com/3d-models/7f6df3818e5544c982e8cbbbbcb6305c | CC BY 4.0 |
+| `bolsa.glb` | shape of the charcoal sacks (its print is not used; the label is ours) | "Coal Bag" by SyntaX, https://sketchfab.com/3d-models/d2e8ff98ee0b4c4cb9497152767d17df | CC BY 4.0 |
+| `cebolla.glb` | onions | Poly Haven, yellow_onion (https://polyhaven.com/a/yellow_onion) | CC0 |
+| `limon.glb` | lemons | Poly Haven, lemon (https://polyhaven.com/a/lemon) | CC0 |
+| `canasta.glb` | bread basket | Poly Haven, wicker_basket_01 (https://polyhaven.com/a/wicker_basket_01) | CC0 |
+| `registradora.glb` | cash register | Poly Haven, CashRegister_01 (https://polyhaven.com/a/CashRegister_01) | CC0 |
+| `escoba.glb` | broom | Poly Haven, plastic_broom (https://polyhaven.com/a/plastic_broom) | CC0 |
+| `reloj.glb` | wall clock | Poly Haven, wall_clock (https://polyhaven.com/a/wall_clock) | CC0 |
+| `termo.glb` | thermos | Poly Haven, plastic_thermos (https://polyhaven.com/a/plastic_thermos) | CC0 |
