@@ -5,6 +5,7 @@ import { TABLE } from '../../config/layout';
 import { CAST, type PersonId } from './cast';
 import { MATS, buildPerson, layout, type Layout, type MatId, type Parts } from './build';
 import { DOG_BONES, DOG_P, buildDog } from './dog';
+import { Pancho } from './pancho';
 import { B, BONES } from './figure';
 import { Avatar } from './avatar';
 import { Clips, REPERTOIRE } from './mocap';
@@ -43,6 +44,10 @@ export class People {
   readonly root = new THREE.Group(); private bones: THREE.Bone[] = []; private skeleton: THREE.Skeleton; private mats: Record<MatId, THREE.Material>; private meshes: THREE.SkinnedMesh[] = [];
   readonly stats = { triangles: 0, ms: 0 };
   private rigs: PersonRig[]; private dog: DogRig | null; private table = new THREE.Matrix4();
+  /** The family's shiba; null if he could not be loaded. His root lives in the yard's axes, not the table's: add it to the scene. */
+  pancho: Pancho | null = null;
+  /** Where Pancho sits when nothing is going on: by the table, a little behind the grandmother's corner. */
+  get home(): { p: THREE.Vector3; yaw: number } { const [x, z, y] = [-1.22, 0.70, 0.35]; this.root.updateMatrixWorld(); return { p: new THREE.Vector3(x, 0, z).applyMatrix4(this.root.matrixWorld).setY(0), yaw: y + TABLE.rot }; }
   private constructor(m: Materials, parts: Parts[], private L: Layout[], dog: boolean) {
     this.mats = personMaterials(m); const inv: THREE.Matrix4[] = [];
     for (const l of L) for (let b = 0; b < BONES; b++) { const p = l.k.p[b] ?? [0, 0, 0]; const o = new THREE.Bone(); o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; this.bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
@@ -60,7 +65,7 @@ export class People {
   }
   /** Bodies are sculpted in up to three workers at once; where workers are not available, one by one here with a pause after each. */
   static async create(m: Materials, quality: 'alta' | 'media' | 'baja', onProgress?: (p: number) => void | Promise<void>, only?: string[]): Promise<People> {
-    const t0 = performance.now(), q = quality === 'alta' ? 1.1 : quality === 'media' ? 1.2 : 1.35, cast = only ? CAST.filter((c) => only.includes(c.id)) : CAST, dog = !only || only.includes('pancho'), jobs = [...cast.map((c, i) => ({ who: CAST.indexOf(c), q, base: i * BONES })), ...(dog ? [{ who: -1, q, base: cast.length * BONES }] : [])], parts: Parts[] = new Array(jobs.length); let done = 0;
+    const t0 = performance.now(), q = quality === 'alta' ? 1.1 : quality === 'media' ? 1.2 : 1.35, cast = only ? CAST.filter((c) => only.includes(c.id)) : CAST, dog = false, wantDog = !only || only.includes('pancho'), jobs = [...cast.map((c, i) => ({ who: CAST.indexOf(c), q, base: i * BONES })), ...(dog ? [{ who: -1, q, base: cast.length * BONES }] : [])], parts: Parts[] = new Array(jobs.length); let done = 0;
     const local = async (): Promise<void> => { for (let i = 0; i < jobs.length; i++) if (!parts[i]) { const j = jobs[i]!; parts[i] = j.who < 0 ? buildDog(j.q, j.base) : buildPerson(cast[i]!, j.q, j.base); await onProgress?.(++done / jobs.length); await new Promise((r) => setTimeout(r, 0)); } };
     if (typeof Worker !== 'undefined') await new Promise<void>((end) => {
       let next = 0, alive = 0; const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), stop = (w: Worker): void => { w.terminate(); if (--alive === 0) end(); };
@@ -71,14 +76,14 @@ export class People {
       }
       if (!alive) end();
     });
-    await local(); const p = new People(m, parts, cast.map(layout), dog); p.stats.ms = performance.now() - t0; return p;
+    await local(); const p = new People(m, parts, cast.map(layout), dog); if (wantDog) { p.pancho = await Pancho.create(m).catch((e) => { console.error('pancho', e); return null; }); p.pancho?.sit(p.home.p, p.home.yaw); } p.stats.ms = performance.now() - t0; return p;
   }
   /** Where the heads are and which way the bodies face, in world axes. */
-  heads(): { id: string; at: THREE.Vector3; yaw: number }[] { this.root.updateMatrixWorld(); const o: { id: string; at: THREE.Vector3; yaw: number }[] = this.rigs.map((r) => ({ id: r.L.c.id, at: r.eyes.clone().applyMatrix4(this.root.matrixWorld), yaw: r.L.place[2] + TABLE.rot })); if (this.dog) o.push({ id: 'pancho', at: this.dog.eyes.clone().applyMatrix4(this.root.matrixWorld), yaw: this.dog.place[2] + TABLE.rot }); return o; }
+  heads(): { id: string; at: THREE.Vector3; yaw: number }[] { this.root.updateMatrixWorld(); const o: { id: string; at: THREE.Vector3; yaw: number }[] = this.rigs.map((r) => ({ id: r.L.c.id, at: r.eyes.clone().applyMatrix4(this.root.matrixWorld), yaw: r.L.place[2] + TABLE.rot })); if (this.dog) o.push({ id: 'pancho', at: this.dog.eyes.clone().applyMatrix4(this.root.matrixWorld), yaw: this.dog.place[2] + TABLE.rot }); else if (this.pancho) o.push({ id: 'pancho', at: this.pancho.head(new THREE.Vector3()), yaw: this.pancho.yaw }); return o; }
   private sc: Scene = { speaking: null, plates: {}, look: new THREE.Vector3(-2.3, 1.1, 2.6), mood: {}, heads: {}, clap: 0 };
   update(dt: number, t: number, s: PeopleState): void {
     const c = this.sc; c.speaking = s.speaking; c.plates = s.plates; c.mood = s.mood ?? {}; c.clap = s.clap ?? 0; c.laugh = s.laugh ?? 0; if (s.look) c.look.copy(s.look).applyMatrix4(this.table); for (const r of this.rigs) c.heads[r.L.c.id] = r.eyes;
-    const h = Math.min(dt, 0.1); for (const r of this.rigs) r.update(h, t, c); this.dog?.update(h, t, c); for (const v of this.avatars) v.a.drive(v.rig);
+    const h = Math.min(dt, 0.1); for (const r of this.rigs) r.update(h, t, c); this.dog?.update(h, t, c); if (this.pancho) { if (!this.pancho.moving && s.look) this.pancho.watch(s.look); this.pancho.update(h); } for (const v of this.avatars) v.a.drive(v.rig);
   }
   private avatars: { rig: PersonRig; a: Avatar }[] = [];
   /** Dress a guest in a scanned avatar; the sculpted body stays as the rig and for what the hand holds. */
@@ -92,6 +97,6 @@ export class People {
   away(id: string, on: boolean): void { for (const v of this.avatars) if (v.rig.L.c.id === id) for (const m of v.a.mesh) m.visible = !on && !this.gone.has(id); }
   private gone = new Set<string>();
   /** Only these sit at the table today; the others' bodies, avatars and what they hold vanish. */
-  only(ids: readonly string[]): void { this.gone = new Set(this.rigs.map((r) => r.L.c.id).filter((id) => !ids.includes(id))); for (const r of this.rigs) r.away = this.gone.has(r.L.c.id); for (const v of this.avatars) for (const m of v.a.mesh) m.visible = !this.gone.has(v.rig.L.c.id); }
+  only(ids: readonly string[]): void { this.gone = new Set(this.rigs.map((r) => r.L.c.id).filter((id) => !ids.includes(id))); for (const r of this.rigs) r.away = this.gone.has(r.L.c.id); for (const v of this.avatars) for (const m of v.a.mesh) m.visible = !this.gone.has(v.rig.L.c.id); if (this.pancho) this.pancho.root.visible = ids.includes('pancho'); }
   dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const v of this.avatars) for (const m of v.a.mesh) m.geometry.dispose(); for (const k of MATS) this.mats[k].dispose(); this.skeleton.dispose(); this.root.removeFromParent(); }
 }

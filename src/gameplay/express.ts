@@ -64,7 +64,7 @@ export class Express {
     let at = 14 + this.rng.range(0, 6); for (const k of pool) { this.plan.push({ at, kind: k }); at += 21 + this.rng.range(0, 9); }
     { const W: { kind: 'oregano' | 'mucho' | 'poco'; text: string }[] = [{ kind: 'mucho', text: 'El mío, que chorree chimichurri.' }, { kind: 'poco', text: 'A mí poquito chimi, que después repito.' }, { kind: 'oregano', text: 'La provoleta con mucho orégano, como la hacía tu abuelo.' }];
       const can = W.filter((w) => w.kind !== 'oregano' || this.h.cuts.some((c) => c.kind === 'provoleta')), w = can[this.rng.int(can.length)]!, who = this.guests.filter((g) => g !== 'tincho')[this.rng.int(this.guests.length - 1)] ?? this.guests[0]!; this.wish = { who, ...w }; }
-    h.v.people?.only(this.guests); void Walker.create(`${import.meta.env.BASE_URL}models/people/tincho.glb`, 1.80, 'tincho', seed).then((w) => { this.walker = w; h.v.scene.add(w.root); }).catch((e: unknown) => console.warn('tincho a pie', e));
+    h.v.people?.only([...this.guests, 'pancho']); void Walker.create(`${import.meta.env.BASE_URL}models/people/tincho.glb`, 1.80, 'tincho', seed).then((w) => { this.walker = w; h.v.scene.add(w.root); }).catch((e: unknown) => console.warn('tincho a pie', e));
     this.breads = this.h.cuts.filter((c) => c.kind === 'chorizo').length; this.wave = this.h.cuts.slice(-SECOND); this.waveAt = 50 + this.rng.range(0, 12); this.toastAt = this.waveAt + 22 + this.rng.range(0, 14); this.ui.points(0);
   }
   dispose(): void { if (this.walker) { this.walker.root.removeFromParent(); this.h.v.people?.away('tincho', false); } this.ui.dispose(); if (this.ball) this.ball.visible = false; for (const b of this.rolls) b.o.removeFromParent(); }
