@@ -3,7 +3,7 @@
 Brief: first-person 3D asado simulator in the browser (Three.js r188 WebGPU/TSL + WebGL2 fallback, TypeScript strict, Vite,
 no external assets). Everything the player sees or hears is Rioplatense Spanish. Design and risks: `docs/M0-design.md`.
 
-## Owner's priorities (24 Dec 2026)
+## Owner's priorities (24 Dec 2026; on 28 Dec: "Siento que estoy muy enfocado en gráficos", so the whole game comes first, see docs/PRIORIDADES.md)
 1. Much better, realistic graphics ("necesito muchos mejores gráficos").
 2. Animation with weight: hands, tools, meat, camera.
 3. The player must always understand what to do; playable and fun.
@@ -19,6 +19,7 @@ Rules still in force: no downloaded models, HDRIs or audio. Owner, 25 Dec: CC0 s
 Models and maps made by us in Blender (`tools/blender/*.py`, output in `public/models/`) count as our own work, not external assets. The repo is public: no keys, no personal data. Push to `main`, no pull request. Talk to the owner in Rioplatense Spanish.
 
 ## START HERE: handoff to a new session
+**What to do next: `docs/PRIORIDADES.md`** (28 Dec, whole game ranked by harm to the player; replaces the older orders here and in the handoff).
 `docs/HANDOFF.md` says what is new, what was really seen or tested, what is broken and what comes next, in order.
 
 ## Status: M0 done, M1 approved, M2 playable with the shop, M3 nearly done (events, family, career, reputation)

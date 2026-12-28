@@ -1,5 +1,5 @@
 # Handoff (26 Dec 2026, night)
-Read this, then `PROGRESS.md`. Design: `docs/M0-design.md`. Graphics research with sources: `docs/research-graphics.md`.
+Read this, then `docs/PRIORIDADES.md` (what to do next, 28 Dec), then `PROGRESS.md`. Design: `docs/M0-design.md`. Graphics research with sources: `docs/research-graphics.md`.
 The owner's full brief is not in the repo; the essentials are in `PROGRESS.md`, the design document and "Brief, what is left" below.
 
 ## What happened 25-26 Dec (latest first)
@@ -38,6 +38,8 @@ Its work was rebuilt from its transcript, edit by edit, merged the way it was pl
 - NOT tested: real GPU speed, WebGPU, sound by ear, medium and high quality with the new graphics and the family.
 
 ## Next, in this order
+**Superseded 28 Dec by `docs/PRIORIDADES.md`** (one list for the whole game, ranked by how much each point hurts the player). The old graphics list below is kept for reference.
+
 1. Flames read as ribbons: rebuild `vfx/tongues.ts` toward rooted, turbulent, translucent tongues; logs share one lava texture.
 2. Ember sparkle between frames (~1.7% of pixels jump more than 30 levels), edge crawl on low (TRAA jitter).
 3. Faces still doll-like (viejo's lumpy cheeks, flat grey side hair on Cacho, black nostrils); cut face reads ham-like, slice sides bark; cooked crust uniform.
@@ -87,3 +89,8 @@ Tools: `tools/blender/prop_prep.py`, `tools/prop_pack.sh`, `tools/lab.sh` (fast 
 - `tools/lab/gente.html` shows them without the game (about 10 s a picture): `node tools/lab/gente.cjs <port> out.png "ver=mesa|caras|cuerpos&t=4&habla=tincho&brinda=3&aplauso=1"`. `tools/gente_cap.sh` takes them in the real game.
 - Critic (fresh, pictures only) before the last fixes: viejo 6, Caro, Tincho, Rubén, abuela and Cacho 5, vieja 4.5, primo 4; movement 4.5. Fixed after it: the boy's proportions, apron straps, Cacho's collar, softer moustache and beard, less shine, wider smiles when they clap, the abuela's dress and arms. Not scored again.
 - Weak: hair up close (cards), faces move little when they talk, dark slits inside the collars of the boy and the abuela, la vieja looks younger than 58.
+
+## Whole-game review, 28 Dec (meat thread)
+- Merged the unfinished playtest branches: `wip/rendimiento-juego` (verdict counts what reached the table, hints follow the table's doneness, fire warnings, back to title, headless player `tests/player.ts` + `tests/runs.test.ts`) and `wip/rendimiento-celu` (complete help screen, keys by place, pause on lost focus, touch-only door, reduced motion). Both are now in `main`; the branches can be deleted.
+- Fixed two endless hints, added the "Para la próxima" line to the verdict, label no longer covers the hint. Ranked list and the answers to the owner's questions: `docs/PRIORIDADES.md`.
+- Headless runs: `PARTIDAS="1:bueno,1:descuidado,1:lento" VER=1 npx vitest run tests/runs.test.ts`. Only `1:bueno` runs by default and must finish; the slow player still gets stuck on a thin bed of embers (item 4).
