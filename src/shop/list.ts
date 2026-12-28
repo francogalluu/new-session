@@ -27,6 +27,8 @@ const REST: readonly Wish[] = [
   W('chimi', 'El tío Rubén', 'Para el chimi: ajo, perejil, orégano, ají y vinagre.', (b) => has(b, 'ajo', 'perejil', 'oregano', 'aji', 'vinagre'), 'Dejame a mí el chimi. No, dejame.', 'Chimi de frasco... o de memoria.'),
   W('vino', 'El viejo', 'Un tinto. Uno honesto.', (b) => has(b, 'vino'), 'Honesto. Como el que lo compró.', 'Agua, entonces. Está bien. Agua.'),
   W('matambre', 'La abuela', 'Un matambrito, que los dientes ya son prestados.', (b) => kind(b, 'matambre') >= 1, 'Blandito. Qué ricura.', 'Sin matambre. Bueno, mojo el pan.'),
+  W('tinto', 'Don Héctor', 'Un tinto que se pueda nombrar. Con el vino se conoce a la gente.', (b) => has(b, 'vino'), 'Buen vino. Mm. Vamos bien.', 'Sin vino. Bueno. Agua. Está bien, agua.'),
+  W('chimi_hector', 'Don Héctor', 'Chimichurri no. El asado bueno no necesita disfraz.', (b) => !has(b, 'chimichurri') && !has(b, 'ajo'), 'Sin chimi. Así se ve la carne.', 'Chimichurri. Bueno, cada casa es un mundo.'),
   W('bife', 'El tío Rubén', 'Un bife con hueso, de dos dedos. El hueso me lo guardan a mí.', (b) => kind(b, 'bife') >= 1, 'Ese bife lo elegiste con mi ojo. Se nota.', 'Sin bife. Me voy a tener que conformar con opinar.'),
 ];
 /** What nobody writes down because it is obvious, and everybody forgets. */
@@ -36,10 +38,12 @@ export const BASIC: Record<Basic, string> = { carne: 'Carne', fuego: 'Leña o ca
 export const hasBasic = (b: Basket, k: Basic): boolean => (k === 'carne' ? b.meatKg > 0 : k === 'fuego' ? b.hasFire : b.count(k) > 0);
 export const missing = (b: Basket): Basic[] => BASICS.filter((k) => !hasBasic(b, k));
 
-export function makeList(seed: number, n = 3): Wish[] {
-  const r = new Rng(seed * 31 + 5), pair = r.pick(CLASH), pool = [...REST], out: Wish[] = [pair[0]];
+/** `here`: the names of who comes this Sunday; only they ask for things. Don Héctor only writes when he is coming. */
+export function makeList(seed: number, n = 3, here?: readonly string[]): Wish[] {
+  const ok = (w: Wish) => (here ? here.includes(w.who) : w.who !== 'Don Héctor'), pairs = CLASH.filter(([a, b]) => ok(a) && ok(b));
+  const r = new Rng(seed * 31 + 5), pair = pairs.length ? r.pick(pairs) : null, pool = REST.filter(ok), out: Wish[] = pair ? [pair[0]] : [];
   for (let i = 0; i < n && pool.length; i++) out.push(pool.splice(r.int(pool.length), 1)[0]!);
-  out.push(pair[1]); return out;
+  if (pair) out.push(pair[1]); return out;
 }
 
 export interface CalcIn { grandes: number; chicos: number; hambre: 'poca' | 'normal' | 'mucha'; }

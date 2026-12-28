@@ -1,6 +1,8 @@
 /** Conversation with Don Cacho as a pure state machine: say something, offer choices, return effects for the 3D side to act out. */
 import { makeSpec, type CutKind, type CutSpec } from '../shared/cuts';
 import { datoOf, type Dato } from './dato';
+import { showOf } from '../gameplay/tables';
+import { NAMES } from '../gameplay/dialogue/types';
 import { Rng } from '../shared/rng';
 import { Basket } from './basket';
 import { GESTURES, GOSSIP, SAY, type Tag } from './lines';
@@ -33,7 +35,7 @@ export class ShopCore {
   constructor(readonly seed: number, readonly mem: ShopMemory = NO_MEMORY, budget = 95000, guests = 8, table?: string) {
     this.dato = datoOf(table);
     this.r = new Rng(seed * 101 + 3); this.prices = makePrices(seed); this.stock = makeStock(seed); this.nextId = this.stock.length + 1;
-    this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed); this.guests = company(guests);
+    this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed, 3, table ? showOf(table).cast.map((c) => NAMES[c]) : undefined); this.guests = company(guests);
     this.gossip = GOSSIP.map((_, i) => i); for (let i = this.gossip.length - 1; i > 0; i--) { const j = this.r.int(i + 1); [this.gossip[i], this.gossip[j]] = [this.gossip[j]!, this.gossip[i]!]; }
     // somebody who already owes gets nothing; otherwise most Sundays he gives in, never by much
     this.fiadoLimit = mem.debt > 0 || new Rng(seed * 17 + 11).next() < 0.3 ? 0 : 8000 + 2000 * new Rng(seed * 19 + 2).int(5);

@@ -96,7 +96,7 @@ export class ShopFlow {
   }
   private close(): void {
     this.talking = false; this.paid = true; this.panel.talk(null); this.panel.label(null, null); this.stage.highlight(null); this.hit = null; this.snd('plata', 1.4, 1.1, -0.7, 0.8); const b = this.core.basket; this.refresh();
-    this.panel.summary({ rows: this.bagRows(), total: pesos(b.spent), left: pesos(b.left), fiado: b.fiado > 0 ? pesos(b.fiado) : '', miss: missing(b).map((k) => NEED[k]), wishes: this.rows().filter((r) => !r.basic), meat: kilos(b.meatKg) });
+    this.panel.summary({ rows: [...this.bagRows(), ...(b.yapa ? [{ key: 'y', text: 'Un chorizo de yapa', price: pesos(0) }] : [])], total: pesos(b.spent), left: pesos(b.left), fiado: b.fiado > 0 ? pesos(b.fiado) : '', miss: missing(b).map((k) => NEED[k]), wishes: this.rows().filter((r) => !r.basic), meat: kilos(b.meatKg) });
   }
   /** Out of the door. */
   leave(): void { if (!this.paid || this.left) return; this.left = true; this.snd('cortina', -2.9, 1.2, 0, 0.8); this.finish(this.core.purchase()); }

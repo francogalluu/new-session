@@ -306,7 +306,7 @@ export class Game {
       const m = this.main; this.setPhase(); this.hud.setClock(s.simTime); if (this.playing) { this.hint(this.advice(s)); this.panels(s); } this.hud.setThermometer(this.hud.settings.dificultad === 'facil' ? (this.hover ?? this.last).stats.coreC : null);
       // the family comments on the main piece only
       if (this.intro.length && this.playing) { if (this.realT >= this.introT) { const [w, t] = this.intro.shift()!; this.voice({ who: NAMES[w], text: t, ms: readMs(t) }); this.introT = this.realT + readMs(t) / 1000 + 0.5; } this.dtTalk = 0; this.acts = []; } else {
-      const line = this.dir.update({ snap: { ...s, meat: m.stats, pose: { ...m.pose, place: m === held ? 'aire' : m.pose.place } }, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: m.flips, tool: this.tool, upFace: m.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: m.grilled > 0 ? m.grilled : null, actions: this.acts }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.voice(line); }
+      const line = this.dir.update({ snap: { ...s, meat: m.stats, pose: { ...m.pose, place: m === held ? 'aire' : m.pose.place } }, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: m.flips, tool: this.tool, upFace: m.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: m.grilled > 0 ? m.grilled : null, actions: this.acts, kinds: this.cuts.map((c) => c.kind), main: m.kind }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.voice(line); }
     }
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook

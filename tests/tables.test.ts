@@ -4,6 +4,7 @@ import { SHOWS, showOf } from '../src/gameplay/tables';
 import { LINES } from '../src/gameplay/dialogue/lines';
 import { ShopCore } from '../src/shop/talk';
 import { DATOS } from '../src/shop/dato';
+import { NAMES } from '../src/gameplay/dialogue/types';
 
 describe('each table its own Sunday', () => {
   it('every level has a show whose host and speakers are at the table, and whose own trouble it can bring', () => {
@@ -26,6 +27,10 @@ describe('Don Cacho: the tip, the haggling and the yapa', () => {
     const c = new ShopCore(5, undefined, 100000, 5, 'suegro'); expect(c.greet().some((s) => s.text === DATOS.suegro!.say)).toBe(true);
     const thin = buy('suegro', ['corte', 'k:bife', 'kg:1', 'g:fino', 'si', 'siempre']), thick = buy('suegro', ['corte', 'k:bife', 'kg:1', 'g:grueso', 'si', 'siempre']);
     expect(DATOS.suegro!.met(thin.purchase())).toBe(false); expect(DATOS.suegro!.met(thick.purchase())).toBe(true);
+  });
+  it('only who comes asks for things, and Don Héctor writes only for his own table', () => {
+    for (const L of LEVELS) for (let seed = 1; seed < 12; seed++) { const names = showOf(L.id).cast.map((c) => NAMES[c]), l = new ShopCore(seed, undefined, 100000, 6, L.id).list; for (const w of l) expect(names).toContain(w.who); expect(l.length).toBeGreaterThan(1); }
+    expect(new ShopCore(3).list.some((w) => w.who === 'Don Héctor')).toBe(false);
   });
   it('a regular gets a better price than a newcomer, and calling him a thief costs the yapa', () => {
     const a = buy('familia', ['precio', 'r:cliente', 'siempre'], 3), b = buy('familia', ['precio', 'r:cliente', 'siempre'], 0); expect(a.basket.discount).toBeLessThan(1); expect(b.basket.discount).toBe(1); expect(a.basket.spent).toBeLessThan(b.basket.spent);

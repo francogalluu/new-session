@@ -17,6 +17,7 @@ const TRIGGER_MOOD: Record<string, Partial<Record<CharacterId, number>>> = {
 const byTrigger = new Map<string, Line[]>();
 for (const l of LINES) if (l.trigger) (byTrigger.get(l.trigger) ?? byTrigger.set(l.trigger, []).get(l.trigger)!).push(l);
 
+const VACIO_LINE = /vac[ií]o/i;
 export class DialogueDirector {
   private rng: Rng;
   private said = new Set<string>();
@@ -121,11 +122,13 @@ export class DialogueDirector {
       c: ctx, acts: recentSet, t: this.t, phaseT: this.phaseT, cookT: this.cookT, onGrill, up: face(up), down: face(dn), charRise: Math.max(0, m.charArea[dn] - this.areaLag),
       core: m.coreC, moisture: m.moisture, salt: m.saltG, corePeak: this.corePeak, raw: rawness({ fracRaw: m.fracRaw, coreC: this.corePeak }), rested: m.restedS, flux: meanFlux(ctx), sinceFlip: this.sinceFlip, sinceSalt: this.sinceSalt, sincePlace: this.sincePlace,
       flareT: this.flareT, flares: this.flares, sinceFlare: this.sinceFlare, count: this.count,
-      recent: (a) => this.log.reduce((n, q) => n + (q.a === a ? 1 : 0), 0), said: (id) => this.said.has(id), mood: this._mood,
+      recent: (a) => this.log.reduce((n, q) => n + (q.a === a ? 1 : 0), 0), said: (id) => this.said.has(id), mood: this._mood, has: (k) => (ctx.kinds ?? ['vacio']).includes(k),
     };
   }
 
   private usable(l: Line, f: Facts): boolean {
+    // a line about the vacío only when the vacío is what they are looking at
+    if (VACIO_LINE.test(l.text) && (f.c.main ?? 'vacio') !== 'vacio') return false;
     return this.here.has(l.who) && (!l.table || l.table.includes(this.table)) && !this.said.has(l.id) && (!l.needs || this.said.has(l.needs)) && (!l.not || !this.said.has(l.not)) && (!l.when || l.when(f)) && !(l.replies && f.flareT > 0);
   }
 

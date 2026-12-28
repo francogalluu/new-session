@@ -635,5 +635,30 @@ add('final.mal',
   ['abuela-igual-te-quiero', 'Igual te quiero, mi amor. El asado es lo de menos. Mentira, pero te quiero.', AB],
 );
 
+/* ================================================================== what is really on the grill */
+const has = (k: string) => ({ when: (f: Facts) => f.has(k) });
+add('charla',
+  ['primo-el-mas-grande', 'El chorizo más grande es mío. Lo marqué con la mirada.', has('chorizo')],
+  ['tincho-me-miran', 'Esos chorizos me están mirando. Y yo los miro a ellos. Es mutuo.', has('chorizo')],
+  ['viejo-morcilla-velorio', 'La morcilla, despacito. Si revienta es un velorio.', has('morcilla')],
+  ['abuela-mollejas-crocantes', 'Las mollejas, crocantes. Si no cruje, no es molleja: es una excusa.', has('molleja')],
+  ['caro-provoleta-ruidito', 'Avisame cuando la provoleta haga el ruidito. Ese ruidito es mi momento.', has('provoleta')],
+  ['viejo-bife-mio', 'El bife con hueso es mío. Lo dije en el setenta y ocho y lo sostengo.', has('bife')],
+  ['vieja-matambre-abuela', 'El matambre lo hacía tu abuela. Con la pala, despacito. Acordate.', has('matambre')],
+  ['ruben-tira-hueso', 'La tira, primero del lado del hueso. Siempre. El hueso es el plato.', { ...has('tira'), advice: 'bien' }],
+  ['suegro-bife-grueso', 'Un bife de tres dedos. Mm. Eso no lo trae cualquiera.', { ...has('bife'), table: ['suegro'] }],
+);
+add('previa.inicio',
+  ['tincho-cuantos-choris', '¿Cuántos chorizos hay? No pregunto por nada. Pregunto por mí.', has('chorizo')],
+  ['abuela-trajiste-mollejas', '¿Trajiste mollejas? Ay, sí. Te quiero más que ayer.', has('molleja')],
+);
+add('final.bien',
+  ['suegro-con-lena', 'Con leña, ¿eh? Mirá vos. Capaz el carbón está sobrevalorado.', { needs: 'suegro-en-casa-carbon', table: ['suegro'] }],
+  ['primo-te-dije-el-grande', 'Me tocó el más grande. Te dije que lo había marcado.', { needs: 'primo-el-mas-grande' }],
+);
+add('final.mal',
+  ['viejo-velorio-morcilla', 'Por lo menos la morcilla no reventó. Algo es algo.', { needs: 'viejo-morcilla-velorio' }],
+);
+
 export const LINES: readonly Line[] = L;
 export const LINE_BY_ID: ReadonlyMap<string, Line> = new Map(L.map((l) => [l.id, l]));

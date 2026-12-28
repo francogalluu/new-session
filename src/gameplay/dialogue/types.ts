@@ -18,6 +18,8 @@ export interface DialogueCtx {
   grillH: number;            // m above the firebox floor
   placedAt: number | null;   // real seconds the meat has spent on the grill, null if never placed
   actions: string[];         // done since the last update
+  kinds?: readonly string[]; // every piece of this run, by cut
+  main?: string;             // the cut the family talks about (the biggest)
 }
 
 export interface SayReply { id: string; label: string }
@@ -45,6 +47,7 @@ export interface Facts {
   recent: (a: string) => number;      // how many times in the last 20 s
   said: (id: string) => boolean;
   mood: Record<CharacterId, number>;  // -3 fed up .. +3 delighted
+  has: (kind: string) => boolean;     // is there one of these on this Sunday
 }
 
 export interface TriggerDef {
