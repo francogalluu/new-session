@@ -22,6 +22,9 @@ export type Effect =
   | { t: 'cerrar' };
 
 
+/** A different answer each Sunday, in order, for the things you will ask every time. */
+const turn = (l: readonly string[], visit: number): string => l[visit % l.length]!;
+
 export class ShopCore {
   readonly prices: Prices; readonly stock: Offer[]; readonly basket: Basket; readonly list: Wish[]; readonly guests: CalcIn;
   readonly said = new Set<string>(); readonly log: Said[] = [];
@@ -32,7 +35,7 @@ export class ShopCore {
   readonly fiadoLimit: number; readonly usualKg: number;
 
   readonly dato: Dato | null; private chats = 0; private haggled = false; private rude = false;
-  constructor(readonly seed: number, readonly mem: ShopMemory = NO_MEMORY, budget = 95000, guests = 8, table?: string) {
+  constructor(readonly seed: number, readonly mem: ShopMemory = NO_MEMORY, budget = 95000, guests = 8, private table?: string) {
     this.dato = datoOf(table);
     this.r = new Rng(seed * 101 + 3); this.prices = makePrices(seed); this.stock = makeStock(seed); this.nextId = this.stock.length + 1;
     this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed, 3, table ? showOf(table).cast.map((c) => NAMES[c]) : undefined); this.guests = company(guests);
@@ -111,10 +114,10 @@ export class ShopCore {
       case 'fiado': this.fiadoAsked = true; if (this.fiadoLimit > 0) { b.credit = this.fiadoLimit; S('fiado_si', { plata: pesos(this.fiadoLimit) }); } else S('fiado_no'); break;
       case 'chisme': this.chats++; said.push(...this.nextGossip()); break;
       case 'dato': said.push(this.push({ who: 'Don Cacho', text: this.dato?.again ?? 'Dato no tengo. Tengo carne.' })); break;
-      case 'precio': this.haggled = true; this.node = 'regateo'; said.push(this.push({ who: 'Don Cacho', text: '¿Precio? A ver, convenceme. Tenés una sola bala.' })); break;
+      case 'precio': this.haggled = true; this.node = 'regateo'; said.push(this.push({ who: 'Don Cacho', text: turn(['¿Precio? A ver, convenceme. Tenés una sola bala.', '¿Otra vez con el precio? Dale. Una bala, como siempre.', 'Ya sabía que me ibas a pedir precio. Te leo la cara. Disparale.'], this.mem.visits) })); break;
       case 'r': { this.node = 'raiz'; const P = (t: string) => said.push(this.push({ who: 'Don Cacho', text: t }));
         if (arg === 'cliente') { if (this.mem.visits >= 2) { b.discount = 0.92; P('Eso es verdad. Para vos, ocho por ciento menos en la carne. No le digas a nadie.'); } else P('¿Toda la vida? Viniste una vez y preguntaste dónde estaba la sal. No, querido.'); }
-        else if (arg === 'familia') { b.discount = 0.95; P('Si me traés a tu viejo, cinco por ciento. Si traés a tu suegro, diez. Pero no lo vas a traer. Cinco.'); }
+        else if (arg === 'familia') { b.discount = 0.95; P(this.table === 'suegro' ? 'Si me traés a Don Héctor, diez. Ah, que hoy viene a tu casa. Bueno, cinco, y que no se entere que regateaste.' : turn(['Si me traés a tu viejo, cinco por ciento. Si traés a tu suegro, diez. Pero no lo vas a traer. Cinco.', 'La familia, la familia. La otra vez dijiste lo mismo y vino tu primo solo, a pedir hielo. Cinco, igual.', 'Ya me lo prometiste dos veces. Te creo por cariño, no por lógica. Cinco.'], this.mem.visits)); }
         else { this.rude = true; P('¿Carísimo? Andá al súper, a ver qué te dan. (Te mira feo. Anota algo en el cuaderno.)'); } break; }
       case 'siempre': { const u: Usual = usualOrder(b, this.stock, this.usualKg); if (!u.offers.length && !u.goods.length) { S('siempre_nada'); break; } S('siempre'); if (b.addAll(u.offers) === 'ok') for (const g of u.goods) b.addGood(g); fx.push({ t: 'embolsar', offers: u.offers, goods: u.goods }); S('siempre_listo'); break; }
       case 'irse': this.done = true; said.push(...this.giveYapa(), this.goodbye()); fx.push({ t: 'cerrar' }); break;
@@ -149,7 +152,7 @@ export class ShopCore {
   /** If you stopped to chat with him (gossip or a fair bit of haggling) and did not call him a thief: one chorizo for the cook. */
   private giveYapa(): Said[] {
     const b = this.basket; if (this.rude || b.yapa || b.empty || !(this.chats > 0 || this.haggled)) return [];
-    b.yapa = { id: this.nextId++, spec: makeSpec('chorizo', new Rng(this.seed * 7 + 5)) }; return [this.push({ who: 'Don Cacho', text: 'Tomá, la yapa: un chorizo para el que cocina. Ese no lo convidás.' })];
+    b.yapa = { id: this.nextId++, spec: makeSpec('chorizo', new Rng(this.seed * 7 + 5)) }; return [this.push({ who: 'Don Cacho', text: turn(['Tomá, la yapa: un chorizo para el que cocina. Ese no lo convidás.', 'Y esto va de yapa: un chorizo para vos. Comelo parado al lado del fuego, como corresponde.', 'La yapa, como siempre: un chorizo. Si te lo pide el Tincho, decile que es medicinal.'], this.mem.visits) })];
   }
   goodbye(): Said { const b = this.basket; return b.empty ? this.line('chau_nada') : b.fiado > 0 ? this.line('chau_fiado', { plata: pesos(b.fiado) }) : b.left > 0 && b.left < 2500 ? this.line('chau_justo', { plata: pesos(b.left) }) : this.line('chau'); }
   purchase(): Purchase { return this.basket.purchase(); }
