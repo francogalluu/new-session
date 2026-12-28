@@ -20,7 +20,7 @@ export interface HudCallbacks {
 export interface Verdict {
   total: number;                                               // 0..10
   items: { label: string; score: number; note: string }[];     // 0..10 each
-  phrase: string; who: string; applause: boolean; title?: string; news?: string; next?: string;   // news: what it means for the career; next: label of the button
+  phrase: string; who: string; applause: boolean; title?: string; news?: string; next?: string; /** One thing to change next time. */ tip?: string;   // news: what it means for the career; next: label of the button
 }
 export type Fuel = 'diario' | 'astillas' | 'lenio' | 'fosforo';
 const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'P']];
@@ -321,7 +321,9 @@ export class Hud {
   /** Name and state of what the cursor is on. */
   piece(p: PieceInfo | null): void {
     const k = p ? p.name + p.rows.map((r) => r.join()).join() : ''; if (k !== this.pieceK) { this.pieceK = k; this.pieceEl.classList.toggle('on', !!p); if (p) this.pieceEl.replaceChildren(h('b', '', p.name), ...p.rows.map(([a, b, t]) => h('div', 't-' + t, h('i', '', a), h('span', '', b)))); }
-    if (p) { this.pieceEl.style.left = `${Math.min(88, Math.max(16, p.x * 100))}%`; this.pieceEl.style.top = `${Math.min(84, Math.max(20, p.y * 100))}%`; }
+    if (p) { this.pieceEl.style.left = `${Math.min(88, Math.max(16, p.x * 100))}%`; this.pieceEl.style.top = `${Math.min(84, Math.max(20, p.y * 100))}%`;
+      /* above the cursor it can land on the hint at the top: then it goes below, so both stay readable */
+      const e = this.pieceEl; e.classList.remove('below'); if (this.hintEl.classList.contains('on')) { const r = e.getBoundingClientRect(), q = this.hintEl.getBoundingClientRect(); if (r.top < q.bottom + 6 && r.bottom > q.top && r.right > q.left && r.left < q.right) e.classList.add('below'); } }
   }
   /** What is on the grill, one row per kind of cut. */
   status(rows: StatusRow[]): void {
@@ -397,7 +399,7 @@ export class Hud {
     const again = this.btn('eh-item eh-again', v.next ?? 'Otro domingo', () => this.cb.onRestart(true), swoosh(8), lettering(v.next ?? 'Otro domingo', 16, 8));
     const home = this.btn('eh-item eh-again eh-home', 'Volver al inicio', () => this.cb.onTitle(), swoosh(4), lettering('Volver al inicio', 14, 4));
     const h2 = h('h2', 'eh-vh', lettering(v.title ?? 'El vacío del domingo', 15, 5));
-    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.news ? [h('p', 'eh-news', v.news)] : []), h('div', 'eh-after', again, home));
+    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.tip ? [h('p', 'eh-tip', h('b', '', 'Para la próxima: '), v.tip)] : []), ...(v.news ? [h('p', 'eh-news', v.news)] : []), h('div', 'eh-after', again, home));
     paper.setAttribute('aria-label', 'Veredicto de la familia');
     this.stage.className = 'eh-stage eh-end';
     this.stage.append(paper);

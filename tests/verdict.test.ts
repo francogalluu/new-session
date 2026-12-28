@@ -15,3 +15,11 @@ describe('verdict', () => {
   it('a pale second side costs the score', () => { expect(makeVerdict(meat({ brown: [0.42, 0.18] }), run()).total).toBeLessThan(7.6); });
   it('making everyone wait costs the score', () => { expect(makeVerdict(meat(), run({ realSeconds: 900 })).total).toBeLessThan(makeVerdict(meat(), run()).total - 1); });
 });
+
+import { lesson } from '../src/gameplay/dialogue/verdict';
+it('says what to change next time, with the right article', () => {
+  const c = { kind: 'vacio', cooked: true, grilled: 300, stats: { char: [0, 0], brown: [0.5, 0.5] } } as unknown as Parameters<typeof lesson>[0];
+  expect(lesson(c, 'cruda')).toMatch(/^al vacío le faltó fuego\. Antes de sacarlo/);
+  expect(lesson({ ...c, kind: 'tira' } as typeof c, 'quemada')).toContain('dala vuelta');
+  expect(lesson({ ...c, cooked: false, grilled: 0 } as typeof c, null)).toMatch(/no llegó al fuego/);
+});

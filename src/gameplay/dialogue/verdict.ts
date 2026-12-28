@@ -4,7 +4,7 @@ import type { Verdict } from '../../ui/hud';
 import { clamp, hash3, lerp, smooth } from '../../shared/rng';
 import { NAMES, rawness, type CharacterId } from './types';
 import type { Cut } from '../piece';
-import { INFO, cap, judge } from '../cuts';
+import { INFO, cap, judge, lo, the } from '../cuts';
 
 export interface VerdictExtra {
   target: 'jugoso' | 'punto' | 'cocido';
@@ -70,14 +70,40 @@ export function makeFeast(cuts: Cut[], x: { target: VerdictExtra['target']; real
   const mark = (c: Cut) => { if (!c.cooked) return c.grilled > 20 ? { score: 2, note: 'Quedó en la parrilla. Nadie se animó a ir a buscarlo.', b: null } : { score: 1, note: 'Quedó sin cocinar. Para mañana, dijeron.', b: null }; if (!INFO[c.kind].beef) return { ...judge(c.kind, c.stats, c.peak, cuts.filter((q) => q.kind === c.kind).length > 1), b: null };
     const b = build({ ...c.stats, saltG: c.stats.saltG * 3.3 / Math.max(0.5, c.spec.massKg) }, /* a matambre is eaten well done: what would dry out a vacío is where it turns tender */ c.kind === 'matambre' ? { ...extra(c), target: 'cocido', coreMax: c.peak - 14 } : extra(c)), w = [...b.v.items].sort((p, q) => p.score - q.score)[0]!; const say = (t: string) => (INFO[c.kind].art === 'la' ? t : t.replace('Quedó jugosa', 'Quedó jugoso').replace('Roja en', 'Rojo en').replace('Quedó rosada', 'Quedó rosado').replace('A punto: rosada', 'A punto: rosado').replace('Quedó cocida', 'Quedó cocido').replace('Bien cocida', 'Bien cocido').replace('Cruda en', 'Crudo en').replace(/^Pálida/, 'Pálido').replace(/^Negra\b/, 'Negro').replace(/^Pareja/, 'Parejo').replace(/^Seca\b/, 'Seco').replace('Jugosa y', 'Jugoso y')); return { score: b.v.total, note: say(b.v.total >= 6.8 ? b.v.items[0]!.note : w.note), b }; };
   if (cuts.length === 1 && INFO[cuts[0]!.kind].beef) return build(cuts[0]!.stats, extra(cuts[0]!)).v;
-  let W = 0, T = 0; const items: Verdict['items'] = [], beef: { w: number; k: Outcome }[] = [];
+  let W = 0, T = 0; const items: Verdict['items'] = [], beef: { w: number; k: Outcome }[] = []; let low: { score: number; c: Cut; k: Outcome | null } | null = null;
   for (const k of [...new Set(cuts.map((c) => c.kind))]) {
     const l = cuts.filter((c) => c.kind === k).map((c) => ({ c, ...mark(c) })), s = l.reduce((a, q) => a + q.score, 0) / l.length, w = Math.sqrt(l.reduce((a, q) => a + q.c.spec.massKg, 0)) + 0.35; W += w; T += w * s;
-    items.push({ label: l.length > 1 ? INFO[k].many : cap(INFO[k].name), score: s, note: l.reduce((a, q) => (Math.abs(q.score - s) < Math.abs(a.score - s) ? q : a)).note }); for (const q of l) if (q.b) beef.push({ w: q.c.spec.massKg, k: q.b.kind });
+    items.push({ label: l.length > 1 ? INFO[k].many : cap(INFO[k].name), score: s, note: l.reduce((a, q) => (Math.abs(q.score - s) < Math.abs(a.score - s) ? q : a)).note }); for (const q of l) { if (q.b) beef.push({ w: q.c.spec.massKg, k: q.b.kind }); if (!low || q.score < low.score) low = { score: q.score, c: q.c, k: q.b?.kind ?? null }; }
   }
   const total = Math.round(clamp(T / W - (x.realSeconds * (x.hard ? 1.35 : 1) * (x.hurry ?? 1) > 1300 ? 1 : 0), 0, 10) * 10) / 10, main = beef.sort((a, b) => b.w - a.w)[0]?.k, kind: Outcome = total >= 8.2 ? 'gloria' : total >= 6.6 ? 'bien' : main && main !== 'gloria' && main !== 'bien' ? main : 'floja';
   const p = PHRASES[kind].filter(([, t]) => !t.startsWith('Jugoso') && !t.includes('vacío') && !t.startsWith('Sin nada rojo')), n = Math.floor(hash3(Math.round(total * 10), Math.round(x.realSeconds), cuts.length, 5) * 997), [who, phrase] = p[n % p.length]!;
-  return { total, phrase, who: NAMES[who], applause: total >= 7.5, items: items.slice(0, 7), title: 'El asado del domingo' };
+  const tip = low && low.score < 7.5 ? lesson(low.c, low.k) : undefined;
+  return { total, phrase, who: NAMES[who], applause: total >= 7.5, items: items.slice(0, 7), title: 'El asado del domingo', ...(tip ? { tip } : {}) };
+}
+
+/** One thing to do differently next time, for the piece that pulled the mark down most. The verdict says what happened; this says what to change. */
+const LESSON: Partial<Record<Outcome, (o: string, n: string) => string>> = {
+  incendio: () => 'si se prende la grasa, subí la parrilla (rueda o W) o corré la carne enseguida.',
+  despareja: (o) => `da${o} vuelta una vez, cuando abajo ya tomó color: así queda parej${o === 'lo' ? 'o' : 'a'} de los dos lados.`,
+  cruda: (o, n) => `a ${n} le faltó fuego. Antes de sacar${o}, apuntale: la etiqueta te dice cómo está adentro. O toca${o} con la mano (5).`,
+  quemada: (o) => `cuando chisporrotea fuerte, subí la parrilla (rueda o W) y da${o} vuelta antes.`,
+  reseca: (o) => `saca${o} apenas la etiqueta diga que está list${o === 'lo' ? 'o' : 'a'}: mientras descansa se sigue cocinando.`,
+  pasada: (o) => `saca${o} apenas la etiqueta diga que está list${o === 'lo' ? 'o' : 'a'}: mientras descansa se sigue cocinando.`,
+  salada: () => 'menos sal: una pasada de cada lado alcanza.',
+  sosa: (o) => `salá antes de poner${o}: con la sal (3), mantené apretado sobre la carne.`,
+  palida: () => 'armá más brasa abajo antes de empezar y bajá la parrilla (rueda o S) para que dore.',
+  apurada: (o) => `deja${o} descansar un par de minutos en la tabla antes de cortar.`,
+  tardia: () => 'arrancá el fuego antes y poné lo grande primero. El ×2 de arriba a la derecha ayuda a esperar.',
+};
+export const lesson = (c: Cut, k: Outcome | null): string | undefined => lesson0(c, k)?.replace(/\ba el\b/g, 'al');
+function lesson0(c: Cut, k: Outcome | null): string | undefined {
+  const o = lo(c.kind), n = the(c.kind);
+  if (!c.cooked) return c.grilled > 20 ? `${n} quedó en la parrilla. Cuando la etiqueta diga que está, lleva${o} a la tabla, a la derecha.` : `${n} no llegó al fuego. Poné todo a tiempo: lo grande primero, lo chico tarda menos.`;
+  if (k) return LESSON[k]?.(o, n);
+  const s = c.stats, ch = Math.max(...s.char), br = Math.min(...s.brown);
+  if (ch > 0.3) return `${n} se quemó: da${o} vuelta antes, o subí la parrilla (rueda o W).`;
+  if (br < 0.3) return `${n} quedó sin color: más brasa abajo, o deja${o} un rato más de cada lado.`;
+  return `a ${n} apuntale antes de sacar${o}: la etiqueta te dice cuándo está.`;
 }
 
 /** What happened between the knife and the plates. */
@@ -95,7 +121,8 @@ export function settle(v: Verdict, t: Table): Verdict {
   const note = empty ? 'La tabla llegó vacía. Hubo ensalada, y silencio.' : t.lost ? 'Llegó la tabla, pero no toda. Pancho agradece.' : t.stolen ? `Faltó algo en la tabla. ${t.stolen > 1 ? 'Pancho y El Tincho no declaran.' : 'Nadie vio nada.'}` : worst.score < 5 ? (best.score < 5 ? 'Nadie recibió lo que había pedido.' : `${best.name}, feliz. ${worst.name}, no tanto.`) : mesa > 7.6 ? 'Cada uno recibió lo suyo. Eso no pasa nunca.' : 'Comieron todos y casi nadie cambió el plato.';
   const extra = scarce > 0.02 && !empty ? [{ label: 'Cantidad', score: Math.round(100 * (1 - scarce)) / 10, note: ratio < 0.35 ? 'Para tantos, una picada. Los demás comieron pan.' : 'Quedó corto: se repartió con cuchillo y con culpa.' }] : [];
   const tier = (x: number) => (x >= 8.2 ? 2 : x >= 6.6 ? 1 : 0), why = empty || t.lost * 0.4 > 4.5 * scarce && t.lost ? 'pasto' : scarce > 0.1 ? 'poco' : 'mesa', l = AFTER[why], [who, phrase] = l[Math.floor(hash3(Math.round(total * 10), t.served.length, t.lost, 9) * 997) % l.length]!, turned = tier(total) < tier(v.total) || empty || scarce > 0.4 || t.lost > 2;
-  return { ...v, total, applause: total >= 7.5, items: [...v.items.slice(0, 6 - extra.length), ...extra, { label: 'La mesa', score: Math.round(mesa * 10) / 10, note }], ...(turned ? { who: NAMES[who], phrase } : {}) };
+  const tip = empty || t.lost ? 'para llevar la tabla, caminá despacio y mantenela derecha con el mouse: si se inclina, se cae lo de arriba.' : scarce > 0.1 ? 'comprá más carne en lo de Don Cacho: él calcula cuánto hace falta para cuántos.' : t.stolen ? 'cuando alguien anda cerca de la tabla, pegá una mirada (E): así no te comen nada antes de tiempo.' : worst.score < 5 && v.total >= 6 ? 'al servir, fijate qué pide cada uno y dale eso: elegís con 1, 2 y 3.' : v.tip;
+  return { ...v, ...(tip ? { tip } : {}), total, applause: total >= 7.5, items: [...v.items.slice(0, 6 - extra.length), ...extra, { label: 'La mesa', score: Math.round(mesa * 10) / 10, note }], ...(turned ? { who: NAMES[who], phrase } : {}) };
 }
 
 function build(m: MeatStats, x: VerdictExtra): { v: Verdict; kind: Outcome } {
