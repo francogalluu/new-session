@@ -51,7 +51,7 @@
 /* small frames: the list folds to its title until it is pressed, the bag takes the whole height */
 @media (max-width: 760px), (max-height: 470px) {
   .ti .ti-list:not(.open) { width: auto; padding: .5em .9em .45em; } .ti-list:not(.open) h2 { gap: 1em; margin: 0; } .ti-list:not(.open) ul { display: none; } .ti-list.open { z-index: 4; }
-  .ti-bag { top: 1em; bottom: auto; max-height: calc(100% - 2em); overflow: auto; } .ti-sum { max-height: 96%; overflow: auto; } .ti-hint { left: 50%; max-width: 40vw; font-size: 1.12em; padding: .4em 1em; } .ti-talk { bottom: 1em; z-index: 2; background: rgba(18, 8, 3, .94); width: min(37em, 76%); }
+  .ti-bag { top: 1em; bottom: auto; max-height: calc(100% - 2em); overflow: auto; } .ti-sum { max-height: 96%; overflow: auto; } .ti-hint { left: 35%; max-width: 34vw; font-size: 1.12em; padding: .4em 1em; } /* left of the price board, right of the folded list */ .ti-talk { bottom: 1em; z-index: 2; background: rgba(18, 8, 3, .94); width: min(37em, 76%); }
   .ti-tip { display: none; } .ti:has(.ti-bag) :is(.ti-hint, .ti-money, .ti-say), .ti:has(.ti-talk:not([hidden])) :is(.ti-hint, .ti-money, .ti-nav), .ti:has(.ti-list.open) .ti-say { visibility: hidden; }
   .ti:has(.ti-talk:not([hidden])) .ti-say { bottom: auto; top: .4em; }
 }

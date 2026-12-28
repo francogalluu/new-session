@@ -24,18 +24,20 @@ This list replaces the older "Next, in this order" in `HANDOFF.md`. Graphics com
 | 5 | Carrying the board to the table is a new skill taught by one line; a careless carry dropped 8 of 10 pieces | Explained | Fixed 28 Dec (batch 2): a spirit level on screen while carrying (red ring = sliding), and before the first step the board tips with the mouse but nothing slides, with a hint to try it |
 | 6 | The raw underside of the vacío shows bright red stripes when flipped | Animation, graphics | Not a game problem: it only happens in a debug state that puts raw meat on cold bars. In real play and in the `mitad` state the underside shows golden grill marks |
 | 7 | During the flip the hand leaves the frame and the tongs float | Animation | Softened 28 Dec: the tongs tilt up much less while turning. With a piece near the left of the view the hand still sits at the right edge |
-| 8 | Hands read as rubber (orange, waxy); fingers do not wrap the tongs | Animation, graphics | Open |
+| 8 | Hands read as rubber (orange, waxy); fingers do not wrap the tongs | Animation, graphics | Softened 28 Dec (batch 3): skin less orange, rougher, light creeps round the edges. Fingers still do not wrap the tongs; a real fix is a scanned hand |
 | 9 | Sound never heard by a person; levels set by measurements only | Sound | Open, needs the owner |
-| 10 | No reason to replay a table beyond the best mark (no stars, no per-table goals) | Complete | Open |
+| 10 | No reason to replay a table beyond the best mark (no stars, no per-table goals) | Complete | Fixed 28 Dec (batch 3): three requests per table (`GOALS` in `career.ts`), shown in the levels menu, said at the start and ticked on the verdict; saved as bits in the career, old saves read as none met |
 | 11 | Phones get a door, not a game | Complete | By design for now |
 | 12 | Hung racks in the shop read as stacked rows; the uncut bife's rib is a pale strip; raw vacío still mostly white fat | Graphics | Open |
 | 13 | Flames read as ribbons; smoke not reviewed | Graphics | Open |
 | 14 | Faces still doll-like up close (critic 4-6/10) | Graphics | Open |
-| 15 | Don Cacho barely moves while he talks (mouth a few millimetres, no visible gestures: his hands are behind the counter) | Animation | Jaw opens a bit more since 28 Dec (family too); gestures still missing |
-| 16 | The family's idle motion at the table is smooth, with no jumps, but very still: small head turns only | Animation | Open |
-| 17 | In the shop, at 800 px wide, the hint touches the price blackboard | Explained | Open |
+| 15 | Don Cacho barely moves while he talks (mouth a few millimetres, no visible gestures: his hands are behind the counter) | Animation | Batch 3: jaw opens more and his talking gesture is more than twice as strong |
+| 16 | The family's idle motion at the table is smooth, with no jumps, but very still: small head turns only | Animation | Batch 3: each one now does a captured gesture every 8-22 s (was 20-45 s) from a wider set of the clips already in the game |
+| 17 | In the shop, at 800 px wide, the hint touches the price blackboard | Explained | Batch 3: in small frames the hint sits left of the board |
 
 ## Next batch, in order
 Batch 2 (28 Dec) did 4, 5, 6, 7 and looked at people in motion (15-17). Next: 8 (hands), 10 (reasons to replay), 15-16, then graphics 12-14.
+
+Batch 3 (28 Dec) did 10, 8 (partly), 15, 16, 17 and added `tools/check-dist.cjs` (every file the build names is in the upload folder; `--like dist` compares byte for byte) plus 404 logging in captures. It also fixed the levels menu, which batch 2 broke by reusing the class name `eh-level`. Next: hands for real (a scanned hand), then graphics 12-14.
 
 Also found in batch 2: the shopping test that failed once was timing (about 5 s of work against vitest's 5 s default); it now has 60 s.

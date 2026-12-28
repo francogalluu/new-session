@@ -43,9 +43,10 @@ export function mixPose(a: Pose, b: Pose, w: number, body: readonly number[] | n
 export interface Repertoire { calma: string[]; gestos: string[]; habla: string[]; aplaude: string; every: number; }
 const M = { habla: ['m_habla1', 'm_habla2'], aplaude: 'm_aplaude' }, F = { habla: ['f_habla1', 'f_habla2'], aplaude: 'f_aplaude' };
 export const REPERTOIRE: Record<string, Repertoire> = {
-  viejo: { calma: ['m_neutro', 'm_espera'], gestos: ['m_piensa'], every: 40, ...M }, ruben: { calma: ['m_espera', 'm_neutro'], gestos: ['m_cara'], every: 22, ...M },
-  tincho: { calma: ['m_brazos', 'm_neutro'], gestos: ['m_cabeza', 'm_piensa'], every: 26, ...M }, primo: { calma: ['m_espera', 'm_brazos'], gestos: ['m_cabeza', 'm_cara'], every: 14, ...M },
-  abuela: { calma: ['f_neutro', 'f_espera'], gestos: ['f_piensa'], every: 45, habla: ['f_habla2'], aplaude: F.aplaude }, caro: { calma: ['f_relajada', 'f_neutro'], gestos: ['f_pelo', 'f_piensa', 'f_cara'], every: 20, ...F },
+  /* every so often each one does something: the old man slowest, the boy fidgeting. Before 28 Dec most went 20-45 s with one gesture and the table looked frozen */
+  viejo: { calma: ['m_neutro', 'm_espera'], gestos: ['m_piensa', 'm_cara'], every: 18, ...M }, ruben: { calma: ['m_espera', 'm_neutro', 'm_brazos'], gestos: ['m_cara', 'm_cabeza', 'm_piensa'], every: 12, ...M },
+  tincho: { calma: ['m_brazos', 'm_neutro', 'm_espera'], gestos: ['m_cabeza', 'm_piensa', 'm_cara'], every: 13, ...M }, primo: { calma: ['m_espera', 'm_brazos'], gestos: ['m_cabeza', 'm_cara'], every: 8, ...M },
+  abuela: { calma: ['f_neutro', 'f_espera'], gestos: ['f_piensa', 'f_cara'], every: 22, habla: ['f_habla2'], aplaude: F.aplaude }, caro: { calma: ['f_relajada', 'f_neutro', 'f_espera'], gestos: ['f_pelo', 'f_piensa', 'f_cara'], every: 11, ...F },
   vieja: { calma: ['f_pie'], gestos: [], every: 1e9, ...F }, cacho: { calma: ['m_pie'], gestos: [], every: 1e9, ...M },
 };
 
