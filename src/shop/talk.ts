@@ -5,7 +5,7 @@ import { showOf } from '../gameplay/tables';
 import { NAMES } from '../gameplay/dialogue/types';
 import { Rng } from '../shared/rng';
 import { Basket } from './basket';
-import { GESTURES, GOSSIP, SAY, type Tag } from './lines';
+import { GESTURES, GOSSIP, SAY, TABLE_GOSSIP, type Tag } from './lines';
 import { calculate, company, makeList, missing, usualOrder, type CalcIn, type Usual, type Wish } from './list';
 import { canTrim, CUTS, cutOrder, isOld, makePrices, makeStock, trimFat, type Offer, type Prices, type Thick } from './stock';
 import { fem } from './words';
@@ -36,7 +36,10 @@ export class ShopCore {
     this.dato = datoOf(table);
     this.r = new Rng(seed * 101 + 3); this.prices = makePrices(seed); this.stock = makeStock(seed); this.nextId = this.stock.length + 1;
     this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed, 3, table ? showOf(table).cast.map((c) => NAMES[c]) : undefined); this.guests = company(guests);
-    this.gossip = GOSSIP.map((_, i) => i); for (let i = this.gossip.length - 1; i > 0; i--) { const j = this.r.int(i + 1); [this.gossip[i], this.gossip[j]] = [this.gossip[j]!, this.gossip[i]!]; }
+    // one fixed order, each Sunday further along it, so the queue has news on the third visit too; the table's own gossip first
+    const order = GOSSIP.map((_, i) => i), o = new Rng(77); for (let i = order.length - 1; i > 0; i--) { const j = o.int(i + 1); [order[i], order[j]] = [order[j]!, order[i]!]; }
+    const at = (mem.visits * 3) % order.length; this.gossip = [...order.slice(at), ...order.slice(0, at)].reverse();
+    const own = table ? TABLE_GOSSIP[table] : undefined; if (own) this.gossip.push(-1); this.own = own ?? null; void this.r;
     // somebody who already owes gets nothing; otherwise most Sundays he gives in, never by much
     this.fiadoLimit = mem.debt > 0 || new Rng(seed * 17 + 11).next() < 0.3 ? 0 : 8000 + 2000 * new Rng(seed * 19 + 2).int(5);
     this.usualKg = calculate(this.guests, 0).kg;
@@ -57,7 +60,8 @@ export class ShopCore {
     if (m.visits && (m.fame ?? 0) >= 45) out.push(this.line('fama_alta')); else if (m.visits > 1 && m.fame !== undefined && m.fame < 10) out.push(this.line('fama_baja'));
     return out;
   }
-  nextGossip(): Said[] { const i = this.gossip.pop(); if (i === undefined) return [this.line('espera')]; const [who, a, b] = GOSSIP[i]!; return [this.push({ who, text: a }), this.push({ who: 'Don Cacho', text: b })]; }
+  private own: readonly [string, string, string] | null = null;
+  nextGossip(): Said[] { const i = this.gossip.pop(); if (i === undefined) return [this.line('espera')]; const [who, a, b] = i < 0 ? this.own! : GOSSIP[i]!; return [this.push({ who, text: a }), this.push({ who: 'Don Cacho', text: b })]; }
 
   /* ---------------------------------------------------------------- panel */
   open(): Said { this.node = this.pending.length ? 'pieza' : 'raiz'; return this.line('charla'); }

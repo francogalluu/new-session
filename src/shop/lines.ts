@@ -91,6 +91,14 @@ export const GOSSIP: readonly (readonly [string, string, string])[] = [
   ['La Susi, desde la fila', 'Ayer el camión del gas pasó tocando el tango entero. Bajé y bailamos.', '¿Y la garrafa? Ah, no la compraste. Se entiende.'],
   ['Don Hugo, desde la fila', 'En mi época con mil pesos comías una semana.', 'En tu época, Hugo, la vaca venía caminando y te saludaba.'],
 ];
+/** The queue has heard who is coming to your table: said first when you stop to chat. */
+export const TABLE_GOSSIP: Readonly<Record<string, readonly [string, string, string]>> = {
+  familia: ['La Susi, desde la fila', '¿Primer asado para toda la familia? Ay, qué lindo. Qué miedo.', 'Susi, no ayudás. El chico está bien. Mirá cómo transpira, está bien.'],
+  pibes: ['El Pelado, desde la fila', '¿Vienen los pibes? Escondé los chorizos. Los cuentan.', 'Los cuentan, se los comen y después dicen que faltaron.'],
+  suegro: ['La Norma, desde la fila', '¿Hoy viene el suegro? Uy. Llevá bife grueso y sonrisa finita.', 'Norma, el muchacho ya está nervioso. No me lo asustes.'],
+  abuela: ['La Marta del cuarto B', '¿Cumple la abuela? Mollejas, nene. Sin mollejas no hay cumpleaños.', 'Marta sabe. Marta tiene nueve nietos y ninguno la visita sin mollejas.'],
+  treinta: ['Don Hugo, desde la fila', '¿Treinta? Yo una vez hice para cuarenta con el elástico de una cama.', 'Hugo, eso no fue un asado, fue un incendio con invitados.'],
+};
 /** Cacho nods when he has said it all. Stage directions may repeat; lines may not. */
 export const GESTURES: readonly string[] = ['(Cacho asiente y se acomoda la gorra.)', '(Cacho se limpia las manos en el delantal.)', '(Cacho silba bajito.)'];
 export const LINE_COUNT = Object.values(SAY).reduce((n, l) => n + l.length, 0) + GOSSIP.length * 2;
