@@ -46,7 +46,7 @@ export class EventDirector {
     if (!cooking) return; this.next -= dt; if (this.next > 0 || !calm || S.held) return;
     // the table's own trouble always comes first; after it, what this table can bring, gentler on the easy setting
     this.waited += this.log.includes(this.bill.first) ? 0 : 1; const B = this.bill, firstDone = this.log.includes(B.first) || this.waited > 25, pool = firstDone ? B.kinds.filter((k) => this.level !== 'facil' || (k !== 'rueda' && k !== 'manoteo') || k === B.first) : [B.first];
-    const can = pool.filter((k) => (k !== this.last || pool.length === 1) && this.possible(k, S) && !(this.lastLost && (k === 'rueda' || k === 'manoteo'))); if (!can.length) { this.next = 8; return; }
+    /* a guest's own scene twice at most: the third time it is a chore, not a surprise */ const can = pool.filter((k) => (k !== this.last || pool.length === 1) && !((k === 'suegro' || k === 'abuela') && this.log.filter((q) => q === k).length >= 2) && this.possible(k, S) && !(this.lastLost && (k === 'rueda' || k === 'manoteo'))); if (!can.length) { this.next = 8; return; }
     this.start(can[this.rng.int(can.length)]!, S);
   }
   start(k: EventKind, S: Stage): void { this.active = k; this.last = k; this.t = 0; this.phase = 0; this.hits = 0; this.puffT = 0; this.log.push(k); this.lastLost = false; if (k === 'rueda') this.beginRoll(S); else if (k === 'manoteo') this.beginGrab(S); else if (k === 'pelota') this.beginBall(S); else if (k === 'llovizna') this.beginRain(S); else if (k === 'suegro') this.beginWatch(S); else if (k === 'abuela') this.beginPicada(S); else this.beginSmoke(S); }
