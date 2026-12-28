@@ -304,3 +304,6 @@
 .eh-vgoals li i { display: inline-block; width: 1.2em; font-style: normal; color: #8a6a3a; }
 .eh-vgoals li.hecho i, .eh-vgoals li.hecho b { color: #2f6b2a; }
 .eh-vgoals li.nuevo span { color: #7a1d12; font-weight: 600; }
+
+/* express run: its own overlay takes over */
+.eh.eh-express .eh-game, .eh.eh-express .eh-subs { display: none !important; }

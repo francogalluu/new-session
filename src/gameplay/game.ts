@@ -21,6 +21,7 @@ import { BOARD, FIREBOX, GRILL, counterY } from '../config/layout';
 import { HEAT_H, HEAT_W, type MeatPose, type Snapshot } from '../shared/protocol';
 import type { Piece } from '../shared/cuts';
 import { clamp, smooth } from '../shared/rng';
+import type { Express, Host } from './express';
 
 export type Phase = 'titulo' | 'previa' | 'cocinando' | 'reposo' | 'cortando' | 'final';
 const TOOL_VIEW: Partial<Record<Tool, ViewName>> = { pala: 'brasas', abanico: 'brasas', cuchillo: 'tabla' };
@@ -76,9 +77,9 @@ export class Game {
   bind(el: HTMLElement): void {
     const signal = this.off.signal, O = { signal };
     window.addEventListener('pointermove', (e) => this.pointer(e, el), O); // also over the HUD, or the view would freeze next to the tools
-    el.addEventListener('pointermove', (e) => { this.pointer(e, el); if (e.button === 2 && e.buttons & 2) this.flip(); else if (e.button === 0 && !(e.buttons & 1)) this.release(); }, O); el.addEventListener('pointerdown', (e) => { this.pointer(e, el); el.setPointerCapture?.(e.pointerId); if (e.button === 2) this.flip(); else this.press(); }, O); const up = () => this.release(); el.addEventListener('pointerup', up, O); el.addEventListener('pointercancel', up, O); el.addEventListener('contextmenu', (e) => e.preventDefault(), O);
+    el.addEventListener('pointermove', (e) => { this.pointer(e, el); if (e.button === 2 && e.buttons & 2) this.flip(); else if (e.button === 0 && !(e.buttons & 1)) this.release(); }, O); el.addEventListener('pointerdown', (e) => { this.pointer(e, el); if (this.x) { if (!this.paused) { const r = el.getBoundingClientRect(); this.x.tap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); } return; } el.setPointerCapture?.(e.pointerId); if (e.button === 2) this.flip(); else this.press(); }, O); const up = () => this.release(); el.addEventListener('pointerup', up, O); el.addEventListener('pointercancel', up, O); el.addEventListener('contextmenu', (e) => e.preventDefault(), O);
     el.addEventListener('wheel', (e) => { e.preventDefault(); const n = notches(e, e.timeStamp - this.wheelAt); this.wheelAt = e.timeStamp; if (!this.playing) return; if (this.held) { this.held.pose.yaw += n * 0.16; } else this.crank(-n * 0.0125); }, { passive: false, signal });
-    window.addEventListener('keydown', (e) => { if (this.service && !this.paused && !e.repeat && !shortcut(e)) { const k = keyOf(e); this.keys.add(k); if (k >= '1' && k <= '9') this.hud.orderKey(+k); return; } if (e.repeat || !this.playing || shortcut(e)) return; const k = keyOf(e), T: Tool[] = ['pinza', 'pala', 'sal', 'abanico', 'mano', 'cuchillo']; if (k >= '1' && k <= '6') this.setTool(T[+k - 1]!); else if (k === 'f') this.flip(); else if (k === 'c' && this.view3 === 'tabla') this.choripan(); else if (k === 'p' && (this.view3 === 'brasas' || this.cold)) this.fuel('fosforo'); else if ((this.view3 === 'brasas' || this.cold) && (k === 'd' || k === 'a')) this.fuel(k === 'd' ? 'diario' : 'astillas'); else if (k === 'g') this.flipAll(); else if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { const V: ViewName[] = ['brasas', 'parrilla', 'tabla'], i = V.indexOf(this.view3) + (k === 'q' || k === 'arrowleft' ? -1 : 1); this.setView(V[clamp(i, 0, 2)]!); } else if (k === 'l') this.fuel('lenio'); else if (k === 'enter') this.askServe(); this.keys.add(k); }, O);
+    window.addEventListener('keydown', (e) => { if (this.service && !this.paused && !e.repeat && !shortcut(e)) { const k = keyOf(e); this.keys.add(k); if (k >= '1' && k <= '9') this.hud.orderKey(+k); return; } if (this.x || e.repeat || !this.playing || shortcut(e)) return; const k = keyOf(e), T: Tool[] = ['pinza', 'pala', 'sal', 'abanico', 'mano', 'cuchillo']; if (k >= '1' && k <= '6') this.setTool(T[+k - 1]!); else if (k === 'f') this.flip(); else if (k === 'c' && this.view3 === 'tabla') this.choripan(); else if (k === 'p' && (this.view3 === 'brasas' || this.cold)) this.fuel('fosforo'); else if ((this.view3 === 'brasas' || this.cold) && (k === 'd' || k === 'a')) this.fuel(k === 'd' ? 'diario' : 'astillas'); else if (k === 'g') this.flipAll(); else if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { const V: ViewName[] = ['brasas', 'parrilla', 'tabla'], i = V.indexOf(this.view3) + (k === 'q' || k === 'arrowleft' ? -1 : 1); this.setView(V[clamp(i, 0, 2)]!); } else if (k === 'l') this.fuel('lenio'); else if (k === 'enter') this.askServe(); this.keys.add(k); }, O);
     window.addEventListener('keyup', (e) => this.keys.delete(keyOf(e)), O); window.addEventListener('blur', () => { this.keys.clear(); this.release(); }, O);
   }
   private pointer(e: PointerEvent, el: HTMLElement): void { const r = el.getBoundingClientRect(); this.aim(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1); }
@@ -186,7 +187,7 @@ export class Game {
   /** Trouble, paced. Null until the first piece goes on. */
   events: EventDirector | null = null; readonly gone: Cut[] = [];
   private trouble(dt: number): void {
-    if (this.paused || !this.playing || !this.started) return; this.events ??= new EventDirector(this.seed, (['facil', 'normal', 'dificil'] as const).find((d) => d === this.hud.settings.dificultad) ?? 'normal', this.v, this.show);
+    if (this.x) return; if (this.paused || !this.playing || !this.started) return; this.events ??= new EventDirector(this.seed, (['facil', 'normal', 'dificil'] as const).find((d) => d === this.hud.settings.dificultad) ?? 'normal', this.v, this.show);
     const S: Stage = { view: this.v, hud: this.hud, rig: this.rig, audio: this.audio, cuts: this.cuts, held: this.held, grillY: FIREBOX.floorY + this.gh.x, tableView: this.view3 === 'tabla', lose: (c, who) => this.lose(c, who), nudge: (c) => this.sendPose(c, c.pose.place), note: (t) => this.note(t), rain: (k) => this.setRain(k), flaring: this.flaring };
     this.events.update(dt, S, true, !this.flaring && !this.queueFlip.length && this.cuts.every((c) => c.flipT < 0));
   }
@@ -213,6 +214,18 @@ export class Game {
     this.sendPose(c, 'aire'); this.restack(); const l = EventDirector.lostLine(c, who); this.voice({ who: NAMES[l.who], text: l.text, interrupt: true }); this.note(who === 'pancho' ? `Perdiste ${the(c.kind)}. Pancho, no.` : `Alguien se comió ${the(c.kind)} de la tabla.`);
   }
   serveTo(id: string): void { this.service?.give(id); }
+  /** The express run, when this game is one; it takes the taps and the frame. */
+  x: Express | null = null; private xFam: { speaking: CharacterId | null; clap: number; laugh: number } = { speaking: null, clap: 0, laugh: 0 };
+  /** What the express run may touch: the same verbs as the long game, without the drag and the menus. */
+  host(): Host {
+    return { v: this.v, rig: this.rig, sim: this.sim, audio: () => this.audio, cuts: this.cuts,
+      setView: (w) => this.setView(w), setTool: (t) => this.setTool(t), setSpeed: (k) => this.setSpeed(k), crank: (dh) => this.crank(dh),
+      send: (c, place) => this.sendPose(c, place), turn: (c) => { if (this.tool !== 'pinza') this.setTool('pinza'); this.turnOver(c); },
+      lose: (c) => { const i = this.cuts.indexOf(c); if (i < 0) return; this.cuts.splice(i, 1); this.order = this.order.filter((o) => o !== c); this.gone.push(c); c.gone = true; c.view.group.visible = false; if (this.last === c) this.last = this.cuts[0] ?? c; if (this.hover === c) this.hover = null; this.sendPose(c, 'aire'); this.restack(); },
+      others: (c, place) => this.others(c, place), restack: () => this.restack(), floorOf: (c) => this.floorOf(c), grillH: () => this.grillH, aim: (x, y) => this.aim(x, y),
+      applause: () => { this.applauseT = 0; this.audio?.play('aplauso', 2, 1, -1.5, 0.8); },
+      family: (speaking, clap, laugh) => { this.xFam.speaking = speaking; this.xFam.clap = clap; this.xFam.laugh = laugh; } };
+  }
 
   // ------------------------------------------------------------ frame
   /** A short answer to something the player just tried; the tutorial waits for it. */
@@ -301,6 +314,7 @@ export class Game {
     const L = held ?? (this.hover && this.view3 === 'parrilla' ? this.hover : this.last), g = this.phase === 'final' ? this.main : L, f = this.view3 === 'brasas' ? _f.set(this.hx.x * 0.4, 0.86, 0.12) : _f.set(this.view3 === 'parrilla' ? clamp(g.sx.x, GRILL.x0, GRILL.x1) : g.sx.x, this.floorOf(g) + 0.03, g.sz.x + 0.03); this.rig.update(dt, this.time, this.mx, this.my, this.phase === 'titulo' ? _f.set(0.1, 1.06, 0) : this.service ? this.service.focus : f); V.post.focus.value = this.rig.focus; V.post.bokeh.value = this.rig.bokeh; V.post.focusRange.value = 0.55 + this.rig.focus * 0.35;
     const c = V.camera; c.getWorldDirection(_d); this.audio?.setListener(c.position.x, c.position.y, c.position.z, _d.x, _d.y, _d.z);
     if (this.phase === 'titulo' || this.paused) return;
+    if (this.x) { if (!this.paused) this.x.update(dt, s); } else
     // talk, clock, tutorial
     if (fresh) {
       const m = this.main; this.setPhase(); this.hud.setClock(s.simTime); if (this.playing) { this.hint(this.advice(s)); this.panels(s); } this.hud.setThermometer(this.hud.settings.dificultad === 'facil' ? (this.hover ?? this.last).stats.coreC : null);
@@ -310,7 +324,7 @@ export class Game {
     }
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
-    const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; { const k = this.time - this.talkUntil; F.laugh = !S0 && this.jokeT > 0 && k > -0.3 && k < 2.2 ? this.jokeT * Math.sin(Math.PI * (k + 0.3) / 2.5) : 0; } if (this.applauseT >= 0) this.applauseT += dt;
+    const F = V.family, S0 = this.service, now = this.x ? this.xFam.speaking : S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.x ? this.xFam.clap : this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; { const k = this.time - this.talkUntil; F.laugh = this.x ? this.xFam.laugh : !S0 && this.jokeT > 0 && k > -0.3 && k < 2.2 ? this.jokeT * Math.sin(Math.PI * (k + 0.3) / 2.5) : 0; } if (this.applauseT >= 0) this.applauseT += dt;
     { const w = V.yard.wet as unknown as { value: number }; w.value += (this.rainSent - w.value) * Math.min(1, dt / (this.rainSent > w.value ? 25 : 150)); }   // paving wets in half a minute and dries over minutes
     V.yard.setFernet(1 - clamp(this.realT / 1800));   // the cook's own glass: the afternoon, without a clock
     // the picada goes as they wait: most of it inside the first few minutes, the last cube sits there

@@ -16,6 +16,8 @@ export interface HudCallbacks {
   onRestart(shop: boolean): void; onLevel(i: number): void; onSetting(k: SettingKey, v: string | number): void; onReply(id: string): void; onFuel(f: Fuel): void; onServe(): void; onOrder(id: string): void;
   /** Back to the title: the run in hand is thrown away. */
   onTitle(): void;
+  /** Three minutes of choripán: the quick mode. */
+  onExpress(): void;
 }
 export interface Verdict {
   total: number;                                               // 0..10
@@ -176,6 +178,7 @@ export class Hud {
     const nav = h('nav', 'eh-menu',
       this.menuItem('Jugar', () => this.cb.onPlay(false)),
       this.menuItem('Directo al fuego', () => this.cb.onPlay(true)),
+      this.menuItem('Asado express', () => this.cb.onExpress()),
       ...(this.career ? [this.menuItem('Elegir asado', () => this.levelMenu())] : []),
       this.menuItem('Ajustes', () => this.settingsMenu(() => this.titleMenu())),
       this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())));
@@ -430,6 +433,8 @@ export class Hud {
     box.setAttribute('role', 'alert'); this.stage.append(box); this.focusFirst();
   }
   hidden(b: boolean): void { this.el.classList.toggle('eh-off', b); }
+  /** The express run draws its own controls: the long game's rail, panels, hints and subtitles step aside; the menus stay. */
+  express(b: boolean): void { this.el.classList.toggle('eh-express', b); }
   dispose(): void { window.clearInterval(this.timer); window.removeEventListener('keydown', this.onKey, true); window.removeEventListener('blur', this.onAway); window.removeEventListener('focus', this.onBack); document.removeEventListener('visibilitychange', this.onHide); window.removeEventListener('resize', this.onSize); this.el.remove(); }
 
   private get inMenu(): boolean { return this.paused || this.screen === 'title' || this.screen === 'verdict' || this.screen === 'error'; }

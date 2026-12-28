@@ -8,6 +8,7 @@ import { Hud, type Verdict, type View as ViewName, type Tool } from './ui/hud';
 import { entry } from './ui/celular';
 import { calm } from './ui/teclas';
 import { Game } from './gameplay/game';
+import { Express, expressOrder } from './gameplay/express';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
 import { onlyOne } from './gameplay/cuts';
@@ -49,7 +50,7 @@ async function boot(): Promise<void> {
     onPause: (p) => { if (game) { game.paused = p; hud.pause(p); audio?.setMuted(p); } }, onSpeed: (x) => game?.setSpeed(x), onRestart: (shop) => { void (shop ? visit() : restart()); },
     onSetting: (k, v) => { if (k === 'volumen') audio?.setVolume(+v > 1 ? +v / 100 : +v); if (k === 'sensibilidad' && game) game.rig.sens = +v > 3 ? +v / 50 : +v; if (k === 'calidad') { scaleMax = SCALE[v as Quality]; scale = Math.min(scale, scaleMax); resize(); } },
     onLevel: (i) => { if (i > career.open || i === career.at) return; career = { ...career, at: i }; write(SAVE, career); shown(); stale = true; },
-    onReply: (id) => game?.reply(id), onFuel: (f) => game?.fuel(f), onOrder: (id) => game?.serveTo(id), onServe: () => game?.askServe(), onTitle: () => { void restart(null, false); },
+    onReply: (id) => game?.reply(id), onFuel: (f) => game?.fuel(f), onOrder: (id) => game?.serveTo(id), onServe: () => game?.askServe(), onTitle: () => { leaveExpress(); void restart(null, false); }, onExpress: () => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); void express(); },
   });
   /** The piece on the counter behind the title belongs to another table: lay it again before cooking. */
   let stale = false;
@@ -67,6 +68,16 @@ async function boot(): Promise<void> {
     if (bought && !bought.pieces.length) game.note('Volviste sin carne. Por suerte tu suegro trajo la suya, y lo va a contar toda la vida.');
     else if (bought && !bought.extras.sal) game.note('Te olvidaste la sal. Te prestó la vecina, y ya lo sabe todo el barrio.');
     else { const left = goalsOf(career.at).filter((_, k) => !((career.goals[career.at] ?? 0) & (1 << k))).map((g) => g.name.toLowerCase()); game.note(greeting(LEVELS[career.at]!) + extra + (left.length ? ` La mesa también pide: ${left.join(', ')}.` : ''), 9); }
+  };
+  /** The express run: a fresh fire with embers ready, a few pieces, and the run's own director on top of the game. */
+  let xp: Express | null = null;
+  const leaveExpress = (): void => { if (!xp) return; xp.dispose(); xp = null; hud.express(false); stale = true; };
+  const express = async (): Promise<void> => {
+    if (!game || laying) return; laying = true; if (!fixed && !capture) seed = 1 + Math.floor(Math.random() * 9999); leaveExpress();
+    game.dispose(); game.paused = true; pieces = expressOrder(seed); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ready: true });
+    const s = await sim.step(0); laying = false; s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, { target: 'punto', hurry: 1, guests: 4 }); game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false);
+    game.start(); game.rig.snap(); hud.express(true); stale = true;
+    xp = new Express(game.host(), seed, ui, () => void express(), () => { leaveExpress(); void restart(null, false); }); game.x = xp;
   };
   /** Saturday at Don Cacho's: whatever goes into the bag is what there is to cook. The stage is built on the first visit and kept. */
   let lastBuy: Purchase | null = null, shopView: ShopView | null = null, shop: ShopGame | null = null, visiting = false;
@@ -100,7 +111,7 @@ async function boot(): Promise<void> {
   const draw = (dt: number, s: Snapshot, fresh: boolean) => { game!.update(dt, s, fresh); view.render(dt, game!.time, s); if (fresh) s.events = []; };
   if (capture) {
     // frame-exact path for tools/: the sim, the game and the picture advance only when asked to
-    Object.assign(window, { asador: { get game() { return game; }, get shop() { return shop; }, view, sim, hud, restart, visit, frame: async (dt: number, picture = true) => { if (shop && shopView) { shop.update(dt); if (picture) shopView.render(dt); else shopView.update(dt); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }  snap = await sim.step(game!.phase === 'titulo' ? 0 : Math.max(1, Math.round(dt * 60))); if (!picture) { game!.update(dt, snap, true); snap.events = []; view.camera.updateMatrixWorld(); return true; } view.apply(snap); draw(dt, snap, true); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }, snapshot: () => snap, preset: async (name: SimPreset) => { for (const m of view.meats.values()) m.setCut(null); sim.send({ t: 'preset', preset: name }); snap = await sim.step(1); game!.adopt(snap, name); view.apply(snap); }, camera: (c: ViewName) => { game!.rig.shot = c; game!.rig.snap(); }, look: (p: [number, number, number], t: [number, number, number], fov = 40) => { Object.assign(SHOTS.libre, { p, t, fov }); game!.rig.shot = 'libre'; game!.rig.snap(); } } });
+    Object.assign(window, { asador: { get game() { return game; }, get shop() { return shop; }, view, sim, hud, restart, visit, express, frame: async (dt: number, picture = true) => { if (shop && shopView) { shop.update(dt); if (picture) shopView.render(dt); else shopView.update(dt); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }  snap = await sim.step(game!.phase === 'titulo' ? 0 : Math.max(1, Math.round(dt * 60))); if (!picture) { game!.update(dt, snap, true); snap.events = []; view.camera.updateMatrixWorld(); return true; } view.apply(snap); draw(dt, snap, true); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }, snapshot: () => snap, preset: async (name: SimPreset) => { for (const m of view.meats.values()) m.setCut(null); sim.send({ t: 'preset', preset: name }); snap = await sim.step(1); game!.adopt(snap, name); view.apply(snap); }, camera: (c: ViewName) => { game!.rig.shot = c; game!.rig.snap(); }, look: (p: [number, number, number], t: [number, number, number], fov = 40) => { Object.assign(SHOTS.libre, { p, t, fov }); game!.rig.shot = 'libre'; game!.rig.snap(); } } });
     if (P.has('limpio')) hud.hidden(true); if (!cam && preset === 'inicio') hud.title(); Object.assign(window, { listo: true }); return;
   }
   let last = performance.now(), acc = 0, busy = false, fresh = false, simMs = 0, slow = 0, fast = 0, avg = 16;

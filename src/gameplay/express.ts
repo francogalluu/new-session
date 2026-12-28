@@ -1,0 +1,307 @@
+import * as THREE from 'three/webgpu';
+import type { View } from '../render/view';
+import type { AudioEngine } from '../audio/engine';
+import type { SimClient } from '../sim/client';
+import type { Snapshot } from '../shared/protocol';
+import type { CutKind, Piece } from '../shared/cuts';
+import { makeSpec } from '../shared/cuts';
+import { BOARD, FIREBOX, GRILL } from '../config/layout';
+import { clamp, Rng } from '../shared/rng';
+import { isReady, judge } from './cuts';
+import { freeSpot, ON_BOARD, ON_GRILL, type Cut } from './piece';
+import type { CameraRig } from './rig';
+import { NAMES, type CharacterId } from './dialogue/types';
+import { ExpressHud, type Ring, type Tone } from '../ui/express';
+import { propPart } from '../render/props';
+
+/**
+ * The express asado: three or four minutes in which there is always something for the hands. Short steps, each with its mark at once;
+ * trouble you can see coming and answer with a tap; a different mix every run. The meat and the fire are the same simulation as the long game.
+ */
+export type Beat = 'intro' | 'avivar' | 'poner' | 'cocinar' | 'chori' | 'fin';
+/** What the game lends the express run. */
+export interface Host {
+  v: View; rig: CameraRig; sim: SimClient; audio: () => AudioEngine | null; cuts: Cut[];
+  setView(w: 'parrilla' | 'brasas' | 'tabla'): void; setTool(t: 'pinza' | 'abanico' | 'sal' | 'cuchillo'): void; setSpeed(x: 1 | 2): void; crank(dh: number): void;
+  send(c: Cut, place: 'parrilla' | 'tabla' | 'aire'): void; turn(c: Cut): void; lose(c: Cut): void; others(c: Cut, place: 'parrilla' | 'tabla'): Cut[]; restack(): void;
+  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; applause(): void;
+  /** The family's state for this frame: who talks, how they feel. */
+  family(speaking: CharacterId | null, clap: number, laugh: number): void;
+}
+/** Pieces for a run: always chorizos for the choripán, and one or two others. The last SECOND go on halfway through. */
+export const SECOND = 2;
+export function expressOrder(seed: number): Piece[] {
+  const r = new Rng(seed * 17 + 5), kinds: CutKind[] = ['chorizo', 'chorizo', 'chorizo'];
+  if (r.next() < 0.6) kinds.push('morcilla'); if (r.next() < 0.7 || kinds.length < 4) kinds.push('provoleta');
+  // the second round, which waits on the counter: always a chorizo, and a morcilla or another chorizo
+  kinds.push('chorizo', r.next() < 0.5 ? 'morcilla' : 'chorizo');
+  return kinds.map((k, i) => ({ id: i, spec: makeSpec(k, r) }));
+}
+type Trouble = 'pelota' | 'tincho' | 'pancho';
+interface Face { start: number; t: number }
+/** A roll for the choripán: toasted on the front of the grill, then waiting on the board for its chorizo. */
+interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
+interface Gauge { v: number; dir: number; speed: number; zone: [number, number]; on: Cut | null; kind: 'chimi' | 'oregano'; t: number }
+const COOK_MAX = 200, BOTH = 0.97, TOAST = 6.5, BALL_R = 0.105;
+const GUESTS: CharacterId[] = ['viejo', 'vieja', 'ruben', 'abuela', 'tincho', 'caro', 'primo'];
+
+export class Express {
+  beat: Beat = 'intro'; private t = 0; private total = 0; private T = 0; readonly ui: ExpressHud; private rng: Rng;
+  private rows: Record<string, number> = { 'El fuego': 0, 'A la parrilla': 0, 'Las vueltas': 0, 'El punto': 0, 'Los líos': 0, 'Choripanes': 0 };
+  private max: Record<string, number> = { 'El fuego': 100, 'A la parrilla': 0, 'Las vueltas': 0, 'El punto': 0, 'Los líos': 0, 'Choripanes': 0 };
+  private taps = 0; private faces = new Map<Cut, Face>(); private ready = new Map<Cut, number>(); private done = new Set<Cut>(); private oregano = false;
+  private plan: { at: number; kind: Trouble }[] = []; private trouble: { kind: Trouble; t: number; c: Cut | null; out: boolean } | null = null;
+  private ball: THREE.Mesh | null = null; private bp = new THREE.Vector3(); private bv = new THREE.Vector3(); private bhit = false;
+  private gauge: Gauge | null = null; private choris: Cut[] = []; private breads = 9; private rolls: Bread[] = []; private toastAt = 50 + 0; private toasting = false; private wave: Cut[] = []; private waveT = 0; private waveAt = 60; private waveState: 'espera' | 'poner' | 'listo' = 'espera'; private line: { who: CharacterId; until: number } | null = null; private laugh = 0; private clapT = -1;
+  readonly guests: CharacterId[];
+  constructor(private h: Host, private seed: number, parent: HTMLElement, onAgain: () => void, onMenu: () => void) {
+    this.rng = new Rng(seed * 7 + 3); this.ui = new ExpressHud(parent, onAgain, onMenu);
+    const g = [...GUESTS].sort(() => this.rng.next() - 0.5); this.guests = g.slice(0, 3 + this.rng.int(2)); if (!this.guests.includes('tincho')) this.guests[0] = 'tincho';
+    // trouble: three or four, shuffled, never the same twice in a row, spaced so there is a breath between them
+    const pool: Trouble[] = (['pelota', 'tincho', 'pancho', 'pelota', 'tincho', 'pancho'] as Trouble[]).sort(() => this.rng.next() - 0.5).slice(0, 5 + this.rng.int(2));
+    for (let i = 1; i < pool.length; i++) if (pool[i] === pool[i - 1]) [pool[i], pool[(i + 1) % pool.length]] = [pool[(i + 1) % pool.length]!, pool[i]!];
+    let at = 14 + this.rng.range(0, 6); for (const k of pool) { this.plan.push({ at, kind: k }); at += 21 + this.rng.range(0, 9); }
+    this.breads = this.h.cuts.filter((c) => c.kind === 'chorizo').length; this.wave = this.h.cuts.slice(-SECOND); this.waveAt = 50 + this.rng.range(0, 12); this.toastAt = this.waveAt + 22 + this.rng.range(0, 14); this.ui.points(0);
+  }
+  dispose(): void { this.ui.dispose(); if (this.ball) this.ball.visible = false; for (const b of this.rolls) b.o.removeFromParent(); }
+  private get audio(): AudioEngine | null { return this.h.audio(); }
+  /** Every mark as it was given: game second, row, points, word. For the bot and the critic. */
+  readonly marks: [number, string, number, string][] = [];
+  private score(row: string, pts: number, max: number, text: string, tone: Tone, at?: [number, number]): void {
+    this.marks.push([Math.round(this.T * 10) / 10, row, pts, text]);
+    this.rows[row] = (this.rows[row] ?? 0) + pts; this.max[row] = (this.max[row] ?? 0) + max; this.total += pts; this.ui.points(this.total); this.ui.pop(text, pts, tone, at?.[0], at?.[1]);
+    if (tone === 'top') this.audio?.play('click', 0.3, 1.3, 0.3, 0.9);
+  }
+  private say(who: CharacterId, text: string): void { if (!this.guests.includes(who) && who !== 'pancho') who = this.guests[0]!; this.ui.line(NAMES[who], text); this.line = { who, until: this.T + 1.6 + text.length * 0.05 }; }
+  /** Screen position (0..1) of a world point; null behind the camera. */
+  private project(x: number, y: number, z: number): [number, number] | null { const p = _v.set(x, y, z).project(this.h.v.camera); return p.z > 1 ? null : [(p.x + 1) / 2, (1 - p.y) / 2]; }
+  private at(c: Cut): [number, number] | null { return this.project(c.sx.x, this.h.floorOf(c) + c.spec.thickness + 0.02, c.sz.x); }
+  /** The piece nearest the tap, if it is close enough on screen. Generous, for fingers. */
+  private near(x: number, y: number, ok: (c: Cut) => boolean, r = 0.085): Cut | null {
+    const asp = innerWidth / Math.max(1, innerHeight); let best: Cut | null = null, bd = r;
+    for (const c of this.h.cuts) { if (!ok(c)) continue; const p = this.at(c); if (!p) continue; const d = Math.hypot((p[0] - x) * asp, p[1] - y); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  // ------------------------------------------------------------------ input
+  tap(x: number, y: number): void {
+    if (this.beat === 'avivar') return this.fan(x, y);
+    if (this.gauge) return this.stopGauge();
+    if (this.trouble && this.answer(x, y)) return;
+    if (this.beat === 'poner' || (this.beat === 'cocinar' && this.waveState === 'poner')) { const c = this.near(x, y, (q) => q.pose.place === 'tabla' && !this.done.has(q) && (this.beat === 'cocinar' || !this.wave.includes(q))); if (c) this.place(c); return; }
+    if (this.beat === 'cocinar') {
+      const asp = innerWidth / Math.max(1, innerHeight); let rb: Bread | null = null, rd = 0.08; for (const b of this.rolls) { if (b.at !== 'parrilla') continue; const p = this.rollAt(b); if (!p) continue; const d = Math.hypot((p[0] - x) * asp, p[1] - y); if (d < rd) { rd = d; rb = b; } }
+      const c = this.near(x, y, (q) => q.pose.place === 'parrilla' && q.flipT < 0); const pc = c ? this.at(c) : null, dc = pc ? Math.hypot((pc[0] - x) * asp, pc[1] - y) : 9;
+      if (rb && rd < dc) return this.takeRoll(rb, this.rollAt(rb) ?? [x, y]); if (c) this.handle(c); return;
+    }
+    if (this.beat === 'chori') { const c = this.near(x, y, (q) => q.kind === 'chorizo' && q.pose.place === 'tabla' && !this.choris.includes(q), 0.12); if (c) this.startChori(c); }
+  }
+  // ------------------------------------------------------------------ steps
+  private fan(x: number, y: number): void {
+    this.taps++; const r = this.h.v.camera, ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), r); const p = new THREE.Vector3(); ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -FIREBOX.floorY - 0.05), p);
+    const px = clamp(p.x, GRILL.x0, GRILL.x1), pz = clamp(p.z, -0.25, 0.25); this.h.sim.send({ t: 'blow', x: px, z: pz, strength: 1 }); this.h.v.vfx.spark(px, FIREBOX.floorY + 0.06, pz, 6 + (this.taps % 3) * 3, 1.1);
+    this.audio?.play('soplar', px, 1, pz, 0.35 + Math.min(0.4, this.taps * 0.02)); if (this.taps % 6 === 0) this.ui.pop(['¡Vamos!', '¡Fuerza!', '¡Eso!'][(this.taps / 6) % 3]!, 0, 'ok', x, y - 0.08);
+  }
+  private place(c: Cut): void {
+    // over the fire first: the coals lie under the left and the middle, the right end is cooler
+    const n = this.h.cuts.filter((q) => q.pose.place === 'parrilla').length, o = this.h.others(c, 'parrilla');
+    let s: { x: number; z: number; yaw: number } | null = null; for (const x of [-0.30, -0.18, -0.06, 0.06, 0.18, 0.30, 0.40]) { s = freeSpot(c, x, 0.0, Math.PI / 2, o, ON_GRILL, 0.05); if (s) break; }
+    s ??= freeSpot(c, 0, 0.0, Math.PI / 2, o, ON_GRILL, 0.45); if (!s) return;
+    Object.assign(c.pose, s, { place: 'parrilla' }); c.base = 0; c.lift.v = 1.6; this.h.send(c, 'parrilla'); this.h.restack(); this.faces.set(c, { start: 0, t: 0 });
+    const quick = this.beat === 'cocinar' ? this.waveT < 2.5 + (SECOND - this.wave.filter((q) => q.pose.place === 'tabla').length) * 1.2 : this.t < 1.4 + n * 1.3; this.score('A la parrilla', quick ? 40 : 25, 40, quick ? '¡Adentro!' : 'Adentro', quick ? 'ok' : 'meh'); this.audio?.play('apoyar', 0, 1.05, 0, 0.9);
+  }
+  /** A tap on a piece on the grill: turn it, take it off, or slide it out of a flare. */
+  private handle(c: Cut): void {
+    const p = this.at(c) ?? [0.5, 0.5];
+    if (this.flareUnder(c) > 0.3) { const s = freeSpot(c, c.pose.x + (c.pose.x > 0 ? -0.12 : 0.12), c.pose.z, c.pose.yaw, this.h.others(c, 'parrilla'), ON_GRILL, 0.3); if (s) { Object.assign(c.pose, s); this.h.send(c, 'parrilla'); this.score('Los líos', 60, 60, '¡Salvado!', 'top', p); this.say(this.pick(['viejo', 'ruben']), '¡Reflejos de arquero!'); return; } }
+    if (this.isDone(c)) return this.takeOff(c, p);
+    if (c.kind === 'provoleta') { if (!this.oregano && c.stats && (c.stats.melt ?? 0) > 0.25) this.startGauge(c, 'oregano'); else this.ui.pop('Todavía no', 0, 'meh', p[0], p[1]); return; }
+    const f = this.faces.get(c)!, dn = c.pose.flipped ? 1 : 0, gain = c.stats.brown[dn]! - f.start, ch = c.stats.char[dn]!, g = want(f.start), both = Math.min(...c.stats.brown) > BOTH;
+    let pts = 20, text = 'Apurado', tone: Tone = 'meh';
+    if (both) { pts = 0; text = 'Ya está dorado: esperá el verde'; tone = 'meh'; } else if (ch > 0.12 || gain > g * 1.9) { pts = 15; text = 'Pasado'; tone = 'bad'; } else if (gain >= g * 0.75 && gain <= g * 1.3) { pts = 100; text = '¡Justo!'; tone = 'top'; } else if (gain >= g * 0.5) { pts = 60; text = 'Bien'; tone = 'ok'; }
+    if (both && ch > 0.12) { this.h.crank(0.04); this.ui.pop('Parrilla arriba', 0, 'ok', p[0], p[1]); return; }
+    if (both) { this.ui.pop(text, 0, tone, p[0], p[1]); return; }
+    this.score('Las vueltas', pts, 100, text, tone, p); this.h.turn(c); const nd = 1 - dn; this.faces.set(c, { start: c.stats.brown[nd]!, t: 0 });
+    if (tone === 'top' && this.rng.next() < 0.25) this.say(this.pick(this.guests), this.pick(['¡Eso es vuelta!', 'Como un reloj.', 'Mirá esa piel.']));
+  }
+  private isDone(c: Cut): boolean { return isReady(c.kind, c.stats) && (c.kind === 'provoleta' || Math.min(...c.stats.brown) > 0.42); }
+  private takeOff(c: Cut, p: [number, number]): void {
+    const j = judge(c.kind, c.stats, c.peak), late = this.T - (this.ready.get(c) ?? this.T), pts = Math.round(j.score * 10 * (late < 6 ? 1 : clamp(1 - (late - 6) / 20, 0.5, 1)));
+    const s = freeSpot(c, BOARD.x, BOARD.z, c.pose.yaw, this.h.others(c, 'tabla'), ON_BOARD, 0.4, 0.05) ?? { x: BOARD.x + this.rng.range(-0.1, 0.1), z: BOARD.z, yaw: c.pose.yaw };
+    Object.assign(c.pose, s, { place: 'tabla' }); c.cooked = true; c.lift.v = 1.4; this.h.send(c, 'tabla'); this.h.restack(); this.done.add(c);
+    const tone: Tone = j.score >= 8.5 ? 'top' : j.score >= 6.5 ? 'ok' : j.score >= 4 ? 'meh' : 'bad';
+    this.score('El punto', pts, 100, tone === 'top' ? '¡A punto!' : tone === 'ok' ? 'Rico' : tone === 'meh' ? 'Zafa' : '¡Uy!', tone, p); this.audio?.play('apoyar', 1, 1, 0, 0.5);
+    if (tone === 'top') { this.h.v.vfx.spark(c.sx.x, this.h.floorOf(c) + 0.05, c.sz.x, 30, 1.5); this.clapT = 0; this.laugh = 0.7; }
+    this.say(this.pick(this.guests), j.note);
+  }
+  /** The rolls go on the front of the grill: tap each one when it is golden. */
+  private async toast(): Promise<void> {
+    this.toasting = true; const src = await propPart('pan.glb', 'pan'); if (!src) return; const n = Math.min(3, this.breads), y = FIREBOX.floorY + this.h.grillH() + 0.024;
+    for (let i = 0; i < n; i++) {
+      const o = src.clone(true), mats: THREE.MeshStandardMaterial[] = [], base: THREE.Color[] = []; o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mt; mats.push(mt); base.push(mt.color.clone()); m.castShadow = true; });
+      o.scale.setScalar(0.78); const x = -0.22 + i * 0.24, z = 0.225; o.position.set(x, y + 0.25, z); o.rotation.set(0, 0.08 * (i - 1), 0); this.h.v.scene.add(o);
+      this.rolls.push({ o, mats, base, t: -0.4 * i, at: 'parrilla', x, z, tx: x, tz: z, y, id: 900 + i, burnt: 0 });
+    }
+    this.ui.say('¡Tostá el pan!', 'Sacalo cuando esté dorado'); this.audio?.play('apoyar', 0, 1.05, 0.22, 0.7); setTimeout(() => { if (this.beat === 'cocinar') this.ui.say(''); }, 2500);
+  }
+  private rollFrame(dt: number): void {
+    for (const b of this.rolls) {
+      if (b.at === 'parrilla') { b.t += dt; const k = clamp(b.t / TOAST), burn = clamp((b.t - TOAST * 1.25) / 4); b.burnt = burn; b.mats.forEach((m, i) => m.color.copy(b.base[i]!).multiplyScalar(1 - 0.35 * k - 0.55 * burn).lerp(_toast, 0.25 * k * (1 - burn))); if (b.t > TOAST * 1.25 && b.t - dt <= TOAST * 1.25) this.h.v.vfx.puff(b.x, b.y + 0.04, b.z, 0.4, 0.06, 0.4, 0); }
+      const p = b.o.position; p.x += (b.tx - p.x) * Math.min(1, dt * 8); p.z += (b.tz - p.z) * Math.min(1, dt * 8); p.y += (b.y - p.y) * Math.min(1, dt * 10);
+    }
+  }
+  private takeRoll(b: Bread, at: [number, number]): void {
+    const k = b.t / TOAST, inW = k >= 0.8 && k <= 1.2, close = k >= 0.6 && k <= 1.3, burnt = k > 1.35, pts = inW ? 100 : close ? 60 : burnt ? 10 : 25, tone: Tone = inW ? 'top' : close ? 'ok' : 'bad';
+    this.score('Choripanes', pts, 100, inW ? '¡Crocante!' : close ? 'Tostadito' : burnt ? '¡Carbón!' : 'Pan blando', tone, at);
+    const i = this.rolls.filter((q) => q.at === 'tabla').length; b.at = 'tabla'; b.tx = BOARD.x - 0.15 + i * 0.07; b.tz = BOARD.z + 0.10; b.y = BOARD.y + 0.022; b.o.rotation.y = Math.PI / 2 + 0.1 * i; this.audio?.play('apoyar', 1, 1, 0, 0.4);
+  }
+  private rollAt(b: Bread): [number, number] | null { return this.project(b.o.position.x, b.o.position.y + 0.03, b.o.position.z); }
+  private flareUnder(c: Cut): number { let m = 0; for (const f of this.h.sim.latest.flares) if (Math.hypot(f.x - c.pose.x, f.z - c.pose.z) < 0.09) m = Math.max(m, f.s); return m; }
+  private startGauge(c: Cut | null, kind: Gauge['kind']): void { this.gauge = { v: 0, dir: 1, speed: kind === 'chimi' ? 1.5 + this.choris.length * 0.25 : 1.2, zone: kind === 'chimi' ? [0.62, 0.8] : [0.4, 0.6], on: c, kind, t: 0 }; this.ui.say(kind === 'chimi' ? '¡Chimichurri!' : '¡Orégano!', 'Tocá cuando esté en el verde'); }
+  private stopGauge(): void {
+    const g = this.gauge!; this.gauge = null; this.ui.gauge(null); const inZ = g.v >= g.zone[0] && g.v <= g.zone[1], close = g.v >= g.zone[0] - 0.08 && g.v <= g.zone[1] + 0.08;
+    const pts = inZ ? 100 : close ? 60 : 20, tone: Tone = inZ ? 'top' : close ? 'ok' : 'bad';
+    if (g.kind === 'oregano') { this.oregano = true; this.score('El punto', pts, 100, inZ ? '¡Perfumado!' : close ? 'Bien' : g.v > g.zone[1] ? '¡Medio frasco!' : 'Tres hojitas', tone); this.audio?.play('sal', g.on?.sx.x ?? 0, 1, 0, 0.8); this.ui.say(''); return; }
+    this.score('Choripanes', pts, 100, inZ ? '¡Chimi justo!' : g.v > g.zone[1] ? '¡Ahogado en chimi!' : close ? 'Rico' : 'Seco como galleta', tone);
+    const who = this.guests[this.choris.length % this.guests.length]!; this.say(who, inZ ? this.pick(['¡Esto es un choripán, señores!', 'Me caso con este chori.', 'Diez puntos. Once.']) : g.v > g.zone[1] ? 'Le pusiste chimi o lo bautizaste?' : 'Está rico, pero le falta alegría.'); this.laugh = 1; this.audio?.play('cuchillo', BOARD.x, BOARD.y, 0, 0.6);
+    this.ui.say('');
+    const ch = this.chori; if (ch) { this.chori = null; setTimeout(() => { ch.c.view.group.visible = false; ch.b.o.visible = false; this.h.lose(ch.c); this.h.v.vfx.puff(ch.b.o.position.x, ch.b.o.position.y + 0.05, ch.b.o.position.z, 0.3, 0.05, 0.3, 0); }, 900); }
+  }
+  private startChori(c: Cut): void {
+    this.choris.push(c); const b = this.rolls.find((q) => q.at === 'tabla');
+    if (b) { b.at = 'chori'; b.tx = c.sx.x; b.tz = c.sz.x; b.y = BOARD.y + 0.012; b.o.rotation.y = c.yaw.x + Math.PI / 2; c.pose.place = 'tabla'; c.base = 0.03; c.lift.v = 1.1; this.chori = { c, b, t: 0 }; }
+    else { c.view.group.visible = false; this.h.lose(c); }
+    this.audio?.play('cuchillo', BOARD.x, BOARD.y, 0, 0.8); this.startGauge(c, 'chimi');
+  }
+  private chori: { c: Cut; b: Bread; t: number } | null = null;
+  // ------------------------------------------------------------------ trouble
+  private begin(k: Trouble): void {
+    const on = this.h.cuts.filter((c) => c.pose.place === 'parrilla'), board = this.h.cuts.filter((c) => c.pose.place === 'tabla' && this.done.has(c));
+    const c = k === 'pancho' ? board[this.rng.int(board.length)]! : k === 'tincho' ? (on.filter((q) => q.kind === 'chorizo')[0] ?? on[0] ?? null) : null;
+    this.trouble = { kind: k, t: 0, c, out: false };
+    if (k === 'pelota') { this.ball ??= this.makeBall(); this.ball.visible = true; this.bhit = false; this.bp.set(2.6, 0.7, -1.6); const x = this.rng.range(GRILL.x0 + 0.15, GRILL.x1 - 0.1), T = 1.9, y = FIREBOX.floorY + this.h.grillH() + BALL_R; this.bv.set((x - this.bp.x) / T, (y - this.bp.y + 4.9 * T * T) / T, (0.0 - this.bp.z) / T); this.say('primo', '¡Cuidadoooo!'); }
+    if (k === 'tincho') this.say('tincho', this.pick(['Che, ¿probamos uno? Para control de calidad.', 'Yo me sacrifico y pruebo uno.', 'Ese chorizo me está mirando.']));
+    if (k === 'pancho') { this.say('pancho', '¡Guau!'); }
+  }
+  /** Where the trouble is on screen, for the warning and the tap. */
+  private troubleAt(): [number, number] {
+    const T = this.trouble!; if (T.kind === 'pelota') return this.project(this.bp.x, this.bp.y, this.bp.z) ?? [0.9, 0.2];
+    if (T.kind === 'tincho') return [1.02, 0.45]; return [-0.02, 0.75];
+  }
+  private answer(x: number, y: number): boolean {
+    const T = this.trouble!; if (T.out) return false; const [ax, ay] = this.troubleAt(), cx = clamp(ax, 0.07, 0.93), cy = clamp(ay, 0.12, 0.88), asp = innerWidth / Math.max(1, innerHeight);
+    if (Math.hypot((cx - x) * asp, cy - y) > (T.kind === 'pelota' ? 0.11 : 0.14)) return false;
+    const fast = T.t < (T.kind === 'pelota' ? 0.9 : 1.6); T.out = true;
+    if (T.kind === 'pelota') { this.bv.set(-this.bv.x * 0.6, 3.2, -2.4); this.score('Los líos', fast ? 100 : 70, 100, '¡Atajada!', fast ? 'top' : 'ok', [cx, cy]); this.say('primo', this.pick(['¡Qué atajada!', 'Uy, perdón. ¡Pero qué reflejos!'])); this.audio?.play('apoyar', this.bp.x, this.bp.y, this.bp.z, 0.7); }
+    if (T.kind === 'tincho') { this.score('Los líos', fast ? 100 : 70, 100, '¡Fuera, Tincho!', fast ? 'top' : 'ok', [cx, cy]); this.say('tincho', this.pick(['Bueno, bueno. Era un chiste.', 'Me voy, pero me llevo el olor.', 'Qué carácter, che.'])); this.laugh = 1; }
+    if (T.kind === 'pancho') { this.score('Los líos', fast ? 100 : 70, 100, '¡Pancho, no!', fast ? 'top' : 'ok', [cx, cy]); this.say('vieja', '¡Pancho, a tu lugar!'); }
+    setTimeout(() => { if (this.trouble === T) this.trouble = null; }, T.kind === 'pelota' ? 1200 : 300); return true;
+  }
+  private troubleFrame(dt: number): void {
+    const T = this.trouble; if (!T) { this.ui.warn(null); return; } T.t += dt;
+    if (T.kind === 'pelota' && this.ball) {
+      const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { this.bv.y -= 9.8 * h; this.bp.addScaledVector(this.bv, h); const over = this.bp.x > GRILL.x0 && this.bp.x < GRILL.x1 && Math.abs(this.bp.z) < GRILL.z1 + 0.05, fl = over ? FIREBOX.floorY + this.h.grillH() + BALL_R : BALL_R;
+        if (this.bp.y < fl && this.bv.y < 0) { const sp = -this.bv.y; this.bp.y = fl; this.bv.y = sp * 0.55; this.bv.x *= 0.7; this.bv.z *= 0.6; if (over && !this.bhit && !T.out) this.bang(); } }
+      this.ball.position.copy(this.bp); this.ball.rotateOnWorldAxis(_ax.set(this.bv.z, 0, -this.bv.x).normalize(), this.bv.length() / BALL_R * dt * 0.6);
+      if (T.t > 3.6) { this.ball.visible = false; this.trouble = null; this.ui.warn(null); return; }
+    }
+    if (!T.out) { const [x, y] = this.troubleAt(); this.ui.warn(T.kind === 'pelota' ? '¡Pelota!' : T.kind === 'tincho' ? '¡El Tincho!' : '¡Pancho!', x, y); } else this.ui.warn(null);
+    if (!T.out && T.kind !== 'pelota' && T.t > 3.4) {
+      T.out = true; const c = T.c; if (c && this.h.cuts.includes(c) && this.h.cuts.length > 1) { this.h.lose(c); this.done.delete(c); this.faces.delete(c); }
+      const bread = T.kind === 'pancho' && !c; if (bread) this.breads = Math.max(1, this.breads - 1);
+      this.score('Los líos', 0, 100, T.kind === 'tincho' ? '¡Se lo llevó!' : bread ? '¡Pancho se llevó el pan!' : '¡Pancho comió!', 'bad');
+      this.say(T.kind === 'tincho' ? 'tincho' : 'vieja', T.kind === 'tincho' ? 'Estaba bárbaro. Te lo digo con conocimiento.' : bread ? 'Un pan menos. Alguno va a comer el chori al plato.' : 'Ese perro come mejor que nosotros.'); this.laugh = 1; this.trouble = null;
+    }
+  }
+  private bang(): void {
+    this.bhit = true; this.h.rig.kick(0.1); this.h.rig.shake = 0.5; this.audio?.play('apoyar', this.bp.x, 1, this.bp.z, 1); this.h.v.vfx.spark(this.bp.x, FIREBOX.floorY + 0.1, this.bp.z, 60, 1.2);
+    for (const c of this.h.cuts) if (c.pose.place === 'parrilla' && c.flipT < 0) { const d = Math.hypot(c.sx.x - this.bp.x, c.sz.x - this.bp.z), k = clamp(1.2 - d * 1.6); if (k <= 0) continue; c.lift.v += 0.9 * k; c.slapped = false; c.squash.v += 3 * k; c.pose.yaw += (this.rng.next() - 0.5) * 0.7 * k; this.h.send(c, 'parrilla'); }
+    this.score('Los líos', 0, 100, '¡Gol en contra!', 'bad'); this.say('primo', 'Le dio sabor. A pelota, pero sabor.'); this.laugh = 1;
+  }
+  private makeBall(): THREE.Mesh { const o = (this.h.v.scene.getObjectByName('pelota') as THREE.Mesh | undefined) ?? new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_R, 3), new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.6 })); if (!o.parent) { o.name = 'pelota'; this.h.v.scene.add(o); } o.frustumCulled = false; return o; }
+  private pick<T>(l: T[]): T { return l[this.rng.int(l.length)]!; }
+  // ------------------------------------------------------------------ frame
+  update(dt: number, s: Snapshot): void {
+    this.t += dt; this.T += dt; this.ui.frame(dt);
+    if (this.line && this.T > this.line.until) { this.line = null; this.ui.line(null); }
+    this.laugh = Math.max(0, this.laugh - dt * 0.5); if (this.clapT >= 0) { this.clapT += dt; if (this.clapT > 2.5) this.clapT = -1; }
+    this.h.family(this.line?.who === 'pancho' ? null : this.line?.who ?? null, this.clapT >= 0 ? 1 : 0, this.laugh);
+    if (this.gauge) { const g = this.gauge; g.t += dt; g.v += g.dir * g.speed * dt; if (g.v > 1) { g.v = 1; g.dir = -1; } else if (g.v < 0) { g.v = 0; g.dir = 1; } this.ui.gauge(g.v, g.zone, 0.5, 0.72); if (g.t > 6) this.stopGauge(); }
+    switch (this.beat) {
+      case 'intro': this.ui.say('Choripaneada express', `Hoy vienen: ${this.guests.map((g) => NAMES[g]).join(', ')}`); this.ui.time(null); if (this.t > 3.2) this.go('avivar'); break;
+      case 'avivar': { const k = 1 - this.t / 7; this.ui.time(k); if (this.t < 0.3) this.ui.hint(0.5, 0.62); else if (this.taps > 2) this.ui.noHint();
+        if (this.t > 7) { const n = this.taps, pts = Math.min(100, n * 6), tone: Tone = n >= 16 ? 'top' : n >= 10 ? 'ok' : n >= 5 ? 'meh' : 'bad'; this.ui.noHint(); this.score('El fuego', pts, 0, tone === 'top' ? '¡Fuegazo!' : tone === 'ok' ? 'Buen fuego' : tone === 'meh' ? 'Flojito' : 'Ni una brasa', tone); this.h.crank(GRILL.startH - 0.05 - this.h.grillH()); this.go('poner'); }
+        break; }
+      case 'poner': { const left = this.h.cuts.filter((c) => c.pose.place === 'tabla' && !this.wave.includes(c)).length; this.ui.time(1 - this.t / 14); const first = this.h.cuts.find((c) => c.pose.place === 'tabla' && !this.wave.includes(c)); if (first && this.t < 3) { const p = this.at(first); if (p) this.ui.hint(p[0], p[1]); } else this.ui.noHint();
+        if (!left || this.t > 14) { for (const c of this.h.cuts) if (c.pose.place === 'tabla' && !this.wave.includes(c)) { this.place(c); } this.ui.noHint(); this.go('cocinar'); } break; }
+      case 'cocinar': this.cook(dt, s); break;
+      case 'chori': { const left = this.choris.length >= this.breads ? [] : this.h.cuts.filter((c) => c.kind === 'chorizo' && c.pose.place === 'tabla' && !this.choris.includes(c)); this.ui.time(null);
+        if (!this.gauge) { if (!left.length || this.t > 25) { this.go('fin'); break; } this.ui.say('¡Armá los choripanes!', 'Tocá cada chorizo'); const p = this.at(left[0]!); if (p && this.choris.length === 0) this.ui.hint(p[0], p[1]); else this.ui.noHint(); }
+        break; }
+      case 'fin': if (this.t > 0.6 && this.t - dt <= 0.6) this.finish(); break;
+    }
+    this.troubleFrame(dt);
+    this.rings();
+  }
+  private go(b: Beat): void {
+    this.beat = b; this.t = 0;
+    if (b === 'avivar') { this.h.setView('brasas'); this.h.setTool('abanico'); this.ui.say('¡Avivá el fuego!', 'Tocá las brasas, rápido'); }
+    if (b === 'poner') { this.h.setView('tabla'); this.h.setTool('pinza'); this.ui.say('¡A la parrilla!', 'Tocá cada pieza'); }
+    if (b === 'cocinar') { this.h.sim.send({ t: 'speed', scale: 1 }); this.h.setView('parrilla'); this.ui.say('¡Dale vuelta cuando brille!', 'Y sacalo cuando esté verde'); }
+    if (b === 'chori') { this.h.sim.send({ t: 'speed', scale: 1 }); this.h.setView('tabla'); this.ui.noHint(); }
+    if (b === 'fin') { this.ui.say(''); this.h.applause(); }
+  }
+  private cook(dt: number, s: Snapshot): void {
+    this.ui.time(1 - this.t / COOK_MAX); if (this.t > 4 && this.t - dt <= 4) this.ui.say('');
+    for (const c of this.h.cuts) { if (c.pose.place !== 'parrilla') continue; const f = this.faces.get(c); if (f) f.t += dt; if (!this.ready.has(c) && this.isDone(c)) { this.ready.set(c, this.T); const p = this.at(c); this.ui.pop(c.kind === 'provoleta' ? '¡Lista!' : '¡Listo!', 0, 'ok', p?.[0], (p?.[1] ?? 0.5) - 0.06); } }
+    if (!this.oregano) { const pv = this.h.cuts.find((c) => c.kind === 'provoleta' && c.pose.place === 'parrilla'); if (pv && (pv.stats.melt ?? 0) > 0.3 && !this.gauge && !this.trouble) this.startGauge(pv, 'oregano'); }
+    if (this.waveState === 'espera' && this.t >= this.waveAt && !this.gauge && !this.trouble) { this.waveState = 'poner'; this.waveT = 0; this.h.setView('tabla'); this.ui.say('¡Segunda tanda!', 'Mandalos a la parrilla'); this.say(this.pick(this.guests), this.pick(['¡Que no pare! Van más chorizos.', 'Esos dos también, que somos muchos.', 'Traje refuerzos, campeón.'])); }
+    if (this.waveState === 'poner') { this.waveT += dt; const left = this.wave.filter((c) => this.h.cuts.includes(c) && c.pose.place === 'tabla'); if (!left.length || this.waveT > 9) { for (const c of left) this.place(c); this.waveState = 'listo'; this.h.setView('parrilla'); this.ui.say(''); } }
+    if (!this.toasting && this.t >= this.toastAt && !this.gauge && !this.trouble && this.waveState !== 'poner') void this.toast();
+    this.rollFrame(dt);
+    const next = this.plan[0]; if (next && this.t >= next.at && !this.trouble && !this.gauge) { this.plan.shift(); this.begin(next.kind); }
+    const on = this.h.cuts.filter((c) => c.pose.place === 'parrilla');
+    if ((!on.length && this.waveState === 'listo') || this.t > COOK_MAX) {
+      for (const c of on) { this.score('El punto', 0, 100, 'Se quedó en la parrilla', 'bad'); c.view.group.visible = false; this.h.lose(c); }
+      for (const b of this.rolls) if (b.at === 'parrilla') this.takeRoll(b, [0.5, 0.6]);
+      if (this.trouble) { this.trouble = null; if (this.ball) this.ball.visible = false; } this.go(this.h.cuts.some((c) => c.kind === 'chorizo' && c.pose.place === 'tabla') ? 'chori' : 'fin');
+    }
+    void s;
+  }
+  private rings(): void {
+    const list: Ring[] = [];
+    if (this.beat === 'poner') for (const c of this.h.cuts) if (c.pose.place === 'tabla' && !this.wave.includes(c)) { const p = this.at(c); if (p) list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'idle', label: '' }); }
+    if (this.beat === 'cocinar' && this.waveState !== 'poner') for (const c of this.h.cuts) {
+      if (c.pose.place !== 'parrilla' || c.flipT >= 0) continue; const p = this.at(c); if (!p) continue; const dn = c.pose.flipped ? 1 : 0, f = this.faces.get(c), fl = this.flareUnder(c);
+      if (fl > 0.3) { list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'quema', label: '¡Correlo!' }); continue; }
+      if (this.isDone(c)) { const late = this.T - (this.ready.get(c) ?? this.T); list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: late > 10 ? 'quema' : 'listo', label: '¡Sacalo!' }); continue; }
+      if (c.kind === 'provoleta') { list.push({ id: c.id, x: p[0], y: p[1], fill: clamp((c.stats.melt ?? 0) / 0.9), state: 'cook', label: '' }); continue; }
+      const gain = f ? c.stats.brown[dn]! - f.start : 0, ch = c.stats.char[dn]!, both = Math.min(...c.stats.brown) > BOTH, g = want(f?.start ?? 0);
+      const st: Ring['state'] = both ? (ch > 0.12 ? 'quema' : 'idle') : ch > 0.12 || gain > g * 1.9 ? 'quema' : gain >= g * 0.75 ? 'ya' : 'cook';
+      list.push({ id: c.id, x: p[0], y: p[1], fill: both ? clamp(c.stats.coreC / 70) : clamp(gain / g), state: st, label: st === 'ya' ? '¡Vuelta!' : st === 'quema' ? (both ? '¡Subí la parrilla!' : '¡Se quema!') : '' });
+    }
+    if (this.beat === 'cocinar' && this.waveState === 'poner') for (const c of this.wave) if (this.h.cuts.includes(c) && c.pose.place === 'tabla') { const p = this.at(c); if (p) list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'ya', label: '' }); }
+    if (this.beat === 'cocinar' && this.waveState !== 'poner') for (const b of this.rolls) { if (b.at !== 'parrilla' || b.t < 0) continue; const p = this.rollAt(b); if (!p) continue; const k = b.t / TOAST; list.push({ id: b.id, x: p[0], y: p[1], fill: clamp(k), state: k > 1.25 ? 'quema' : k >= 0.8 ? 'listo' : 'cook', label: k > 1.25 ? '¡Se quema!' : k >= 0.8 ? '¡Ya!' : '' }); }
+    if (this.beat === 'chori' && !this.gauge) for (const c of this.h.cuts) if (c.kind === 'chorizo' && c.pose.place === 'tabla' && !this.choris.includes(c)) { const p = this.at(c); if (p) list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'listo', label: '' }); }
+    this.ui.setRings(list);
+  }
+  private finish(): void {
+    const pct = this.total / Math.max(1, Object.values(this.max).reduce((a, b) => a + b, 0)), stars = pct > 0.78 ? 3 : pct > 0.55 ? 2 : pct > 0.3 ? 1 : 0;
+    const lost = this.rows['Los líos']! < this.max['Los líos']! * 0.4;
+    const title = stars === 3 ? 'Maestro del chori' : stars === 2 ? 'Parrillero de ley' : stars === 1 ? 'Ayudante de parrilla' : 'Pidamos pizza';
+    const line = lost ? 'El Tincho y Pancho comieron mejor que nadie.' : stars >= 2 ? 'La familia aplaude de pie. Bueno, sentada.' : 'Se comió. Que no es poco.';
+    this.ui.tally({ rows: Object.entries(this.rows).filter(([k]) => this.max[k]! > 0) as [string, number][], total: this.total, stars, title, line }); if (stars >= 2) this.clapT = 0;
+    this.audio?.play('aplauso', 2, 1, -1.5, stars >= 2 ? 1 : 0.4);
+  }
+  /** For tests and the bot: everything that decides the next tap. */
+  get state(): { beat: Beat; t: number; T: number; total: number; trouble: string | null; gauge: number | null; zone: [number, number] | null } { return { beat: this.beat, t: this.t, T: this.T, total: this.total, trouble: this.trouble && !this.trouble.out ? this.trouble.kind : null, gauge: this.gauge?.v ?? null, zone: this.gauge?.zone ?? null }; }
+  /** Screen spots of what can be tapped now (0..1), for the bot. */
+  targets(): { kind: string; x: number; y: number; id?: number }[] {
+    const out: { kind: string; x: number; y: number; id?: number }[] = [];
+    if (this.trouble && !this.trouble.out) { const [x, y] = this.troubleAt(); out.push({ kind: 'lio', x: clamp(x, 0.07, 0.93), y: clamp(y, 0.12, 0.88) }); }
+    for (const c of this.h.cuts) { const p = this.at(c); if (p) out.push({ kind: `${c.kind}:${c.pose.place}`, x: p[0], y: p[1], id: c.id }); }
+    return out;
+  }
+}
+const _v = new THREE.Vector3(), _ax = new THREE.Vector3(), _toast = new THREE.Color(0.55, 0.30, 0.10);
+/** How much colour one visit of a face to the coals should add: browning slows as it builds, so the next turn comes on its own time. */
+const want = (start: number): number => Math.max(0.025, 0.27 * (1 - start));
