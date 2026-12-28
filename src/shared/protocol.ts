@@ -70,7 +70,7 @@ export interface Snapshot {
   events: SimEvent[];
   meat: MeatStats;
   pose: MeatPose; grillH: number;
-  bed: { massUnderGrill: number; massTotal: number; meanTempC: number; logsBurning: number; flame: number }; // flame 0..1 of the brasero
+  bed: { massUnderGrill: number; massTotal: number; /** on the floor short of the grill, within the shovel's reach */ massLoose?: number; meanTempC: number; logsBurning: number; flame: number }; // flame 0..1 of the brasero
   rates: { evap: number; drip: number; smoke: number; sizzle: number }; // normalised 0..1
   /** Radiant + convective flux at the grill plane per HEAT_W column/row, W/m²; what a hand would feel. */
   gridFlux: Float32Array;      // HEAT_W*HEAT_H

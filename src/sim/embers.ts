@@ -408,6 +408,8 @@ export class EmberBed {
   }
 
   /** Mass of live charcoal, optionally only in x > xMin. */
+  /** Embers lying on the floor short of `xMax`, where the shovel reaches them: what "drag them under the grill" can move now. Those still in the brasero's basket have to fall first. */
+  loose(xMax: number): number { let s = 0; for (let i = 0; i < this.n; i++) if (!this.dead[i] && this.x[i]! < xMax && this.y[i]! < FLOOR + BLADE_TOP) s += this.m[i]!; return s; }
   mass(xMin = -9): number { let s = 0; for (let i = 0; i < this.n; i++) if (!this.dead[i] && this.x[i]! > xMin) s += this.m[i]!; return s; }
   /** Whether anything in the bed still glows visibly. */
   glowing(): boolean { for (let i = 0; i < this.n; i++) if (!this.dead[i] && this.temp[i]! > 480) return true; return false; }

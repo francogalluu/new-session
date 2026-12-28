@@ -351,7 +351,7 @@ export class SimWorld {
       return { id: u.id, stats: copyStats(m.stats), pose: { ...m.pose }, rates: { ...u.rates }, skinA: fresh ? this.spare(m.skinA) : null, skinB: fresh ? this.spare(m.skinB) : null };
     });
     s.meat = copyStats(meat.stats); s.pose = { ...meat.pose }; s.grillH = this.grillH; s.rates = { ...this.rates }; s.fire = fire.snap();
-    s.bed = { massUnderGrill: bed.mass(GRILL.x0), massTotal: bed.mass(), meanTempC: bed.meanTemp(), logsBurning: this.setup.fuel || this.setup.lit === false ? fire.logs.filter(l => l.stage !== 'cold').length : fire.logs.length, flame: fire.flame };
+    s.bed = { massUnderGrill: bed.mass(GRILL.x0), massTotal: bed.mass(), massLoose: bed.loose(GRILL.x0), meanTempC: bed.meanTemp(), logsBurning: this.setup.fuel || this.setup.lit === false ? fire.logs.filter(l => l.stage !== 'cold').length : fire.logs.length, flame: fire.flame };
     return s;
   }
   /** A copy of a surface map in a recycled buffer. */
