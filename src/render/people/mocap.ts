@@ -61,14 +61,22 @@ export class Player {
   }
   private rnd(): number { this.s = (Math.imul(this.s ^ (this.s >>> 13), 1597334677) + 12345) | 0; return (this.s >>> 0) / 4294967296; }
   private go(id: string, t: number): void { this.old = { id: this.id, t: this.t }; this.id = id; this.t = t; this.fade = 0; }
+  /** A clip of the game's own choosing (a walk, a reach): `loop` repeats it, otherwise it holds its last frame until the next call. `fade` seconds of blend. */
+  play(id: string, loop = false, t = 0, fade = 0.35): void { if (this.id === id && this.loop === (loop ? id : null)) return; this.old = { id: this.id, t: this.t }; this.id = id; this.t = t; this.fade = 0; this.fadeS = fade; this.loop = loop ? id : null; this.own = true; }
+  /** Back to the calm clips. */
+  free(): void { this.own = false; this.loop = null; }
+  /** Seconds into the clip that plays now. */
+  get at(): number { return this.t; }
+  private loop: string | null = null; private own = false; private fadeS = 1.05;
   update(dt: number, quiet: boolean): Pose {
-    const { clips, rep } = this; this.t += dt * this.rate; this.wait -= dt; const L = clips.length(this.id), gesture = rep.gestos.includes(this.id);
-    if (this.fade >= 1) {
+    const { clips, rep } = this; this.t += dt * (this.own ? 1 : this.rate); this.wait -= dt; const L = clips.length(this.id), gesture = rep.gestos.includes(this.id);
+    if (this.loop === this.id && this.t >= L) this.t -= L;
+    if (this.fade >= 1 && !this.own) {
       if (!gesture && this.wait <= 0 && quiet && rep.gestos.length) { this.wait = rep.every * (0.6 + 0.8 * this.rnd()); this.go(rep.gestos[Math.floor(this.rnd() * rep.gestos.length)]!, 0); }
       else if (this.t > L - 1.1) { const c = rep.calma.length > 1 ? rep.calma.filter((x) => x !== this.id) : rep.calma, id = c[Math.floor(this.rnd() * c.length)]!; this.go(id, this.rnd() * Math.max(0, clips.length(id) - 9)); }
     }
     clips.sample(this.id, this.t, this.out);
-    if (this.fade < 1 && this.old) { this.fade = Math.min(1, this.fade + dt / 1.05); this.old.t += dt * this.rate; clips.sample(this.old.id, this.old.t, this.from); mixPose(this.out, this.from, 1 - ease(this.fade)); }
+    if (this.fade < 1 && this.old) { this.fade = Math.min(1, this.fade + dt / (this.own ? this.fadeS : 1.05)); this.old.t += dt * this.rate; clips.sample(this.old.id, this.old.t, this.from); mixPose(this.out, this.from, 1 - ease(this.fade)); }
     return this.out;
   }
   /** Arms and hands of somebody explaining something. */

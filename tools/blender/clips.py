@@ -1,6 +1,7 @@
 """Captured motion for the people: Microsoft Rocketbox animations (MIT) packed for the browser.
 
-  python tools/blender/clips.py <Assets/Animations/all_animations_max_motextr_static> <cache dir> public/models/people/clips.bin
+  python tools/blender/clips.py <folder with the .max.fbx files> <cache dir> public/models/people/clips.bin
+  (the walks come from all_animations_max_motextr_xy, the rest from all_animations_max_motextr_static)
 
 Body joints are stored parent-relative as a rotation vector from the clip's own mean pose (3 x int16), all finger joints of both
 hands together as 20 numbers of a basis shared by every clip (int8), plus where the pelvis is (3 x int16). Axes: y up, the person
@@ -18,6 +19,8 @@ CLIPS = {
     'f_pie': ('f_idle_waiting_01', 170, 700, 7.5), 'm_pie': ('m_idle_neutral_03', 0, 300, 7.5),
     'm_habla1': ('m_gestic_talk_excited_01', 10, 390, 15), 'm_habla2': ('m_gestic_talk_neutral_01', 60, 420, 15), 'f_habla1': ('f_gestic_talk_excited_01', 10, 390, 15), 'f_habla2': ('f_gestic_talk_neutral_01', 40, 390, 15),
     'm_aplaude': ('m_claphands_02', 50, 150, 15), 'f_aplaude': ('f_claphands_01', 60, 180, 15), 'm_vaso': ('m_drink_idle', 100, 104, 15),
+    # one step cycle each, root motion kept in the pelvis (the game takes the travel out and moves the body): a sneaky walk and a plain one
+    'm_camina': ('m_walk_funny_01', 0, 40, 15), 'm_anda': ('m_walk_neutral_01', 0, 36, 15),
 }
 BODY = [('Pelvis', None), ('Spine', 'Pelvis'), ('Spine1', 'Spine'), ('Spine2', 'Spine1'), ('Neck', 'Spine2'), ('Head', 'Neck')]
 for s in 'LR': BODY += [(f'{s} Clavicle', 'Spine2'), (f'{s} UpperArm', f'{s} Clavicle'), (f'{s} Forearm', f'{s} UpperArm'), (f'{s} Hand', f'{s} Forearm')]

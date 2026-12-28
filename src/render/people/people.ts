@@ -86,6 +86,10 @@ export class People {
     const rig = this.rigs.find((r) => r.L.c.id === id); if (!rig) return; const [a, clips] = await Promise.all([Avatar.load(url, rig.L), Clips.load()]); a.move(clips, REPERTOIRE[id]!, rig.L.c.hair.seed);
     for (const m of a.mesh) { this.root.add(m); m.visible = !this.gone.has(id); } rig.hidden = true; rig.keep = [B.prop, B.fork]; this.avatars.push({ rig, a }); a.drive(rig);
   }
+  /** Where a guest sits, in the yard (feet on the ground), and which way they face. */
+  seat(id: string): { p: THREE.Vector3; yaw: number } | null { const r = this.rigs.find((q) => q.L.c.id === id); if (!r) return null; this.root.updateMatrixWorld(); const m = new THREE.Matrix4().multiplyMatrices(this.root.matrixWorld, r.pose.G), p = new THREE.Vector3().setFromMatrixPosition(m); p.y = 0; const f = new THREE.Vector3(0, 0, 1).transformDirection(m); return { p, yaw: Math.atan2(f.x, f.z) }; }
+  /** Who is away from their chair right now (walking the yard as someone else's body). */
+  away(id: string, on: boolean): void { for (const v of this.avatars) if (v.rig.L.c.id === id) for (const m of v.a.mesh) m.visible = !on && !this.gone.has(id); }
   private gone = new Set<string>();
   /** Only these sit at the table today; the others' bodies, avatars and what they hold vanish. */
   only(ids: readonly string[]): void { this.gone = new Set(this.rigs.map((r) => r.L.c.id).filter((id) => !ids.includes(id))); for (const r of this.rigs) r.away = this.gone.has(r.L.c.id); for (const v of this.avatars) for (const m of v.a.mesh) m.visible = !this.gone.has(v.rig.L.c.id); }

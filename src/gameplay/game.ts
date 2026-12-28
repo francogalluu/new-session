@@ -215,6 +215,8 @@ export class Game {
   }
   serveTo(id: string): void { this.service?.give(id); }
   /** The express run, when this game is one; it takes the taps and the frame. */
+  /** 0 once somebody drank the cook's fernet. */
+  fernet = 1;
   x: Express | null = null; private xFam: { speaking: CharacterId | null; clap: number; laugh: number } = { speaking: null, clap: 0, laugh: 0 };
   /** What the express run may touch: the same verbs as the long game, without the drag and the menus. */
   host(): Host {
@@ -223,6 +225,7 @@ export class Game {
       send: (c, place) => this.sendPose(c, place), turn: (c) => { if (this.tool !== 'pinza') this.setTool('pinza'); this.turnOver(c); },
       lose: (c) => { const i = this.cuts.indexOf(c); if (i < 0) return; this.cuts.splice(i, 1); this.order = this.order.filter((o) => o !== c); this.gone.push(c); c.gone = true; c.view.group.visible = false; if (this.last === c) this.last = this.cuts[0] ?? c; if (this.hover === c) this.hover = null; this.sendPose(c, 'aire'); this.restack(); },
       others: (c, place) => this.others(c, place), restack: () => this.restack(), floorOf: (c) => this.floorOf(c), grillH: () => this.grillH, aim: (x, y) => this.aim(x, y),
+      drink: () => { this.fernet = 0.03; }, shot: (k) => { this.rig.shot = k; },
       applause: () => { this.applauseT = 0; this.audio?.play('aplauso', 2, 1, -1.5, 0.8); },
       family: (speaking, clap, laugh) => { this.xFam.speaking = speaking; this.xFam.clap = clap; this.xFam.laugh = laugh; } };
   }
@@ -326,7 +329,7 @@ export class Game {
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
     const F = V.family, S0 = this.service, now = this.x ? this.xFam.speaking : S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.x ? this.xFam.clap : this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; { const k = this.time - this.talkUntil; F.laugh = this.x ? this.xFam.laugh : !S0 && this.jokeT > 0 && k > -0.3 && k < 2.2 ? this.jokeT * Math.sin(Math.PI * (k + 0.3) / 2.5) : 0; } if (this.applauseT >= 0) this.applauseT += dt;
     { const w = V.yard.wet as unknown as { value: number }; w.value += (this.rainSent - w.value) * Math.min(1, dt / (this.rainSent > w.value ? 25 : 150)); }   // paving wets in half a minute and dries over minutes
-    V.yard.setFernet(1 - clamp(this.realT / 1800));   // the cook's own glass: the afternoon, without a clock
+    V.yard.setFernet(this.fernet * (1 - clamp(this.realT / 1800)));   // the cook's own glass: the afternoon, without a clock
     // the picada goes as they wait: most of it inside the first few minutes, the last cube sits there
     { const pk = this.picada === undefined ? (this.picada = V.scene.getObjectByName('picada') ?? null) : this.picada, left = 1 - clamp((this.realT * this.table.hurry) / 420) * 0.92; if (pk) for (const o of pk.children) if (o instanceof THREE.InstancedMesh) o.count = Math.max(1, Math.ceil((o.userData.n as number) * left)); }
     const mood = S0 ? 0.6 : 0.62 - 0.5 * this.hunger; F.mood ??= {}; for (const id of Object.keys(NAMES) as CharacterId[]) if (id !== 'pancho') (F.mood as Record<string, number>)[id] = mood;
@@ -368,6 +371,7 @@ export class Game {
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {
     const gripped = this.held ?? this.cuts.find((c) => c.flipT >= 0) ?? null, planeFloor = this.view3 === 'tabla' ? counterY(this.hx.x) : FIREBOX.floorY + this.gh.x;
     const Y = this.v.yard, x = this.hx.x, y = this.hy.x, z = this.hz.x; Y.restTools(); let sting = 0; const H = this.v.hands, cam = this.v.camera; H.hide();
+    if (this.rig.shot === 'vistazo') return;   // the head turned away: hands out of sight
     if (play && this.tool === 'pinza' && (gripped || this.view3 !== 'brasas')) {
       const T = Y.tongs, grip = gripped ? 1 : this.down ? 0.8 : 0, c = gripped ?? this.last, turning = c.flipT >= 0, W = c.spec.width, r = W * 0.31;
       // while turning, the tongs hold the near edge up and over, then let it fall and pull back
