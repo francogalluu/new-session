@@ -58,9 +58,11 @@ export class Vfx {
   private span(id: number, skin: Uint8Array | null): number { if (skin) this.spans.set(id, Math.sqrt(skin.length / 8) / 400); return this.spans.get(id) ?? 0.3; }
   update(dt: number, t: number, s: Snapshot): void {
     const r = this.rng, H = this.hearths; H.length = 0;
-    for (const w of this.wood) H.push(w);
+    /* a young fire is mostly flame for its size: the sim's level climbs slowly, so the picture shows it on a gentler curve or the first minute reads as glowing sticks with nothing on them */
+    const show = (l: number): number => (l > 0.03 ? Math.min(1, Math.pow(l, 0.55)) : 0);
+    for (const w of this.wood) H.push({ ...w, level: show(w.level) });
     // paper and sticks burn at the bottom of the basket
-    this.small += (s.fire.small - this.small) * Math.min(1, dt * 3); if (this.small > 0.03) for (let k = 0; k < 3; k++) H.push({ x: BASKET.x + (k - 1) * 0.085, y: BRASERO.barsY + 0.035, z: BASKET.z + (k % 2 ? 0.05 : -0.04), yaw: k, half: 0.07, level: Math.min(1, this.small), size: 0.75 });
+    this.small += (s.fire.small - this.small) * Math.min(1, dt * 3); if (this.small > 0.03) for (let k = 0; k < 3; k++) H.push({ x: BASKET.x + (k - 1) * 0.085, y: BRASERO.barsY + 0.035, z: BASKET.z + (k % 2 ? 0.05 : -0.04), yaw: k, half: 0.07, level: show(this.small), size: 0.80 });
     for (let i = 0; i < FLARES; i++) { const f = this.flares[i]!, src = s.flares[i]; f.s += ((src ? src.s : 0) - f.s) * Math.min(1, dt * 7); if (src) { f.x = src.x; f.z = src.z; } if (f.s > 0.02) H.push({ x: f.x, y: FIREBOX.floorY + 0.035, z: f.z, yaw: i * 1.3, half: 0.055, level: Math.min(1, f.s * 0.95), size: 1.15 }); }
     this.fire.update(dt, this.wind, H);
     for (const e of s.events) {

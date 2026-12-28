@@ -5,13 +5,13 @@ import { FIREBOX, GRILL } from '../config/layout';
 import * as THREE from 'three/webgpu';
 import { GRIPS, type Grip, type PoseName } from '../render/hands';
 const P = new URLSearchParams(location.search), c = document.getElementById('c') as HTMLCanvasElement;
-interface Go { cam: string; mock?: number; flare?: number; flip?: boolean; frames?: number; focus?: number; bokeh?: number; dbg?: number; h?: number; tongs?: number[]; jaw?: number; grip?: number[]; pose?: string; orbit?: number[]; }
+interface Go { cam: string; small?: number; mock?: number; flare?: number; flip?: boolean; frames?: number; focus?: number; bokeh?: number; dbg?: number; h?: number; tongs?: number[]; jaw?: number; grip?: number[]; pose?: string; orbit?: number[]; }
 const W = window as unknown as { go: (g: Go) => Promise<string>; ready: boolean };
 (async () => {
   const v = await View.create(c, { quality: (P.get('q') ?? 'media') as 'alta', forceWebGL: !P.has('gpu') }); v.resize(+(P.get('w') ?? 1280), +(P.get('h') ?? 720), 1);
   let t = 5;
   W.go = async (g) => {
-    const s = mockSnapshot(g.mock ?? 0); if (g.flare) s.flares.push({ x: 0.05, z: 0.08, s: g.flare }); s.pose.flipped = !!g.flip;
+    const s = mockSnapshot(g.mock ?? 0); if (g.flare) s.flares.push({ x: 0.05, z: 0.08, s: g.flare }); s.pose.flipped = !!g.flip; if (g.small !== undefined) s.fire.small = g.small;
     const k = g.cam.split(',').map(Number); v.camera.fov = k[6]!; v.camera.position.set(k[0]!, k[1]!, k[2]!); v.camera.lookAt(k[3]!, k[4]!, k[5]!); v.camera.updateProjectionMatrix();
     v.post.focus.value = g.focus ?? Math.hypot(k[0]! - k[3]!, k[1]! - k[4]!, k[2]! - k[5]!); if (g.bokeh !== undefined) v.post.bokeh.value = g.bokeh;
     const D = (globalThis as unknown as { __d?: { value: number } }).__d; if (D) D.value = g.dbg ?? 0;
