@@ -142,9 +142,9 @@ export class ShopCore {
     const m = missing(this.basket); if (m.length && !this.warned) { this.warned = true; this.node = 'salida'; return { ok: false, said: [this.line(m[0] === 'carne' ? 'falta_carne' : m[0] === 'fuego' ? 'falta_fuego' : m[0] === 'sal' ? 'falta_sal' : 'falta_pan')] }; }
     if (m.length) { this.node = 'salida'; return { ok: false, said: [] }; } this.done = true; return { ok: true, said: [...this.giveYapa(), this.goodbye()] };
   }
-  /** If you chatted with him, or filled the bags, and did not call him a thief: one chorizo for the cook. */
+  /** If you stopped to chat with him (gossip or a fair bit of haggling) and did not call him a thief: one chorizo for the cook. */
   private giveYapa(): Said[] {
-    const b = this.basket; if (this.rude || b.yapa || b.empty || !(this.chats > 0 || b.spent >= b.budget * 0.7)) return [];
+    const b = this.basket; if (this.rude || b.yapa || b.empty || !(this.chats > 0 || this.haggled)) return [];
     b.yapa = { id: this.nextId++, spec: makeSpec('chorizo', new Rng(this.seed * 7 + 5)) }; return [this.push({ who: 'Don Cacho', text: 'Tomá, la yapa: un chorizo para el que cocina. Ese no lo convidás.' })];
   }
   goodbye(): Said { const b = this.basket; return b.empty ? this.line('chau_nada') : b.fiado > 0 ? this.line('chau_fiado', { plata: pesos(b.fiado) }) : b.left > 0 && b.left < 2500 ? this.line('chau_justo', { plata: pesos(b.left) }) : this.line('chau'); }
