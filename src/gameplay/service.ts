@@ -68,14 +68,14 @@ export class Service {
   state: 'lleva' | 'llega' | 'sirve' | 'listo' = 'lleva'; readonly served: Served[] = []; /** What slid off the board on the way. */ readonly fell: Cut[] = []; get lost(): number { return this.fell.length; } speaking: CharacterId | null = null; readonly plates: Partial<Record<CharacterId, number>> = {};
   private k = 0; private speed = 0; private roll = new Spring(60, 0.5); private pitch = new Spring(60, 0.5); private t = 0; private at = new THREE.Vector3(T0.x, T0.y, T0.z); private yaw = 0; private slide = new Map<Cut, { x: number; z: number; vx: number; vz: number; y: number; gone: number }>();
   private queue: Guest[]; private i = -1; private wait = 0.6; private opts: Portion[] = []; private slices: THREE.Mesh[] = []; private mat: THREE.Material | null = null; private left: Portion[]; private rng: Rng; private pop: { m: THREE.Object3D; t: number }[] = [];
-  walk = false; done = false;
+  walk = false; done = false; private tried = false;
   constructor(private v: View, private hud: Hud, private rig: CameraRig, readonly board: Cut[], private audio: AudioEngine | null, seed: number) {
     this.rng = new Rng(seed * 17 + board.length); this.left = portionsOf(board); const kinds = new Set(this.left.map((p) => p.kind));
     // five of the seven ask out loud; whoever likes what is on the board goes first, so choices exist
     this.queue = [...GUESTS].map((q) => ({ q, r: this.rng.next() + (q.likes.some((l) => kinds.has(l)) ? 0 : 1) })).sort((a, b) => a.r - b.r).slice(0, 5).map((o) => o.q).sort((a, b) => GUESTS.indexOf(a) - GUESTS.indexOf(b));
     for (const c of board) this.slide.set(c, { x: c.pose.x - T0.x, z: c.pose.z - T0.z, vx: 0, vz: 0, y: 0, gone: 0 });
     for (const c of board) this.came.set(c, [c.sx.x - c.pose.x, c.sz.x - c.pose.z]);
-    rig.shot = 'camino'; hud.hint('Agarraste la tabla. Mantené apretado (o W) para caminar y equilibrala con el mouse.');
+    rig.shot = 'camino'; hud.hint('Agarraste la tabla. Probá quieto: mové el mouse y mirá la burbuja. Después mantené apretado (o W) para caminar, y tenela pareja.');
   }
   /** Where a carried piece is, or null once it stays where it was. */
   poseOf(c: Cut): { x: number; y: number; z: number; tilt: number; yaw: number } | null {
@@ -91,8 +91,10 @@ export class Service {
       // each step tips the board a little; the mouse is the wrist that corrects it
       const w = this.speed / 0.30, n = (a: number) => (fbm3(this.t * 0.8, a, 0, 3, 41) - 0.5) * 2; this.roll.to(n(1) * 0.34 * w + 0.03 * Math.sin(this.t * 6.2) * w - mx * 0.20, dt); this.pitch.to(n(7) * 0.22 * w - my * 0.14 - 0.03, dt);
       this.v.camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); this.yaw = Math.atan2(-_f.x, -_f.z); const up = clamp((this.t - 0.6) / 0.8), e = up * up * (3 - 2 * up); _v.copy(this.v.camera.position).addScaledVector(_f, 0.50); _v.y -= 0.40 + Math.abs(Math.sin(this.t * 3.1)) * 0.006 * w; this.at.lerpVectors(_r.set(T0.x, T0.y, T0.z), _v, e);
-      for (const [c, s] of this.slide) this.move(c, s, dt);
-      if (this.k >= 1) { this.state = 'llega'; this.t = 0; this.picada(false); this.hud.hint(null); this.rig.shot = 'mesa'; for (const s of this.slide.values()) s.vx = s.vz = 0; _r.copy(this.at); this.from.copy(this.at); this.yaw0 = this.yaw; this.audio?.play('apoyar', TABLE.x, TABLE.y, TABLE.z, 0.7); }
+      /* before the first step it is practice: the board tips with the mouse but nothing slides, so the player can try the wrist */
+      if (this.k > 0.01) for (const [c, s] of this.slide) this.move(c, s, dt); else if (this.t > 1.2 && !this.tried && (Math.abs(mx) > 0.25 || Math.abs(my) > 0.25)) { this.tried = true; this.hud.hint(null); this.hud.hint('Así se inclina. La burbuja se va al lado alto: tenela adentro del círculo. Ahora mantené apretado (o W) y caminá.'); }
+      this.hud.level(this.roll.x, this.pitch.x);
+      if (this.k >= 1) { this.hud.level(null); this.state = 'llega'; this.t = 0; this.picada(false); this.hud.hint(null); this.rig.shot = 'mesa'; for (const s of this.slide.values()) s.vx = s.vz = 0; _r.copy(this.at); this.from.copy(this.at); this.yaw0 = this.yaw; this.audio?.play('apoyar', TABLE.x, TABLE.y, TABLE.z, 0.7); }
     } else {
       const u = clamp(this.t / 0.8), e = u * u * (3 - 2 * u); if (this.state === 'llega') { this.at.lerpVectors(this.from, _v.set(TABLE.x, TABLE.y + 0.032, TABLE.z), e); this.at.y += 0.05 * Math.sin(Math.PI * u); this.yaw = this.yaw0 + Math.atan2(Math.sin(TABLE.rot - this.yaw0), Math.cos(TABLE.rot - this.yaw0)) * e; this.roll.to(0, dt); this.pitch.to(0, dt); if (u >= 1) { this.state = 'sirve'; this.rig.kick(0.05); } }
       else if (this.state === 'sirve') { this.wait -= dt; if (this.wait <= 0 && !this.opts.length) this.next(); }
@@ -136,7 +138,7 @@ export class Service {
   get score(): number { return this.served.length ? this.served.reduce((a, s) => a + s.score, 0) / this.served.length : 0; }
   /** The picada leaves the middle of the table to the meat. */
   private picada(on: boolean): void { const p = this.v.scene.getObjectByName('picada'); if (p) p.visible = on; }
-  dispose(): void { this.v.sunOn(false); this.picada(true); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.board) c.view.group.visible = true; }
+  dispose(): void { this.hud.level(null); this.v.sunOn(false); this.picada(true); for (const m of this.slices) { m.removeFromParent(); m.geometry.dispose(); } this.slices = []; (this.mat as THREE.Material | null)?.dispose(); this.hud.order(null); this.v.yard.board.position.set(T0.x, T0.y - 0.015, T0.z); this.v.yard.board.rotation.set(0, 0, 0); for (const c of this.board) c.view.group.visible = true; }
 }
 
 function sliceMaterial(v: View): THREE.Material {

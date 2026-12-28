@@ -339,6 +339,14 @@ export class Hud {
   }
   /** Carrying and serving: the grill's own controls step aside. */
   setServing(on: boolean): void { this.el.toggleAttribute('data-serving', on); }
+  /** A spirit level while the board is carried: the bubble runs to the high side, the ring turns red where things start to slide. */
+  level(roll: number | null, pitch = 0, slip = 0.12): void {
+    if (roll === null) { this.levelEl?.classList.remove('on'); return; }
+    if (!this.levelEl) { this.levelEl = h('div', 'eh-level', h('i', ''), h('b', '')); this.levelEl.setAttribute('aria-hidden', 'true'); this.el.append(this.levelEl); }
+    const k = 1 / (slip * 1.6), x = Math.max(-1, Math.min(1, -roll * k)), y = Math.max(-1, Math.min(1, -pitch * k)), bad = Math.hypot(roll, pitch) > slip;
+    this.levelEl.classList.add('on'); this.levelEl.classList.toggle('mal', bad); (this.levelEl.lastChild as HTMLElement).style.transform = `translate(${(x * 1.9).toFixed(2)}em, ${(y * 1.9).toFixed(2)}em)`;
+  }
+  private levelEl: HTMLElement | null = null;
   /** Digits choose at the table. */
   orderKey(n: number): boolean { const id = this.orderIds[n - 1]; if (!id) return false; this.cb.onOrder(id); return true; }
   serve(on: boolean): void { this.serveB.hidden = !on; }

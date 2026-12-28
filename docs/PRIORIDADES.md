@@ -20,10 +20,10 @@ This list replaces the older "Next, in this order" in `HANDOFF.md`. Graphics com
 | 1 | Two hints could loop for ever: "lower the grill" when it was already at the bottom, and "flip it" for a piece burnt on both sides (the headless player flipped one 1,374 times) | Explained | Fixed 28 Dec |
 | 2 | The verdict said what went wrong but never what to do next time | Explained | Fixed 28 Dec: a "Para la próxima" line for the piece or the table that pulled the mark down |
 | 3 | The piece's label covered the hint at the top of the screen | Explained | Fixed 28 Dec: the label drops below the cursor |
-| 4 | A thin bed of embers makes the cook drag: under the grill it stays at 1-1.5 kg, "pocas brasas" repeats for minutes, the slow player never finishes | Fire, explained | Open. Start threshold and the rake reaching the brasero's edges need work; try a stronger first bed and a hint that says how much is enough |
-| 5 | Carrying the board to the table is a new skill taught by one line; a careless carry dropped 8 of 10 pieces | Explained | Softened: never a flat zero when food reached the table, and the verdict now says how to carry it. A short practice of the carry is still missing |
-| 6 | The raw underside of the vacío shows bright red stripes when flipped | Animation, graphics | Open |
-| 7 | During the flip the hand leaves the frame and the tongs float | Animation | Open |
+| 4 | A thin bed of embers makes the cook drag: under the grill it stays at 1-1.5 kg, "pocas brasas" repeats for minutes, the slow player never finishes | Fire, explained | Fixed 28 Dec (batch 2): the hint says how far along the bed is and when it is enough; "few embers" scales with what is cooking and waits 30 s after a pass of the shovel; it only counts embers the shovel can reach. Careful, slow and careless headless players all reach the verdict (default test). The slow one still takes about 40 minutes: it waits 15 s before every hint by design |
+| 5 | Carrying the board to the table is a new skill taught by one line; a careless carry dropped 8 of 10 pieces | Explained | Fixed 28 Dec (batch 2): a spirit level on screen while carrying (red ring = sliding), and before the first step the board tips with the mouse but nothing slides, with a hint to try it |
+| 6 | The raw underside of the vacío shows bright red stripes when flipped | Animation, graphics | Not a game problem: it only happens in a debug state that puts raw meat on cold bars. In real play and in the `mitad` state the underside shows golden grill marks |
+| 7 | During the flip the hand leaves the frame and the tongs float | Animation | Softened 28 Dec: the tongs tilt up much less while turning. With a piece near the left of the view the hand still sits at the right edge |
 | 8 | Hands read as rubber (orange, waxy); fingers do not wrap the tongs | Animation, graphics | Open |
 | 9 | Sound never heard by a person; levels set by measurements only | Sound | Open, needs the owner |
 | 10 | No reason to replay a table beyond the best mark (no stars, no per-table goals) | Complete | Open |
@@ -31,6 +31,11 @@ This list replaces the older "Next, in this order" in `HANDOFF.md`. Graphics com
 | 12 | Hung racks in the shop read as stacked rows; the uncut bife's rib is a pale strip; raw vacío still mostly white fat | Graphics | Open |
 | 13 | Flames read as ribbons; smoke not reviewed | Graphics | Open |
 | 14 | Faces still doll-like up close (critic 4-6/10) | Graphics | Open |
+| 15 | Don Cacho barely moves while he talks (mouth a few millimetres, no visible gestures: his hands are behind the counter) | Animation | Jaw opens a bit more since 28 Dec (family too); gestures still missing |
+| 16 | The family's idle motion at the table is smooth, with no jumps, but very still: small head turns only | Animation | Open |
+| 17 | In the shop, at 800 px wide, the hint touches the price blackboard | Explained | Open |
 
 ## Next batch, in order
-4, 6, 7, then 10. Graphics items 12-14 after that, unless the owner says otherwise.
+Batch 2 (28 Dec) did 4, 5, 6, 7 and looked at people in motion (15-17). Next: 8 (hands), 10 (reasons to replay), 15-16, then graphics 12-14.
+
+Also found in batch 2: the shopping test that failed once was timing (about 5 s of work against vitest's 5 s default); it now has 60 s.

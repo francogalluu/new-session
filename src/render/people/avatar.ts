@@ -174,7 +174,7 @@ export class Avatar {
     { const a = _a.set(Math.sin(o.aimYaw) * Math.cos(o.aimPitch), Math.sin(o.aimPitch), Math.cos(o.aimYaw) * Math.cos(o.aimPitch)).applyQuaternion(_q.copy(hd).invert()), k = 1 - Math.exp(-Math.max(o.dt, 1e-4) * 26); this.aim.y += (Math.min(0.5, Math.max(-0.5, Math.atan2(a.x, a.z))) - this.aim.y) * k; this.aim.p += (Math.min(0.22, Math.max(-0.36, Math.asin(Math.min(1, Math.max(-1, a.y))))) - this.aim.p) * k; }
     for (const j of this.order) {
       if (this.fixed[j]) { this.done[j] = 1; continue; } const p = rs[j]!.parent; D[j]!.copy(p >= 0 ? D[p]! : _r.identity()); if (p >= 0) P[j]!.copy(rs[j]!.p).sub(rs[p]!.p).multiplyScalar(s).applyQuaternion(D[p]!).add(P[p]!); else P[j]!.copy(rs[j]!.p).multiplyScalar(s);
-      const n = this.short[j]!; if (n === 'MJaw') D[j]!.multiply(_r.setFromAxisAngle(X_, 0.125 * Math.min(1.3, o.open))); else if (n === 'LEye' || n === 'REye') D[j]!.multiply(_r.setFromEuler(_eu.set(-this.aim.p, this.aim.y, 0)));
+      const n = this.short[j]!; if (n === 'MJaw') D[j]!.multiply(_r.setFromAxisAngle(X_, 0.17 * Math.min(1.3, o.open))); else if (n === 'LEye' || n === 'REye') D[j]!.multiply(_r.setFromEuler(_eu.set(-this.aim.p, this.aim.y, 0)));
       else if (n.endsWith('EyeBlinkTop')) D[j]!.multiply(_r.setFromAxisAngle(X_, Math.max(-0.12, o.lid * 0.62 - this.aim.p * 0.45 + 0.05 * sm))); else if (n.endsWith('EyeBlinkBottom')) { P[j]!.add(up(0, 0.0016 * sm, 0)); }
       else { const l = n[0] === 'L' ? 1 : -1, m = SMILE[n.slice(1)]; if (m) P[j]!.add(up(l * m[0] * sm, m[1] * sm, m[2] * sm)); if (n.includes('Eyebrow')) P[j]!.add(up(0, 0.0045 * br + 0.0006 * sm, 0)); }
       this.done[j] = 1;

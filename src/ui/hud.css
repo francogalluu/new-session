@@ -289,3 +289,10 @@
 @media (max-width: 760px) { .eh-subs { bottom: 4.2em; width: calc(100% - 17em); padding-inline: .4em; } .eh-subs p { font-size: 1.25em; } .eh-hint { max-width: calc(100% - 13em); padding: .7em 1em; } .eh-hint .eh-line { display: none; } }
 @media (max-width: 520px) { .eh-hint { top: 13.5em; max-width: 92%; } .eh-status li:nth-child(n+3) { display: none !important; } .eh-subs { bottom: 24em; width: 94%; } .eh-serve { bottom: 36em; } .eh-views { font-size: .95em; gap: .8em; } }
 @media (max-height: 470px) { .eh-title .eh-sign { max-height: 36vh; } }
+
+/* spirit level while carrying the board: the bubble runs to the high side; red ring = things are sliding */
+.eh-level { position: absolute; left: 50%; bottom: 20%; width: 5.4em; height: 5.4em; margin-left: -2.7em; border-radius: 50%; background: rgba(18, 8, 3, .45); border: 2px solid rgba(230, 171, 69, .75); opacity: 0; transition: opacity .2s, border-color .15s; pointer-events: none; }
+.eh-level.on { opacity: 1; }
+.eh-level i { position: absolute; left: 50%; top: 50%; width: 2.4em; height: 2.4em; margin: -1.2em; border-radius: 50%; border: 1px dashed rgba(244, 228, 196, .55); }
+.eh-level b { position: absolute; left: 50%; top: 50%; width: 1.1em; height: 1.1em; margin: -.55em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff8e8, #e6ab45); box-shadow: 0 0 .4em rgba(255, 220, 150, .6); }
+.eh-level.mal { border-color: #e0482f; }

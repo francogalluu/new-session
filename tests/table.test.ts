@@ -19,7 +19,7 @@ describe('what to buy for each table', () => {
   it('the usual order without the shop feeds everybody, on every level', () => { for (const l of LEVELS) for (const s of [1, 5, 9]) expect(orderFor(l, s).reduce((a, p) => a + (p.spec.kind === 'provoleta' ? 0 : p.spec.massKg), 0) / kilosFor(l.guests), l.name).toBeGreaterThan(0.75); });
   it('"lo de siempre" brings enough meat, fire for it and at least a chorizo, inside every budget', () => {
     for (const l of LEVELS) for (let s = 1; s <= 25; s++) { const c = new ShopCore(s, undefined, l.budget, l.guests); c.open(); c.choose('siempre'); const b = c.basket, at = `${l.id} seed ${s} ${b.meatKg.toFixed(1)} kg`; expect(missing(b), at).toEqual([]); expect(b.spent).toBeLessThanOrEqual(l.budget); expect(b.meatKg / kilosFor(l.guests), at).toBeGreaterThan(l.guests > 20 ? 0.6 : 0.75); expect(b.meatKg / kilosFor(l.guests), at).toBeLessThan(2.1); expect(b.pieces.some((o) => o.spec.kind === 'chorizo'), at).toBe(true); const f = b.fuel(); expect(f.logs).toBeGreaterThanOrEqual(5); expect([f.paper, f.kindling]).toEqual([2, 2]); }
-  });
+  }, 60000); /* 125 visits to the shop take about 5 s alone, more when the machine is busy: the 5 s default made it fail at random */
 });
 describe("Cacho's notebook", () => {
   it('survives anything written in it', () => {
