@@ -10,7 +10,7 @@ export class ShopGame {
   readonly core: ShopCore; readonly flow: ShopFlow; readonly ui: ShopUi; readonly done: Promise<Purchase>;
   private nx = 0; private ny = 0; private inside = false; private off: (() => void)[] = []; private a = { x: 0, y: 0, ok: false }; private started = false;
   constructor(readonly view: ShopView, ui: HTMLElement, sfx: SfxFn, opts: ShopOpts) {
-    this.core = new ShopCore(opts.seed, opts.memory, opts.budget, opts.guests); let f!: ShopFlow;
+    this.core = new ShopCore(opts.seed, opts.memory, opts.budget, opts.guests, opts.table); let f!: ShopFlow;
     this.ui = new ShopUi(ui, { usual: () => f.usual(), pay: () => f.pay(), talk: () => f.talk(), endTalk: () => f.endTalk(), choose: (id) => f.choose(id), station: (s) => f.station(s), takeOut: (k) => f.takeOut(k), leave: () => f.leave() });
     f = this.flow = new ShopFlow(this.core, view, this.ui, sfx); this.done = f.done; void f.done.then(() => this.unbind());
   }

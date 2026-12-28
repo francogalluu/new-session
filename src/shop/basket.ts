@@ -10,8 +10,12 @@ export class Basket {
   readonly pieces: Offer[] = []; readonly goods = new Map<GoodId, number>();
   /** Pesos Cacho is willing to write in the notebook. 0 until he says so. */
   credit = 0;
+  /** What Cacho takes off the meat after a bit of haggling: 1 = list price. */
+  discount = 1;
+  /** Don Cacho's gift at the door: one chorizo nobody paid for. */
+  yapa: Piece | null = null;
   constructor(readonly budget: number, readonly prices: Prices) {}
-  priceOf(s: CutSpec): number { return piecePrice(s, this.prices); }
+  priceOf(s: CutSpec): number { return Math.round(piecePrice(s, this.prices) * this.discount); }
   get spent(): number { let t = 0; for (const o of this.pieces) t += this.priceOf(o.spec); for (const [id, n] of this.goods) t += this.prices.good[id] * n; return t; }
   get left(): number { return Math.max(0, this.budget - this.spent); }
   get fiado(): number { return Math.max(0, this.spent - this.budget); }
@@ -38,7 +42,7 @@ export class Basket {
   get hasFire(): boolean { const f = this.fuel(); return f.logs > 0 || f.charcoalKg > 0; }
   purchase(): Purchase {
     const extras: Record<string, number> = {}; for (const [id, n] of this.goods) if (GOOD[id].kind === 'extra') extras[id] = n;
-    const pieces: Piece[] = this.pieces.map((o) => ({ id: o.id, spec: o.spec }));
-    return { pieces, fuel: this.fuel(), extras, spent: this.spent, left: this.left, fiado: this.fiado };
+    const pieces: Piece[] = this.pieces.map((o) => ({ id: o.id, spec: o.spec })); if (this.yapa) pieces.push(this.yapa);
+    return { pieces, fuel: this.fuel(), extras, spent: this.spent, left: this.left, fiado: this.fiado, ...(this.yapa ? { yapa: true } : {}) };
   }
 }

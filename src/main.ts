@@ -11,6 +11,8 @@ import { Game } from './gameplay/game';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
 import { onlyOne } from './gameplay/cuts';
+import { showOf } from './gameplay/tables';
+import { datoOf } from './shop/dato';
 import { LEVELS, finish, goalsOf, greeting, orderFor, parse, title as famed, type Career } from './gameplay/career';
 import { CUT_KINDS, type CutKind, type FuelLoad, type Piece } from './shared/cuts';
 import type { SimPreset, Snapshot } from './shared/protocol';
@@ -29,7 +31,8 @@ const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && C
 const SAVE = 'asador.carrera'; let career: Career = parse(capture && !P.has('nivel') && !P.has('guardado') ? null : read(SAVE)); if (P.has('nivel')) career.at = career.open = Math.max(0, Math.min(LEVELS.length - 1, +(P.get('nivel') ?? 1) - 1));
 
 // ?prendido=1 starts with the fire already going
-const hearth: { lit?: boolean; fuel?: FuelLoad } = P.has('prendido') ? {} : { lit: false, fuel: { logs: 10, wood: 'quebracho', paper: 4, kindling: 4, charcoalKg: 0 } };
+/** Some tables open with the embers ready (somebody came early); the rest with a cold hearth to light. */
+const hearthFor = (at: number): { lit?: boolean; ready?: boolean; fuel?: FuelLoad } => P.has('prendido') ? {} : showOf(LEVELS[at]!.id).opening === 'brasas' ? { ready: true } : { lit: false, fuel: { logs: 10, wood: 'quebracho', paper: 4, kindling: 4, charcoalKg: 0 } };
 
 /** What Cacho remembers between Sundays. */
 const NOTEBOOK = 'asador.cacho', remembered = (): ShopMemory => parseMemory(read(NOTEBOOK));
@@ -50,7 +53,7 @@ async function boot(): Promise<void> {
   });
   /** The piece on the counter behind the title belongs to another table: lay it again before cooking. */
   let stale = false;
-  const shown = (): void => { hud.career = { at: career.at, fame: famed(career.fame), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: career.best[i]!, open: i <= career.open, goals: goalsOf(i).map((g, k) => ({ name: g.name, how: g.how, done: !!((career.goals[i] ?? 0) & (1 << k)) })) })) }; };
+  const shown = (): void => { hud.career = { at: career.at, fame: famed(career.fame), levels: LEVELS.map((l, i) => ({ name: l.name, brief: `${l.brief} ${showOf(l.id).tag}`, best: career.best[i]!, open: i <= career.open, goals: goalsOf(i).map((g, k) => ({ name: g.name, how: g.how, done: !!((career.goals[i] ?? 0) & (1 << k)) })) })) }; };
   const table = () => { const at = career.at, L = LEVELS[at]!; return [L, (v: Verdict): Verdict => { const o = finish(career, at, v.total, v.facts); career = o.career; write(SAVE, career); shown(); return { ...v, title: L.name, news: o.news, goals: o.goals, next: o.opened ? 'El que sigue' : 'Otro domingo' }; }] as const; };
   shown();
   let dead = false; const die = (why: string): void => { if (dead) return; dead = true; audio?.setMuted(true); hud.error(why); };
@@ -58,11 +61,12 @@ async function boot(): Promise<void> {
   /** A new run in place: fresh fire and meat, same compiled picture. */
   const restart = async (bought: Purchase | null = lastBuy, go = true): Promise<void> => {
     if (!game || laying) return; laying = true; if (!fixed && !capture && !bought) seed = 1 + Math.floor(Math.random() * 9999); lastBuy = bought;
-    game.dispose(); game.paused = true; pieces = bought?.pieces.length ? bought.pieces : order(); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...hearth, ...(bought ? { lit: false, fuel: bought.fuel } : {}) });
+    game.dispose(); game.paused = true; pieces = bought?.pieces.length ? bought.pieces : order(); view.setPieces(pieces); const h = hearthFor(career.at); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ...h, ...(bought ? { fuel: bought.fuel, ...(h.lit === false ? { lit: false } : {}) } : {}) });
     const s = await sim.step(0); laying = false; s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, ...table()); stale = false; game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); if (!go) { game.rig.snap(); hud.title(); return; } game.start(); game.rig.snap();
+    const dato = bought ? datoOf(LEVELS[career.at]!.id) : null; if (bought && dato) game.dato = { label: dato.label, met: dato.met(bought) }; const extra = `${bought?.yapa ? ' Don Cacho te tiró un chorizo de yapa.' : ''}${game.dato?.met ? ' Y seguiste su dato.' : ''}`;
     if (bought && !bought.pieces.length) game.note('Volviste sin carne. Por suerte tu suegro trajo la suya, y lo va a contar toda la vida.');
     else if (bought && !bought.extras.sal) game.note('Te olvidaste la sal. Te prestó la vecina, y ya lo sabe todo el barrio.');
-    else { const left = goalsOf(career.at).filter((_, k) => !((career.goals[career.at] ?? 0) & (1 << k))).map((g) => g.name.toLowerCase()); game.note(greeting(LEVELS[career.at]!) + (left.length ? ` La mesa también pide: ${left.join(', ')}.` : ''), 9); }
+    else { const left = goalsOf(career.at).filter((_, k) => !((career.goals[career.at] ?? 0) & (1 << k))).map((g) => g.name.toLowerCase()); game.note(greeting(LEVELS[career.at]!) + extra + (left.length ? ` La mesa también pide: ${left.join(', ')}.` : ''), 9); }
   };
   /** Saturday at Don Cacho's: whatever goes into the bag is what there is to cook. The stage is built on the first visit and kept. */
   let lastBuy: Purchase | null = null, shopView: ShopView | null = null, shop: ShopGame | null = null, visiting = false;
@@ -72,7 +76,7 @@ async function boot(): Promise<void> {
       const why = 'Don Cacho está levantando la persiana...', memory = { ...remembered(), fame: career.fame }; hud.loading(0, why); await new Promise((r) => setTimeout(r, 30));
       if (shopView) shopView.restock(seed); else shopView = await ShopView.create(view.renderer, view.mats, quality, { seed, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests, onProgress: (p) => hud.loading(p, why) });
       resize(); hud.hidden(true); audio?.setMuted(false);
-      shop = new ShopGame(shopView, ui, (n, x, y, z, g) => { const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests }); shop.bind(canvas);
+      shop = new ShopGame(shopView, ui, (n, x, y, z, g) => { const s = SHOP_SOUND[n]; if (s) audio?.play(s[0], x, y, z, s[1] * g); }, { seed, quality, memory, budget: LEVELS[career.at]!.budget, guests: LEVELS[career.at]!.guests, table: LEVELS[career.at]!.id }); shop.bind(canvas);
       const buy = await shop.done, m = shop.memory(); write(NOTEBOOK, m);
       hud.loading(0.9, 'Volviendo a casa con la bolsa...'); hud.hidden(false); shop.dispose(); shop = null; await new Promise((r) => setTimeout(r, 30));
       await restart(buy); return buy;
@@ -82,7 +86,7 @@ async function boot(): Promise<void> {
   let resize = (): void => {}; hud.loading(0);
   const SCALE: Record<Quality, number> = { alta: 1.25, media: 1, baja: 0.75 }, quality = (P.get('calidad') ?? hud.settings.calidad) as Quality;
   let scaleMax = capture ? 1 : SCALE[quality], scale = Math.min(scaleMax, Math.max(0.5, capture ? 1 : devicePixelRatio));
-  const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, preset === 'inicio' ? { pieces, ...hearth } : { pieces });
+  const preset = (P.get('estado') ?? 'inicio') as SimPreset, simP = SimClient.create(seed, preset, preset === 'inicio' ? { pieces, ...hearthFor(career.at) } : { pieces });
   view = await View.create(canvas, { quality, pieces, forceWebGL: P.has('webgl'), onProgress: (p) => hud.loading(p), onLost: () => die('La placa de video se quedó sin fuego. Recargá y arrancamos de nuevo.') });
   sim = await simP; hud.loading(0.85); sim.onFail = () => die('Se cortó la cocción: algo falló en la simulación.');
   snap = await sim.step(1);

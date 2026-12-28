@@ -20,7 +20,7 @@ const nm = (n: string): string => n.replace(/_/g, ' ').replace(/^Bip0\d /, 'Bip0
 const X_ = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), _s4 = new THREE.Quaternion(), _eu = new THREE.Euler(0, 0, 0, 'YXZ');
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, ease = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * t * (t * (t * 6 - 15) + 10); };
 /** Height of the chairs' seats; standing heights of the cast, metres. */
-const SEAT = 0.465, TALL: Record<string, number> = { viejo: 1.72, vieja: 1.62, ruben: 1.75, abuela: 1.53, tincho: 1.80, caro: 1.66, primo: 1.34 };
+const SEAT = 0.465, TALL: Record<string, number> = { viejo: 1.72, vieja: 1.62, ruben: 1.75, suegro: 1.76, abuela: 1.53, tincho: 1.80, caro: 1.66, primo: 1.34 };
 const basis = (x: [number, number, number], y: [number, number, number]): THREE.Quaternion => { const a = new THREE.Vector3(...x).normalize(), c = a.clone().cross(new THREE.Vector3(...y)).normalize(), b = c.clone().cross(a); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, c)); };
 /** Hand joints: x runs to the fingers, y out of the palm. Right hand round an upright glass; both hands flat, fingers forward and a little in. */
 const GRIP = basis([0.42, -0.05, 0.90], [0.90, 0, -0.42]), FLAT = [basis([-0.30, -0.18, 0.92], [0, -1, -0.2]), basis([0.30, -0.18, 0.92], [0, -1, -0.2])];

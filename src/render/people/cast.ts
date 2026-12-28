@@ -50,6 +50,14 @@ export const CAST: Person[] = [
     top: { grow: 0.013, sleeve: 0.86, hem: -0.06, folds: 0.95, neck: 0.482, neckV: 0.030, seed: 25 }, topCloth: { a: [0.012, 0.115, 0.125], b: [0.60, 0.34, 0.055], pat: 'camiseta' },
     bottom: { kind: 'pantalon', end: 0.92, grow: 0.012, folds: 1, seed: 26 }, bottomCloth: { a: [0.21, 0.18, 0.13], b: [0.1, 0.1, 0.1], pat: 'liso' }, shoe: [0.10, 0.055, 0.030],
     hands: [rest(0.215, 0.019, -0.060, 1), glass(-0.215, -0.050)], holds: 'vino', energy: 1.25 },
+  // Don Héctor, el suegro (only at his own table, in Rubén's chair at the head): a clone of Rubén's place and hands; the scanned avatar (models/people/suegro.glb) is what shows.: 57, expert in everything. Bald, black moustache, belly, football shirt of no club at all.
+  { id: 'suegro', back: 0.42, turn: 0.10, headScale: 0.999, skin: [0.420, 0.240, 0.170], iris: [0.060, 0.034, 0.018],
+    build: { scale: 1.02, rows: MAN, sit: true, lean: -0.10, stoop: 0.014, shoulder: 0.186, arm: 1.16, leg: 1.12, hand: 1.08, belly: 1.05 },
+    face: F({ wide: 1.055, long: 0.985, jaw: 0.006, chin: -0.001, fat: 0.92, age: 0.62, noseL: 1.04, noseW: 1.28, hump: 0.1, lips: 0.95, mouthW: 0.0262, brow: 1.0, browArch: 0.35, browThick: 1.35, smile: 0.60, neck: 0.064, ears: 1.05, open: 0.86, tilt: 0.0 }),
+    hair: { style: 'herradura', recede: 0.04, thick: 0.0045, colour: [0.045, 0.038, 0.033], second: [0.26, 0.245, 0.225], mix: 0.50, moustache: 1.28, strands: 240, strandL: 0.014, seed: 23 },
+    top: { grow: 0.013, sleeve: 0.86, hem: -0.06, folds: 0.95, neck: 0.482, neckV: 0.030, seed: 25 }, topCloth: { a: [0.012, 0.115, 0.125], b: [0.60, 0.34, 0.055], pat: 'camiseta' },
+    bottom: { kind: 'pantalon', end: 0.92, grow: 0.012, folds: 1, seed: 26 }, bottomCloth: { a: [0.21, 0.18, 0.13], b: [0.1, 0.1, 0.1], pat: 'liso' }, shoe: [0.10, 0.055, 0.030],
+    hands: [rest(0.215, 0.019, -0.060, 1), glass(-0.215, -0.050)], holds: 'vino', energy: 1.25 },
   // La abuela: 84. Small, white bun, thin glasses, lilac cardigan over a print dress.
   { id: 'abuela', back: 0.40, turn: -0.12, headScale: 0.893, skin: [0.520, 0.360, 0.290], iris: [0.085, 0.095, 0.085],
     build: { scale: 0.850, rows: WOMAN, sit: true, lean: 0.12, stoop: 0.045, shoulder: 0.142, arm: 0.86, leg: 0.95, hand: 0.90, bust: 0.55, belly: 0.45 },
@@ -89,4 +97,4 @@ export function bodyPlace(c: Person): [number, number, number] { if (c.stand) re
 /** From plate axes to the guest's own axes, for points and for directions. */
 export function plateToBody(c: Person, v: V, point: boolean): V { const s = Math.sin(-c.turn), k = Math.cos(-c.turn), x = v[0] - (point ? c.shift ?? 0 : 0), z = v[2] + (point ? c.back : 0); return [x * k + z * s, v[1], z * k - x * s]; }
 /** Chairs for the garden, in table axes: x, z, rotation (0 = back rest toward +z). */
-export const CHAIRS: [number, number, number][] = CAST.map((c) => { const p = SEATS[c.id]!, y = seatYaw(p), s = Math.sin(y), k = Math.cos(y), [ox, oz, a] = c.chair ?? [0, 0, 0], u = (c.shift ?? 0) + ox, w = -c.back + oz; return [p[0] + s * w + k * u, p[1] + k * w - s * u, y + Math.PI + a]; });
+export const CHAIRS: [number, number, number][] = CAST.filter((c) => c.id !== 'suegro').map(   /* the suegro takes Rubén's chair */(c) => { const p = SEATS[c.id]!, y = seatYaw(p), s = Math.sin(y), k = Math.cos(y), [ox, oz, a] = c.chair ?? [0, 0, 0], u = (c.shift ?? 0) + ox, w = -c.back + oz; return [p[0] + s * w + k * u, p[1] + k * w - s * u, y + Math.PI + a]; });

@@ -5,6 +5,7 @@ import type { Hud, OrderInfo, Verdict } from '../src/ui/hud';
 import { SimClient } from '../src/sim/client';
 import { Game } from '../src/gameplay/game';
 import { LEVELS, orderFor } from '../src/gameplay/career';
+import { showOf } from '../src/gameplay/tables';
 import { covered, type Cut } from '../src/gameplay/piece';
 import { doneness, makeVerdict } from '../src/gameplay/dialogue/verdict';
 import { INFO, isReady } from '../src/gameplay/cuts';
@@ -27,7 +28,7 @@ const SPOTS: [number, number][] = [[0.02, -0.14], [0.02, 0.10], [0.36, -0.10], [
 export async function play(level: number, style: Style, { seed = 7, shop = false, difficulty = 'normal', log = () => {} }: { seed?: number; shop?: boolean; difficulty?: 'facil' | 'normal' | 'dificil'; log?: (s: string) => void } = {}): Promise<Report> {
   const L = LEVELS[level - 1]!; let pieces: Piece[] = orderFor(L, seed), fuel: FuelLoad = { logs: 10, wood: 'quebracho', paper: 4, kindling: 4, charcoalKg: 0 };
   if (shop) { const c = new ShopCore(seed, undefined, L.budget, L.guests); c.open(); if (style === 'descuidado') { for (const id of ['corte', 'k:chorizo', 'n:2', 'si']) c.choose(id); } else c.choose('siempre'); const p = c.purchase(); pieces = p.pieces.length ? p.pieces : pieces; fuel = p.fuel; }
-  const sim = await SimClient.create(seed, 'inicio', { pieces, lit: false, fuel }), scene = new THREE.Scene(), ball = new THREE.Mesh(); ball.name = 'pelota'; scene.add(ball);
+  const ready = showOf(L.id).opening === 'brasas', sim = await SimClient.create(seed, 'inicio', ready ? { pieces, ready: true, ...(shop ? { fuel } : {}) } : { pieces, lit: false, fuel })   /* as main.ts: some tables open with the embers made */, scene = new THREE.Scene(), ball = new THREE.Mesh(); ball.name = 'pelota'; scene.add(ball);
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.05, 50), meats = new Map(pieces.map((p) => [p.id, ghost({ group: new THREE.Group() })]));
   const view = ghost({ camera, scene, meats, family: {}, mats: { noise: { tile: new THREE.Texture(), fine: new THREE.Texture() }, make: () => new THREE.MeshBasicMaterial() }, time: { value: 1 }, yard: ghost({ board: new THREE.Object3D(), tongArms: [new THREE.Object3D(), new THREE.Object3D()] }) }) as View;
   let hint = '', order: OrderInfo | null = null, verdict: Verdict | null = null; const hints = new Map<string, number>(), stuck: string[] = [];

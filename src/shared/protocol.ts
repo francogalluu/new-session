@@ -12,7 +12,7 @@ export interface MeatPose { x: number; z: number; yaw: number; flipped: boolean;
 // Flipping rotates 180° around local x, so local z = -(v-0.5)*width.
 
 export type ToWorker =
-  | { t: 'init'; seed: number; preset?: SimPreset; pieces?: Piece[]; fuel?: FuelLoad; lit?: boolean } // no pieces = one reference vacío with id 0; lit=false starts with a cold, empty hearth
+  | { t: 'init'; seed: number; preset?: SimPreset; pieces?: Piece[]; fuel?: FuelLoad; lit?: boolean; ready?: boolean } // no pieces = one reference vacío with id 0; lit=false starts with a cold, empty hearth
   | { t: 'step'; ticks: number }                                    // advance n fixed ticks of 1/60 s, answers with one 'snap'
   | { t: 'speed'; scale: number }                                   // 1 or 2 (multiplies TIME_SCALE)
   | { t: 'grill'; h: number }                                       // bar-top height above the firebox floor (m)

@@ -33,7 +33,7 @@ const DROP_KG = 2.4e-4;
 const DT_FAST = 5;                      // simulated seconds per update when running headless at speed
 const LV = 2.26e6;
 
-export interface Setup { pieces?: Piece[]; fuel?: FuelLoad; lit?: boolean; }
+export interface Setup { pieces?: Piece[]; fuel?: FuelLoad; lit?: boolean; /** somebody lit it early: a settled bed of embers under the grill and one log finishing */ ready?: boolean; }
 interface Rates { evap: number; drip: number; smoke: number; sizzle: number; }
 /** One piece and what the world keeps track of for it. */
 interface Unit { id: number; meat: Meat; acc: Float64Array; active: boolean; rates: Rates; evap: number; dripRate: number; sear: number; size: number; }
@@ -74,7 +74,8 @@ export class SimWorld {
     this.env.flares = this.flares.list;
     const ev = (type: SimEvent['type'], x: number, y: number, z: number, s: number, id?: number) => { if (!this.quiet && this.events.length < 64) this.events.push(id === undefined ? { type, x, y, z, s } : { type, x, y, z, s, id }); };
     this.bed.onEvent = ev; this.fire.onEvent = ev; this.flares.onEvent = (t, x, z, s) => ev(t, x, FIREBOX.floorY + 0.04, z, s, this.over(x, z));
-    if (lit) { this.bed.seedBed(); this.fire.addLog(0.5); this.fire.addLog(0.25); this.fire.addLog(load ? 0.05 : 0); }
+    if (lit && S.ready) { this.bed.seedBed(1350, 0.66); this.fire.addLog(0.6); if (load) this.fire.addLog(0.05); }
+    else if (lit) { this.bed.seedBed(); this.fire.addLog(0.5); this.fire.addLog(0.25); this.fire.addLog(load ? 0.05 : 0); }
     const list = pieces?.length ? pieces : null;
     if (!this.units.length || list !== this.cooked) {
       this.cooked = list;
@@ -131,7 +132,7 @@ export class SimWorld {
 
   handle(m: ToWorker): void {
     switch (m.t) {
-      case 'init': this.setup = { pieces: m.pieces, fuel: m.fuel, lit: m.lit }; this.start(m.seed, m.preset); break;
+      case 'init': this.setup = { pieces: m.pieces, fuel: m.fuel, lit: m.lit, ready: m.ready }; this.start(m.seed, m.preset); break;
       case 'preset': this.start(this.seed, m.preset); break;
       case 'step': this.step(m.ticks); break;
       case 'speed': this.speed = clamp(m.scale, 0, 4); break;

@@ -20,6 +20,7 @@ const { attribute, vec3, float, mix, smoothstep, positionGeometry, texture, norm
 export type Point = 'crudo' | 'jugoso' | 'punto' | 'cocido' | 'seco';
 interface Guest { id: CharacterId; likes: CutKind[]; point: Point | null; asks: string[]; any: string; bife?: string }
 const GUESTS: Guest[] = [
+  { id: 'suegro', likes: ['vacio', 'bife', 'tira'], bife: 'El bife, jugoso. Y no me lo cortes finito, que no somos ingleses.', point: 'jugoso', asks: ['Jugoso, por favor. A ver qué sabés hacer.', 'Una tira jugosa. Del medio, que es donde se ve el asador.'], any: 'Lo que te parezca mejor. Quiero ver qué elegís.' },
   { id: 'tincho', likes: ['chorizo', 'morcilla'], bife: '¿Eso es un bife con hueso? Cortame una tira y no le digas a nadie.', point: null, asks: ['A mí arrancame con un chori. Y andá pensando en el segundo.', 'Un chori, que vengo sin desayunar desde ayer.'], any: 'Poneme lo que haya. Mucho de lo que haya.' },
   { id: 'primo', likes: ['chorizo', 'provoleta'], point: null, asks: ['¡Yo quiero chorizo! Sin nada verde.', 'Quiero el chorizo más grande. Lo vi primero.'], any: '¿Eso qué es? Bueno, dame.' },
   { id: 'abuela', likes: ['molleja', 'morcilla', 'provoleta'], point: null, asks: ['Algo blandito, mi amor. Que no haya que pelearlo.', 'Una cosita suave para mí. Los dientes no son los de antes, ni los míos.'], any: 'Cualquier cosita, mi amor. Pero blandita.' },
@@ -37,6 +38,7 @@ const SAY: Record<CharacterId, [bad: string[], fine: string[], great: string[]]>
   caro: [['Pedí jugoso, me trajiste un misterio.', 'Bueno. Hay ensalada, ¿no?'], ['Bastante bien, che. Bastante.', 'Le erraste por un cachito, pero safa.'], ['Es exactamente lo que pedí. No sabía que se podía.', 'Jugoso, pero no crudo. ¡Lo entendiste!']],
   vieja: [['¿Esto lo viste antes de servirlo?', 'Lo pongo un ratito en el microondas y listo.'], ['Está bien, hijo. Te salió bien.', 'Rico. ¿Vos comiste algo?'], ['Mirá qué lindo te quedó. Estoy orgullosa.', 'Como me gusta a mí. Vení, dame un beso.']],
   pancho: [['...'], ['...'], ['...']],
+  suegro: [['Mm. Interesante.', 'Se come. No pregunto más.'], ['Correcto. Muy correcto.', 'Está bien. Para ser la primera vez, está bien.'], ['Esto, en mi casa, no sale así. Te lo reconozco.', 'Bueno. Bueno, bueno. Vas a tener que venir a casa.']],
 };
 const WORD: Record<Point, [string, string]> = { crudo: ['crudo', 'cruda'], jugoso: ['jugoso', 'jugosa'], punto: ['a punto', 'a punto'], cocido: ['cocido', 'cocida'], seco: ['seco', 'seca'] };
 const SCALE: Point[] = ['crudo', 'jugoso', 'punto', 'cocido', 'seco'];
@@ -69,10 +71,10 @@ export class Service {
   private k = 0; private speed = 0; private roll = new Spring(60, 0.5); private pitch = new Spring(60, 0.5); private t = 0; private at = new THREE.Vector3(T0.x, T0.y, T0.z); private yaw = 0; private slide = new Map<Cut, { x: number; z: number; vx: number; vz: number; y: number; gone: number }>();
   private queue: Guest[]; private i = -1; private wait = 0.6; private opts: Portion[] = []; private slices: THREE.Mesh[] = []; private mat: THREE.Material | null = null; private left: Portion[]; private rng: Rng; private pop: { m: THREE.Object3D; t: number }[] = [];
   walk = false; done = false; private tried = false;
-  constructor(private v: View, private hud: Hud, private rig: CameraRig, readonly board: Cut[], private audio: AudioEngine | null, seed: number) {
+  constructor(private v: View, private hud: Hud, private rig: CameraRig, readonly board: Cut[], private audio: AudioEngine | null, seed: number, here: readonly CharacterId[] = GUESTS.map((g) => g.id)) {
     this.rng = new Rng(seed * 17 + board.length); this.left = portionsOf(board); const kinds = new Set(this.left.map((p) => p.kind));
     // five of the seven ask out loud; whoever likes what is on the board goes first, so choices exist
-    this.queue = [...GUESTS].map((q) => ({ q, r: this.rng.next() + (q.likes.some((l) => kinds.has(l)) ? 0 : 1) })).sort((a, b) => a.r - b.r).slice(0, 5).map((o) => o.q).sort((a, b) => GUESTS.indexOf(a) - GUESTS.indexOf(b));
+    this.queue = GUESTS.filter((q) => here.includes(q.id)).map((q) => ({ q, r: this.rng.next() + (q.likes.some((l) => kinds.has(l)) ? 0 : 1) })).sort((a, b) => a.r - b.r).slice(0, 5).map((o) => o.q).sort((a, b) => GUESTS.indexOf(a) - GUESTS.indexOf(b));
     for (const c of board) this.slide.set(c, { x: c.pose.x - T0.x, z: c.pose.z - T0.z, vx: 0, vz: 0, y: 0, gone: 0 });
     for (const c of board) this.came.set(c, [c.sx.x - c.pose.x, c.sz.x - c.pose.z]);
     rig.shot = 'camino'; hud.hint('Agarraste la tabla. Probá quieto: mové el mouse y mirá la burbuja. Después mantené apretado (o W) para caminar, y tenela pareja.');

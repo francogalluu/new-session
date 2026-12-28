@@ -1,5 +1,6 @@
 /** Conversation with Don Cacho as a pure state machine: say something, offer choices, return effects for the 3D side to act out. */
-import type { CutKind, CutSpec } from '../shared/cuts';
+import { makeSpec, type CutKind, type CutSpec } from '../shared/cuts';
+import { datoOf, type Dato } from './dato';
 import { Rng } from '../shared/rng';
 import { Basket } from './basket';
 import { GESTURES, GOSSIP, SAY, type Tag } from './lines';
@@ -24,11 +25,13 @@ export class ShopCore {
   readonly said = new Set<string>(); readonly log: Said[] = [];
   private r: Rng; private nextId: number; private gossip: number[]; private gesture = 0;
   /** What is on the scale waiting for a yes or a no. */
-  pending: Offer[] = []; node: 'cerrado' | 'raiz' | 'corte' | 'kilos' | 'grosor' | 'unidades' | 'pieza' | 'recomienda' | 'fiado' | 'salida' = 'cerrado';
+  pending: Offer[] = []; node: 'cerrado' | 'regateo' | 'raiz' | 'corte' | 'kilos' | 'grosor' | 'unidades' | 'pieza' | 'recomienda' | 'fiado' | 'salida' = 'cerrado';
   private kind: CutKind = 'tira'; private kg = 1; private shown = new Set<number>(); fiadoAsked = false; warned = false; done = false;
   readonly fiadoLimit: number; readonly usualKg: number;
 
-  constructor(readonly seed: number, readonly mem: ShopMemory = NO_MEMORY, budget = 95000, guests = 8) {
+  readonly dato: Dato | null; private chats = 0; private haggled = false; private rude = false;
+  constructor(readonly seed: number, readonly mem: ShopMemory = NO_MEMORY, budget = 95000, guests = 8, table?: string) {
+    this.dato = datoOf(table);
     this.r = new Rng(seed * 101 + 3); this.prices = makePrices(seed); this.stock = makeStock(seed); this.nextId = this.stock.length + 1;
     this.basket = new Basket(Math.max(0, Math.round(budget - mem.debt)), this.prices); this.list = makeList(seed); this.guests = company(guests);
     this.gossip = GOSSIP.map((_, i) => i); for (let i = this.gossip.length - 1; i > 0; i--) { const j = this.r.int(i + 1); [this.gossip[i], this.gossip[j]] = [this.gossip[j]!, this.gossip[i]!]; }
@@ -48,6 +51,7 @@ export class ShopCore {
   greet(): Said[] {
     const m = this.mem, out: Said[] = [this.line(m.visits ? 'saludo_vuelta' : 'saludo')];
     if (m.debt > 0) out.push(this.line('deuda', { plata: pesos(m.debt) })); else if (m.forgot.length) out.push(this.line('olvido_previo', { cosa: m.forgot[0] === 'fuego' ? 'leña' : m.forgot[0]! })); else if (m.last.length) out.push(this.line('recuerdo', { corte: CUTS[m.last[0]!].one }));
+    if (this.dato) out.push(this.push({ who: 'Don Cacho', text: this.dato.say }));
     if (m.visits && (m.fame ?? 0) >= 45) out.push(this.line('fama_alta')); else if (m.visits > 1 && m.fame !== undefined && m.fame < 10) out.push(this.line('fama_baja'));
     return out;
   }
@@ -61,7 +65,7 @@ export class ShopCore {
     switch (this.node) {
       case 'raiz': return [
         C('corte', 'Quiero que me cortes algo', 'Por kilo y a tu gusto'), C('siempre', 'Dame lo de siempre', 'Carne, fuego, sal y pan en un minuto'), C('recomienda', '¿Qué me recomendás?'),
-        C('cuenta', '¿Cuánto llevo para todos?'), ...(this.fiadoAsked ? [] : [C('fiado', '¿Me fiás?')]), C('chisme', '¿Qué se cuenta en el barrio?'), C('cerrar', 'Sigo mirando')];
+        C('cuenta', '¿Cuánto llevo para todos?'), ...(this.dato ? [C('dato', '¿Algún dato para el domingo?')] : []), ...(this.haggled ? [] : [C('precio', '¿Me hacés precio?', 'Según cómo se lo pidas')]), ...(this.fiadoAsked ? [] : [C('fiado', '¿Me fiás?')]), C('chisme', '¿Qué se cuenta en el barrio?'), C('cerrar', 'Sigo mirando')];
       case 'corte': return [...(['tira', 'vacio', 'bife', 'matambre', 'chorizo', 'morcilla', 'molleja'] as CutKind[]).map((k) => C('k:' + k, CUTS[k].name, `${pesos(this.prices.cut[k])} el kilo`)), C('volver', 'Mejor no')];
       case 'kilos': { const o = this.kind === 'vacio' ? [1, 1.5, 2, 2.5] : [0.75, 1, 1.5, 2]; return [...o.map((x) => C('kg:' + x, x === 0.75 ? 'Tres cuartos' : x === 1 ? 'Un kilo' : x === 1.5 ? 'Kilo y medio' : x === 2 ? 'Dos kilos' : 'Dos kilos y medio', 'unos ' + pesos(this.prices.cut[this.kind] * x))), C('volver', 'Otro corte')]; }
       case 'grosor': return [C('g:fino', this.kind === 'tira' ? 'Finita, banderita' : 'Más bien finito', 'Se hace volando'), C('g:medio', 'Dos dedos', 'Lo clásico'), C('g:grueso', 'Tres dedos', 'Lento y jugoso')];
@@ -69,6 +73,7 @@ export class ShopCore {
       case 'pieza': { const t = this.pending.reduce((s, o) => s + b.priceOf(o.spec), 0), big = !CUTS[this.pending[0]!.spec.kind].unit, f = fem(this.pending[0]!.spec); return [C('si', (f ? 'La' : 'Lo') + (this.pending.length > 1 ? 's' : '') + ' llevo', pesos(t)), ...(big && this.pending.some((o) => canTrim(o.spec)) ? [C('grasa', 'Sacale un poco de grasa')] : []), ...(big ? [C('otro', f ? 'Mostrame otra' : 'Mostrame otro')] : []), C('no', 'No, dejá')]; }
       case 'recomienda': return [C('ese', this.pending[0] && fem(this.pending[0].spec) ? 'Dale, esa' : 'Dale, ese'), C('ayer', '¿No será de ayer?'), C('volver', 'Dejá, veo yo')];
       case 'salida': return [C('irse', 'Me voy igual'), C('quedarse', 'Uy, cierto. Me quedo')];
+      case 'regateo': return [C('r:cliente', 'Soy cliente de toda la vida'), C('r:familia', 'El domingo que viene te traigo a la familia'), C('r:caro', 'Está todo carísimo, Cacho')];
       default: return [];
     }
   }
@@ -98,9 +103,15 @@ export class ShopCore {
       case 'ayer': { const o = this.pending[0]!; this.shown.add(o.id); if (!isOld(o.spec)) { S('honesto'); this.node = 'pieza'; break; } S('pescado'); const n = this.stock.filter((q) => q.spec.kind === o.spec.kind && !isOld(q.spec) && !b.pieces.includes(q)).sort((x, y) => y.spec.freshness - x.spec.freshness)[0]; fx.push({ t: 'devolver', offers: [o] }); if (n) { show([n]); fx.push({ t: 'mostrar', offer: n }); } else { this.pending = []; this.node = 'raiz'; } break; }
       case 'cuenta': { const c = calculate(this.guests, b.meatKg), n = this.guests.grandes + this.guests.chicos; if (b.meatKg > c.kg * 1.4 && this.has('mucho')) S('mucho', { kg: kilos(b.meatKg) }); else if (b.meatKg > 0 && b.meatKg < c.kg * 0.6 && this.has('poco')) S('poco', { kg: kilos(b.meatKg), n: String(n) }); else S('cuenta', { n: String(n), kg: `${c.kg.toFixed(1).replace('.', ',')} kilos` }); break; }
       case 'fiado': this.fiadoAsked = true; if (this.fiadoLimit > 0) { b.credit = this.fiadoLimit; S('fiado_si', { plata: pesos(this.fiadoLimit) }); } else S('fiado_no'); break;
-      case 'chisme': said.push(...this.nextGossip()); break;
+      case 'chisme': this.chats++; said.push(...this.nextGossip()); break;
+      case 'dato': said.push(this.push({ who: 'Don Cacho', text: this.dato?.again ?? 'Dato no tengo. Tengo carne.' })); break;
+      case 'precio': this.haggled = true; this.node = 'regateo'; said.push(this.push({ who: 'Don Cacho', text: '¿Precio? A ver, convenceme. Tenés una sola bala.' })); break;
+      case 'r': { this.node = 'raiz'; const P = (t: string) => said.push(this.push({ who: 'Don Cacho', text: t }));
+        if (arg === 'cliente') { if (this.mem.visits >= 2) { b.discount = 0.92; P('Eso es verdad. Para vos, ocho por ciento menos en la carne. No le digas a nadie.'); } else P('¿Toda la vida? Viniste una vez y preguntaste dónde estaba la sal. No, querido.'); }
+        else if (arg === 'familia') { b.discount = 0.95; P('Si me traés a tu viejo, cinco por ciento. Si traés a tu suegro, diez. Pero no lo vas a traer. Cinco.'); }
+        else { this.rude = true; P('¿Carísimo? Andá al súper, a ver qué te dan. (Te mira feo. Anota algo en el cuaderno.)'); } break; }
       case 'siempre': { const u: Usual = usualOrder(b, this.stock, this.usualKg); if (!u.offers.length && !u.goods.length) { S('siempre_nada'); break; } S('siempre'); if (b.addAll(u.offers) === 'ok') for (const g of u.goods) b.addGood(g); fx.push({ t: 'embolsar', offers: u.offers, goods: u.goods }); S('siempre_listo'); break; }
-      case 'irse': this.done = true; said.push(this.goodbye()); fx.push({ t: 'cerrar' }); break;
+      case 'irse': this.done = true; said.push(...this.giveYapa(), this.goodbye()); fx.push({ t: 'cerrar' }); break;
       case 'quedarse': this.node = 'cerrado'; fx.push({ t: 'cerrar' }); break;
     }
     return { said, fx };
@@ -127,7 +138,12 @@ export class ShopCore {
   /** First try at the door: if something basic is missing Cacho shouts it once. True = you may go. */
   tryLeave(): { ok: boolean; said: Said[] } {
     const m = missing(this.basket); if (m.length && !this.warned) { this.warned = true; this.node = 'salida'; return { ok: false, said: [this.line(m[0] === 'carne' ? 'falta_carne' : m[0] === 'fuego' ? 'falta_fuego' : m[0] === 'sal' ? 'falta_sal' : 'falta_pan')] }; }
-    if (m.length) { this.node = 'salida'; return { ok: false, said: [] }; } this.done = true; return { ok: true, said: [this.goodbye()] };
+    if (m.length) { this.node = 'salida'; return { ok: false, said: [] }; } this.done = true; return { ok: true, said: [...this.giveYapa(), this.goodbye()] };
+  }
+  /** If you chatted with him, or filled the bags, and did not call him a thief: one chorizo for the cook. */
+  private giveYapa(): Said[] {
+    const b = this.basket; if (this.rude || b.yapa || b.empty || !(this.chats > 0 || b.spent >= b.budget * 0.7)) return [];
+    b.yapa = { id: this.nextId++, spec: makeSpec('chorizo', new Rng(this.seed * 7 + 5)) }; return [this.push({ who: 'Don Cacho', text: 'Tomá, la yapa: un chorizo para el que cocina. Ese no lo convidás.' })];
   }
   goodbye(): Said { const b = this.basket; return b.empty ? this.line('chau_nada') : b.fiado > 0 ? this.line('chau_fiado', { plata: pesos(b.fiado) }) : b.left > 0 && b.left < 2500 ? this.line('chau_justo', { plata: pesos(b.left) }) : this.line('chau'); }
   purchase(): Purchase { return this.basket.purchase(); }

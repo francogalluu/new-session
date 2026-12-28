@@ -33,7 +33,8 @@ export class DialogueDirector {
   private silence = 0; private need: Record<0 | 1 | 2 | 3, number> = { 3: 0, 2: 1, 1: 3, 0: 3 };
   private follow: string | null = null; private lastWho: CharacterId | null = null;
 
-  constructor(seed: number) { this.rng = new Rng(seed ^ 0x5a17); }
+  /** `here`: who came to this table; `table`: its level id. Nobody absent speaks or is answered for. */
+  constructor(seed: number, private here: ReadonlySet<CharacterId> = new Set(CAST), private table = 'familia') { this.rng = new Rng(seed ^ 0x5a17); }
 
   /** -3 (fed up) .. +3 (delighted). */
   mood(who: CharacterId): number { return this._mood[who]; }
@@ -125,7 +126,7 @@ export class DialogueDirector {
   }
 
   private usable(l: Line, f: Facts): boolean {
-    return !this.said.has(l.id) && (!l.needs || this.said.has(l.needs)) && (!l.not || !this.said.has(l.not)) && (!l.when || l.when(f)) && !(l.replies && f.flareT > 0);
+    return this.here.has(l.who) && (!l.table || l.table.includes(this.table)) && !this.said.has(l.id) && (!l.needs || this.said.has(l.needs)) && (!l.not || !this.said.has(l.not)) && (!l.when || l.when(f)) && !(l.replies && f.flareT > 0);
   }
 
   private choose(f: Facts, minPrio: number): { tr: TriggerDef; line: Line } | null {
@@ -156,7 +157,7 @@ export class DialogueDirector {
     }
     if (l.mood) this.bump(l.who, l.mood);
     const ms = readMs(l.text) + (l.replies ? 5500 : 0);
-    this.cur = l; this.curPrio = prio; this.left = ms / 1000; this.spoke = 0; this.silence = 0; this.lastWho = l.who; this.follow = l.then ?? null;
+    this.cur = l; this.curPrio = prio; this.left = ms / 1000; this.spoke = 0; this.silence = 0; this.lastWho = l.who; this.follow = l.then && this.here.has(LINE_BY_ID.get(l.then)?.who ?? 'pancho') ? l.then : null;
     for (const k of [0, 1, 2, 3] as const) this.need[k] = this.rng.range(REST[k][0], REST[k][1]);
     const out: SayLine = { id: l.id, character: l.who, who: NAMES[l.who], text: l.text, ms };
     if (l.replies) out.replies = l.replies.map((r, i) => ({ id: `${l.id}#${i}`, label: r.label }));

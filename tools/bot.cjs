@@ -24,7 +24,7 @@ const { open } = require('./captura.cjs');
   for (let i = 0; i < 60 && (await p.evaluate(() => window.asador.snapshot().bed.massTotal)) < 4; i++) await run(2); await look('brasas'); await shot('brasas');
   const rake = async () => { await p.keyboard.press('2'); await run(0.8); for (const z of [-0.12, 0.0, 0.12]) { await p.mouse.move(...clip(await at(-0.85, 0.82, z))); await run(0.3); await p.mouse.down(); for (const x of [-0.6, -0.4, -0.2, 0, 0.2]) { await p.mouse.move(...clip(await at(x, 0.82, z))); await run(0.25); } await p.mouse.up(); await run(0.1); } }; for (let i = 0; i < 5 && (await st()).bed < 2.6; i++) await rake(); await shot('arrastradas'); log('fuego listo a los', real.toFixed(0), 's');
   // big things first, small ones when the first side is done
-  const SPOT = { vacio: [0.02, -0.12], tira: [0.02, 0.10], matambre: [0.1, 0.1], chorizo: [0.40, 0.05], morcilla: [0.36, 0.2], molleja: [-0.3, 0.2], provoleta: [0.45, -0.2] }, LATE = { chorizo: 60, morcilla: 110, molleja: 60, provoleta: 100 }, READY = { vacio: 56, tira: 60, matambre: 64, chorizo: 72, morcilla: 58, molleja: 72 };
+  const SPOT = { vacio: [0.02, -0.12], bife: [-0.22, 0.12], tira: [0.02, 0.10], matambre: [0.1, 0.1], chorizo: [0.40, 0.05], morcilla: [0.36, 0.2], molleja: [-0.3, 0.2], provoleta: [0.45, -0.2] }, LATE = { chorizo: 60, morcilla: 110, molleja: 60, provoleta: 100 }, READY = { vacio: 56, bife: 56, tira: 60, matambre: 64, chorizo: 72, morcilla: 58, molleja: 72 };
   const start = real; let n = 0, miss = 0, chori = false;
   for (let i = 0; i < 400 && real - start < 520; i++) {
     s = await st(); if (s.cuts.every((c) => c.place === 'tabla' && c.cooked)) break; let did = false;

@@ -84,7 +84,10 @@ export class People {
   /** Dress a guest in a scanned avatar; the sculpted body stays as the rig and for what the hand holds. */
   async wear(id: PersonId, url: string): Promise<void> {
     const rig = this.rigs.find((r) => r.L.c.id === id); if (!rig) return; const [a, clips] = await Promise.all([Avatar.load(url, rig.L), Clips.load()]); a.move(clips, REPERTOIRE[id]!, rig.L.c.hair.seed);
-    for (const m of a.mesh) this.root.add(m); rig.hidden = true; rig.keep = [B.prop, B.fork]; this.avatars.push({ rig, a }); a.drive(rig);
+    for (const m of a.mesh) { this.root.add(m); m.visible = !this.gone.has(id); } rig.hidden = true; rig.keep = [B.prop, B.fork]; this.avatars.push({ rig, a }); a.drive(rig);
   }
+  private gone = new Set<string>();
+  /** Only these sit at the table today; the others' bodies, avatars and what they hold vanish. */
+  only(ids: readonly string[]): void { this.gone = new Set(this.rigs.map((r) => r.L.c.id).filter((id) => !ids.includes(id))); for (const r of this.rigs) r.away = this.gone.has(r.L.c.id); for (const v of this.avatars) for (const m of v.a.mesh) m.visible = !this.gone.has(v.rig.L.c.id); }
   dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const v of this.avatars) for (const m of v.a.mesh) m.geometry.dispose(); for (const k of MATS) this.mats[k].dispose(); this.skeleton.dispose(); this.root.removeFromParent(); }
 }

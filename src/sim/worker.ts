@@ -11,7 +11,7 @@ let world: SimWorld | null = null;
 
 scope.onmessage = (e: MessageEvent<ToWorker | RecycleMsg>) => {
   const m = e.data;
-  if (m.t === 'init') { world = new SimWorld(m.seed, m.preset ?? 'inicio', { pieces: m.pieces, fuel: m.fuel, lit: m.lit }); post({ t: 'ready' }); return; }
+  if (m.t === 'init') { world = new SimWorld(m.seed, m.preset ?? 'inicio', { pieces: m.pieces, fuel: m.fuel, lit: m.lit, ready: m.ready }); post({ t: 'ready' }); return; }
   if (!world) return;
   if (m.t === 'recycle') { world.recycle(m.snap); return; }
   world.handle(m);

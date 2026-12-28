@@ -42,7 +42,7 @@ export class View {
     await p(0.05); v.noise = makeNoise(); await p(0.2);
     v.light = new EmberLight(); v.mats = new Materials(renderer, v.noise, v.light, o.quality === 'alta'); await p(0.35);
     v.environment(); await p(0.42);
-    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); v.scene.add(v.hands.root); await p(0.55);
+    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); await v.hands.load(import.meta.env.BASE_URL); v.scene.add(v.hands.root); await p(0.55);
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
     v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); await wearAvatars(v.people); }
     v.surroundings(); if (!new URLSearchParams(location.search).has('sinhdri')) await v.photoLight().catch((e) => console.warn('hdri', e));
@@ -97,9 +97,12 @@ export class View {
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.post.haze.value = Math.min(1, (s.bed.massUnderGrill + 0.35 * s.bed.massTotal) / 3 + 0.5 * s.bed.flame); this.yard.setFire(s.fire); this.embers.update(s.embers, s.emberCount); const heat = s.flares.reduce((a, f) => a + f.s, 0); for (const m of s.meats) this.meats.get(m.id)?.update(m, heat); }
+  private cast: readonly string[] | null = null;
+  /** Who is at the table for this run. */
+  only(cast: readonly string[]): void { this.cast = cast; this.people?.only(cast); }
   render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.yard.pile?.update(dt); this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5, Math.min(1, this.yard.hearths.reduce((m, h) => m + h.level * h.size, 0) * 0.5)), s.flares, t); /* burning logs light the corner too */ this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
 }
 
 /** Scanned avatars over the sculpted guests (docs/ASSETS.md); a guest whose file fails keeps the sculpted body. */
 export async function wearAvatars(pe: People): Promise<void> { await Promise.all(AVATARS.map((id) => pe.wear(id, `${import.meta.env.BASE_URL}models/people/${id}.glb`).catch((e) => console.error('avatar', id, e)))); }
-const AVATARS = ['vieja', 'viejo', 'ruben', 'abuela', 'tincho', 'caro', 'primo'] as const;
+const AVATARS = ['vieja', 'viejo', 'ruben', 'abuela', 'tincho', 'caro', 'primo', 'suegro'] as const;

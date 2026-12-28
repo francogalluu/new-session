@@ -562,5 +562,78 @@ add('final.mal',
 );
 ans(['pancho-silencio', '(Silencio. Pasa un auto.)']);
 
+/* ================================================================== each table its own (career level ids in `table`) */
+const S = { table: ['suegro'] } as const, PB = { table: ['pibes'] } as const, AB = { table: ['abuela'] } as const, TR = { table: ['treinta'] } as const;
+add('previa.inicio',
+  ['suegro-en-casa-carbon', 'En casa uso carbón. Pero bueno, cada casa es un mundo.', S],
+  ['suegro-cuadro', '¿Y vos de qué cuadro sos?', { ...S, replies: [{ label: 'Del mismo que usted', mood: 1, then: 'suegro-no-sabes-cual' }, { label: 'De ninguno', mood: -1, then: 'suegro-de-ninguno' }] }],
+  ['caro-papa-no-empieces', 'Papá, no empieces con el fuego. Dejalo.', { ...S, then: 'suegro-no-dije-nada' }],
+  ['tincho-el-fuego-te-lo-debo', 'El fuego te lo regalé. El hielo te lo debo.', PB],
+  ['caro-gritan-gol', '¿Escuchaste? Gritaron. No sé de quién, pero gritaron.', PB],
+  ['abuela-a-mi-edad', 'A mi edad uno no espera el asado. El asado lo espera a uno.', AB],
+  ['ruben-mis-brasas', 'Fijate esas brasas. Parejitas. Eso es oficio, querido.', AB],
+  ['ruben-treinta-sillas', 'Conté treinta sillas y diecinueve platos. Alguien come parado.', TR],
+  ['vieja-treinta-ensaladas', 'Traje ensalada para treinta. No se va a comer, pero está.', TR],
+);
+ans(
+  ['suegro-no-sabes-cual', 'No sabés cuál es el mío. Pero me gusta la actitud.', S],
+  ['suegro-de-ninguno', 'De ninguno. Mm. Bueno, ya habrá tiempo.', S],
+  ['suegro-no-dije-nada', 'No dije nada. Miro, nomás. Mirar es gratis.', S],
+);
+add('previa.brasas',
+  ['suegro-primera-brasa', 'El fuego se ve en la primera brasa. Te lo digo por si te sirve.', S],
+);
+add('previa.espera',
+  ['suegro-y-la-carne', 'Hay brasa. ¿La carne la estás esperando o te está esperando?', S],
+);
+add('poner',
+  ['suegro-del-lado-del-hueso', 'Del lado del hueso primero. Ah, lo hiciste. Bien.', S],
+);
+add('vuelta.muchas',
+  ['suegro-panqueque', 'La carne se da vuelta una vez. Una. Como las decisiones.', S],
+);
+add('vuelta.linda',
+  ['suegro-esa-costra', 'Esa costra. Mm. Esa costra está bien.', { ...S, mood: 1 }],
+);
+add('llama.nueva',
+  ['suegro-fuego-no-llama', 'Con fuego se cocina. Con llama se quema. No es lo mismo.', S],
+);
+add('sal.mucha',
+  ['suegro-presion', 'Con esa sal me subís la presión. Y ya la tengo alta por otros motivos.', S],
+);
+add('espera',
+  ['suegro-ni-se-mueve', 'No hacer nada también es una técnica. No es la mía, pero es una técnica.', S],
+);
+add('charla',
+  ['suegro-la-caro-de-chica', 'La Caro de chica quería ser veterinaria. Por eso el perro le cae bien. A vos todavía no sé.', S],
+  ['caro-papa-es-bueno', 'Papá es bueno, eh. Lo que pasa es que sonríe por dentro.', S],
+  ['suegro-en-mi-epoca', 'En mi época el novio traía el vino. Veo que trajo el fuego. Bueno.', S],
+  ['vieja-hector-quiere-pan', 'Héctor, ¿un pancito? Mi hijo lo hace todo, pero el pan lo compro yo.', S],
+  ['tincho-chori-mio', 'Yo los choris los cuido. Los cuido de cerca. Muy de cerca.', PB],
+  ['ruben-con-los-pibes', 'Cuando yo tenía su edad hacía asados para cuarenta. Bueno, para doce. Bueno, para mí.', PB],
+  ['abuela-cuando-me-case', 'Cuando me casé, tu abuelo hizo un asado para doscientos. Llovió. Comimos igual.', AB],
+  ['abuela-pastillas', 'Me tomé las pastillas para poder comer molleja. Que valga la pena.', AB],
+  ['tincho-quien-es-ese', '¿Quién es el de la camisa naranja? Dice que es primo. ¿Primo de quién?', TR],
+  ['abuela-va-a-llover', 'Yo dije que iba a llover. Nadie me escucha, pero lo dije.', TR],
+);
+add('hambre',
+  ['caro-papa-tiene-hambre', 'Papá no lo dice, pero tiene hambre. Se le nota en el bigote. No tiene bigote, pero se le nota.', S],
+  ['tincho-los-de-adentro', 'Los de adentro preguntan si falta. Les dije que sí. No les dije cuánto.', PB],
+  ['abuela-ya-son-las', '¿Qué hora es? No me digas. Ya sé que es tarde.', AB],
+);
+add('punto.justo',
+  ['suegro-sacala-ya', 'Ahora. No dentro de un rato: ahora.', S],
+);
+add('final.bien',
+  ['suegro-te-paso-a-buscar', 'El domingo que viene te paso a buscar. Lo hacemos en casa. Vos prendés.', S],
+  ['caro-te-lo-dije', 'Te lo dije, papá. Te lo dije.', S],
+  ['tincho-los-de-adentro-salen', 'Salieron todos los de adentro. Ni el partido les importa ya.', PB],
+  ['abuela-feliz-cumple', 'Ochenta y ocho, y este es de los tres mejores. No te digo cuál puesto.', AB],
+);
+add('final.mal',
+  ['suegro-hablamos-en-casa', 'Bueno. Esto lo hablamos en casa. Con la Caro.', S],
+  ['abuela-igual-te-quiero', 'Igual te quiero, mi amor. El asado es lo de menos. Mentira, pero te quiero.', AB],
+);
+
 export const LINES: readonly Line[] = L;
 export const LINE_BY_ID: ReadonlyMap<string, Line> = new Map(L.map((l) => [l.id, l]));

@@ -5,17 +5,21 @@ import type { Hud } from '../ui/hud';
 import type { AudioEngine } from '../audio/engine';
 import type { CameraRig } from './rig';
 import { FIREBOX, GRILL } from '../config/layout';
-import { INFO, cap, lo, the } from './cuts';
+import { INFO, cap, isReady, lo, the } from './cuts';
 import type { Cut } from './piece';
 import { NAMES, type CharacterId } from './dialogue/types';
 import { clamp, Rng } from '../shared/rng';
 
-export type EventKind = 'rueda' | 'humo' | 'manoteo' | 'pelota' | 'llovizna';
+export type EventKind = 'rueda' | 'humo' | 'manoteo' | 'pelota' | 'llovizna' | 'suegro' | 'abuela';
 /** What an event may touch. The game owns the pieces; events only ask. */
 export interface Stage {
   view: View; hud: Hud; rig: CameraRig; audio: AudioEngine | null; cuts: Cut[]; held: Cut | null; grillY: number; tableView: boolean;
   lose(c: Cut, who: 'pancho' | 'tincho'): void; nudge(c: Cut): void; note(t: string): void; rain(k: number): void;
+  /** A flare-up is burning right now. */
+  flaring: boolean;
 }
+/** What the table brings: its own trouble first, then the rest, and who is there to say things. */
+export interface Bill { first: EventKind; kinds: readonly EventKind[]; cast: readonly CharacterId[] }
 interface Pace { first: number; gap: [number, number]; kinds: EventKind[] }
 const PACE: Record<'facil' | 'normal' | 'dificil', Pace> = {
   facil: { first: 150, gap: [130, 190], kinds: ['humo', 'pelota'] }, normal: { first: 95, gap: [70, 115], kinds: ['humo', 'pelota', 'rueda', 'manoteo', 'llovizna'] }, dificil: { first: 60, gap: [42, 75], kinds: ['humo', 'pelota', 'rueda', 'manoteo', 'llovizna'] },
@@ -29,7 +33,10 @@ const BALL_R = 0.105;
 export class EventDirector {
   active: EventKind | null = null; private t = 0; private next: number; private rng: Rng; private last: EventKind | null = null; private losses = 0; private target: Cut | null = null; private phase = 0; private lastLost = false;
   private ball: THREE.Mesh; private p = new THREE.Vector3(); private v = new THREE.Vector3(); private hits = 0; private puffT = 0; readonly log: EventKind[] = [];
-  constructor(seed: number, private level: keyof typeof PACE, view: View) {
+  /** Points the table's own trouble left on the verdict: Don Héctor watching, the abuela's picada. Small, so nothing is lost or won on it alone. */
+  bonus = 0; readonly said: string[] = []; private flipping = new Set<Cut>(); private sins = 0; private onTable = 0; private bill: Bill; /** tries at the table's own trouble that found no moment for it: after a few the others may come */ private waited = 0;
+  constructor(seed: number, private level: keyof typeof PACE, view: View, bill?: Bill) {
+    this.bill = bill ?? { first: 'pelota', kinds: PACE[level].kinds, cast: ['vieja', 'viejo', 'ruben', 'abuela', 'tincho', 'caro', 'primo', 'pancho'] };
     this.rng = new Rng(seed * 101 + 13); this.next = PACE[level].first + this.rng.next() * 20;
     const old = view.scene.getObjectByName('pelota') as THREE.Mesh | undefined; this.ball = old ?? makeBall(view); this.ball.visible = false; if (!old) view.scene.add(this.ball);
   }
@@ -37,19 +44,24 @@ export class EventDirector {
   update(dt: number, S: Stage, cooking: boolean, calm: boolean): void {
     if (this.active) { this.t += dt; this[this.active](dt, S); return; }
     if (!cooking) return; this.next -= dt; if (this.next > 0 || !calm || S.held) return;
-    const P = PACE[this.level], can = P.kinds.filter((k) => k !== this.last && this.possible(k, S) && !(this.lastLost && (k === 'rueda' || k === 'manoteo'))); if (!can.length) { this.next = 8; return; }
+    // the table's own trouble always comes first; after it, what this table can bring, gentler on the easy setting
+    this.waited += this.log.includes(this.bill.first) ? 0 : 1; const B = this.bill, firstDone = this.log.includes(B.first) || this.waited > 8, pool = firstDone ? B.kinds.filter((k) => this.level !== 'facil' || (k !== 'rueda' && k !== 'manoteo') || k === B.first) : [B.first];
+    const can = pool.filter((k) => (k !== this.last || pool.length === 1) && this.possible(k, S) && !(this.lastLost && (k === 'rueda' || k === 'manoteo'))); if (!can.length) { this.next = 8; return; }
     this.start(can[this.rng.int(can.length)]!, S);
   }
-  start(k: EventKind, S: Stage): void { this.active = k; this.last = k; this.t = 0; this.phase = 0; this.hits = 0; this.puffT = 0; this.log.push(k); this.lastLost = false; if (k === 'rueda') this.beginRoll(S); else if (k === 'manoteo') this.beginGrab(S); else if (k === 'pelota') this.beginBall(S); else if (k === 'llovizna') this.beginRain(S); else this.beginSmoke(S); }
+  start(k: EventKind, S: Stage): void { this.active = k; this.last = k; this.t = 0; this.phase = 0; this.hits = 0; this.puffT = 0; this.log.push(k); this.lastLost = false; if (k === 'rueda') this.beginRoll(S); else if (k === 'manoteo') this.beginGrab(S); else if (k === 'pelota') this.beginBall(S); else if (k === 'llovizna') this.beginRain(S); else if (k === 'suegro') this.beginWatch(S); else if (k === 'abuela') this.beginPicada(S); else this.beginSmoke(S); }
   /** Ends whatever is running, from outside (the meal is served). */
   stop(): void { if (this.active) this.end(); }
   private end(): void { this.active = null; this.target = null; this.ball.visible = false; const [a, b] = PACE[this.level].gap; this.next = a + (b - a) * this.rng.next(); }
   private possible(k: EventKind, S: Stage): boolean {
+    if (k === 'suegro') return S.cuts.some((c) => c.pose.place === 'parrilla') && !S.flaring;
+    if (k === 'abuela') return S.cuts.some((c) => c.pose.place === 'parrilla' && (isReady(c.kind, c.stats) || c.grilled > 70)) && !S.cuts.some((c) => c.pose.place !== 'parrilla' && c.grilled === 0);   // once everything has been on the fire
+    if (k === 'pelota' && !this.bill.cast.includes('primo')) return false;
     if (this.losses >= 2 && (k === 'rueda' || k === 'manoteo')) return false; if (k === 'rueda') return !S.tableView && this.rollers(S).length > 0; if (k === 'manoteo') return this.tasty(S).length > 0 && S.cuts.length > 2; if (k === 'llovizna') return !this.log.includes('llovizna') && S.cuts.some((c) => c.pose.place === 'parrilla'); return !S.tableView;
   }
   private rollers(S: Stage): Cut[] { return S.cuts.filter((c) => c.pose.place === 'parrilla' && (c.kind === 'chorizo' || c.kind === 'morcilla') && c.flipT < 0 && c.grilled > 20 && S.cuts.length > 1 && Math.abs(Math.sin(c.pose.yaw)) < 0.6); }
   private tasty(S: Stage): Cut[] { return S.cuts.filter((c) => c.cooked && c.pose.place === 'tabla' && !INFO[c.kind].beef && c.kind !== 'provoleta'); }
-  private say(S: Stage, who: CharacterId, text: string): void { S.hud.say({ who: NAMES[who], text, interrupt: true }); }
+  private say(S: Stage, who: CharacterId, text: string): void { if (!this.bill.cast.includes(who)) return; this.said.push(text); S.hud.say({ who: NAMES[who], text, interrupt: true }); }
 
   // ---- a sausage starts to roll toward the edge
   private beginRoll(S: Stage): void { const l = this.rollers(S); this.target = l.reduce((a, c) => (c.sz.x > a.sz.x ? c : a)); S.note(`¡Se va rodando ${the(this.target.kind)}! Agarra${lo(this.target.kind)} con la pinza.`); }
@@ -78,6 +90,29 @@ export class EventDirector {
     const c = this.target!; if (c.pose.place !== 'tabla' || S.held === c) return this.end();
     if (S.tableView) { this.say(S, 'tincho', 'Estaba controlando la calidad. Pasó el control.'); return this.end(); }
     if (this.t > 8) { this.losses++; this.lastLost = true; S.lose(c, 'tincho'); this.end(); }
+  }
+  // ---- Don Héctor comes to the grill to watch: forty seconds in which a second turn or a flare-up costs, and keeping calm pays
+  private beginWatch(S: Stage): void {
+    this.sins = 0; this.flipping = new Set(S.cuts.filter((c) => c.flipT >= 0));
+    S.note('Don Héctor se acerca a mirar. Mientras esté al lado: a lo sumo una vuelta por pieza y ni una llamarada. Medio minuto, nada más.');
+    this.say(S, 'suegro', this.log.filter((k) => k === 'suegro').length > 1 ? 'Vuelvo un ratito. No me hagas caso.' : 'A ver, a ver. Seguí, como si yo no estuviera.');
+  }
+  private turned = new Map<Cut, number>();
+  private suegro(_dt: number, S: Stage): void {
+    if (this.phase === 0) { this.phase = 1; this.turned.clear(); }
+    for (const c of S.cuts) { if (c.flipT >= 0 && !this.flipping.has(c)) { this.flipping.add(c); const n = (this.turned.get(c) ?? 0) + 1; this.turned.set(c, n); if (n === 2) { this.sins++; this.say(S, 'suegro', this.sins > 1 ? 'Otra vez. La carne no es un panqueque, querido.' : 'Dos vueltas en un minuto. Mm.'); } } else if (c.flipT < 0) this.flipping.delete(c); }
+    if (S.flaring && this.phase === 1) { this.phase = 2; this.sins++; this.say(S, 'suegro', '¿Eso que se prendió era la grasa o era tu futuro?'); }
+    if (this.t > 32) { const ok = this.sins === 0; this.bonus += ok ? 0.3 : -0.2 * Math.min(2, this.sins); this.say(S, 'suegro', ok ? 'Bien. No le toqué nada y no hizo falta. Me vuelvo a la mesa.' : 'Bueno. Ya vamos a hablar en la mesa.'); this.end(); }
+  }
+  // ---- the abuela wants something to pick at: anything cooked on the board within a minute and a half
+  private beginPicada(S: Stage): void {
+    this.onTable = S.cuts.filter((c) => c.pose.place === 'tabla' && c.cooked && isReady(c.kind, c.stats)).length;
+    S.note('La abuela pide algo para picar. Pasá a la tabla algo que ya esté hecho en la parrilla. Tenés un minuto y medio.');
+    this.say(S, 'abuela', '¿Para picar no hay nada? Un chorizo, una morcilla, lo que sea. A mi edad se come de a poco y seguido.');
+  }
+  private abuela(_dt: number, S: Stage): void {
+    if (S.cuts.filter((c) => c.pose.place === 'tabla' && c.cooked && isReady(c.kind, c.stats)).length > this.onTable) { this.bonus += 0.25; this.say(S, 'abuela', '¡Eso! Dios te bendiga las manos. Seguí, seguí, que yo pico.'); return this.end(); }
+    if (this.t > 90) { this.bonus -= 0.2; this.say(S, 'abuela', 'Bueno. Me como un pancito. Duro, pero pancito.'); this.end(); }
   }
   // ---- the ball
   private beginBall(S: Stage): void {

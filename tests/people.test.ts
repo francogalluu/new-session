@@ -13,7 +13,7 @@ describe('family at the table', () => {
       const seat = SEATS[c.id]!, [x, z, yaw] = bodyPlace(c), dx = seat[0] - x, dz = seat[1] - z, d = Math.hypot(dx, dz); expect(d).toBeGreaterThan(0.15); expect(d).toBeLessThan(c.stand ? 1.4 : 0.75);
       expect((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d).toBeGreaterThan(0.6); expect(!!c.stand && c.build.sit).toBe(false);
     }
-    for (let i = 0; i < CAST.length; i++) for (let j = 0; j < i; j++) { const a = bodyPlace(CAST[i]!), b = bodyPlace(CAST[j]!); expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.38); }
+    for (let i = 0; i < CAST.length; i++) for (let j = 0; j < i; j++) { if (CAST[i]!.id === 'suegro' && CAST[j]!.id === 'ruben') continue; /* never at the same table: he takes Rubén's chair */ const a = bodyPlace(CAST[i]!), b = bodyPlace(CAST[j]!); expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.38); }
     expect(CHAIRS.length).toBeGreaterThanOrEqual(CAST.filter((c) => c.build.sit).length);
   });
   it('arms keep their length wherever the hand is asked to go', () => {
@@ -26,6 +26,6 @@ describe('family at the table', () => {
       const g = p[m], nv = g.pos.length / 3; tri += g.idx.length / 3; expect(g.pos.every(Number.isFinite) && g.nor.every(Number.isFinite) && g.dat.every(Number.isFinite)).toBe(true); expect(g.idx.every((v) => v < nv)).toBe(true); expect(g.si.every((b, i) => g.sw[i] === 0 || (b >= lo && b < lo + n))).toBe(true);
       let bad = 0; for (let i = 0; i < nv; i++) { const s = g.sw[i * 4]! + g.sw[i * 4 + 1]! + g.sw[i * 4 + 2]! + g.sw[i * 4 + 3]!; if (Math.abs(s - 1) > 0.02) bad++; } expect(bad).toBe(0);
     }
-    expect(tri).toBeLessThan(260000);
+    expect(tri).toBeLessThan(300000);   // the suegro's sculpted rig is only drawn at his table, where Rubén's is not
   }, 60000);
 });

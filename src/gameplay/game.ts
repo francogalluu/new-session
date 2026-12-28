@@ -8,7 +8,8 @@ import { keyOf, notches, shortcut } from '../ui/teclas';
 import { CameraRig } from './rig';
 import { Service } from './service';
 import { EventDirector, type Stage } from './events';
-import { NAMES, type CharacterId } from './dialogue/types';
+import { NAMES, readMs, type CharacterId } from './dialogue/types';
+import { showOf, type Show } from './tables';
 /** Display name back to the character, to tell the family at the table who is talking. */
 const WHO = Object.fromEntries(Object.entries(NAMES).map(([id, name]) => [name, id])) as Record<string, CharacterId>;
 import { DialogueDirector } from './dialogue/director';
@@ -35,11 +36,25 @@ export class Game {
   private grab = new THREE.Vector2(); private lastRake: THREE.Vector3 | null = null; private saltAcc = 0; /** The shaker's lid: -1 still on, 0..2 s the cook screws it back, 9 done for the day. */ private lidT = -1; /** Tongs: seconds swung too fast with a heavy piece, and how far the slipping has gone (1 warned, 2 dropped). */ private slipA = 0; private slips = 0; private picada: THREE.Object3D | null | undefined; private rainSent = 0; private blowAcc = 0; private handT = -1;
   private ray = new THREE.Raycaster(); private hit = new THREE.Vector3(); private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   time = 0; private realT = 0; private lastAct = 0; private flares = 0; private flaring = false; private acts: string[] = []; private hintKey = ''; private finalT = -1; private cutT = 0; private queueFlip: { c: Cut; t: number }[] = []; private off_ = new Map<Cut, number>(); private started = false;
-  constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[], private table: { target: 'jugoso' | 'punto' | 'cocido'; hurry: number; guests: number } = { target: 'punto', hurry: 1, guests: 6 }, private onVerdict: (v: Verdict) => Verdict = (v) => v) {
+  constructor(private v: View, private sim: SimClient, private hud: Hud, private seed: number, pieces: Piece[], private table: { target: 'jugoso' | 'punto' | 'cocido'; hurry: number; guests: number; id?: string } = { target: 'punto', hurry: 1, guests: 6 }, private onVerdict: (v: Verdict) => Verdict = (v) => v) {
     this.cuts = pieces.map((p) => new Cut(p)); layOut(this.cuts); this.order = [...this.cuts].sort((a, b) => a.base - b.base);
     this.last = this.cuts.reduce((a, c) => (c.spec.massKg > a.spec.massKg ? c : a)); for (const c of this.cuts) { c.view = v.meats.get(c.id)!; c.view.setCut(null); c.stats = sim.latest.meats.find((m) => m.id === c.id)!.stats; }
     hud.onLine = (l) => { const id = WHO[l.who]; if (id && id !== 'pancho') this.audio?.mumble(id, l.text); };
-    this.rig = new CameraRig(v.camera); this.dir = new DialogueDirector(seed); this.gh.set(this.grillH); this.hx.set(0.9); this.hy.set(1.1); this.hz.set(0.3);
+    this.rig = new CameraRig(v.camera); this.show = showOf(table.id ?? 'familia'); this.intro = [...this.show.intro]; this.dir = new DialogueDirector(seed, new Set(this.show.cast), table.id ?? 'familia'); v.only(this.show.cast); this.gh.set(this.grillH); this.hx.set(0.9); this.hy.set(1.1); this.hz.set(0.3);
+  }
+  /** Who came, how it opens, what goes wrong: this table's own Sunday. */
+  /** Don Cacho's tip for this table, and whether the bags followed it. */
+  dato: { label: string; met: boolean } | null = null;
+  readonly show: Show; private intro: [CharacterId, string][]; private introT = 2.2;
+  /** This table's trouble on the verdict, and its host saying it. */
+  private turn(v: Verdict): Verdict {
+    const b = this.events?.bonus ?? 0, here = new Set(this.show.cast.map((c) => NAMES[c])), out = { ...v, items: [...v.items] };
+    if (b) { out.total = clamp(Math.round((v.total + b) * 10) / 10, 1, 10); out.items.push({ label: this.show.first === 'suegro' ? 'Don Héctor, al lado de la parrilla' : 'La picada de la abuela', score: b > 0 ? 9 : 4, note: this.show.first === 'suegro' ? (b > 0 ? 'Miró y no tuvo nada que decir' : 'Miró, y algo vio') : b > 0 ? 'Picó a tiempo' : 'Se quedó con el pan' }); }
+    if (this.dato?.met) { out.total = clamp(Math.round((out.total + 0.3) * 10) / 10, 1, 10); out.items.push({ label: this.dato.label, score: 9, note: 'El dato de Don Cacho' }); }
+    if (this.show.host === 'suegro') { out.who = NAMES.suegro; out.phrase = out.total >= 8 ? 'Bueno. La Caro tiene buen ojo. Pasame la receta, que el domingo que viene lo hacés en casa.' : out.total >= 6 ? 'Correcto. Se nota que practicaste. Se nota también lo que falta.' : 'Bueno. El domingo que viene lo hago yo, y vos mirás.'; }
+    else if (!here.has(out.who)) out.who = NAMES[this.show.host];
+    if (out.facts) out.facts = { ...out.facts, total: out.total };
+    return out;
   }
   /** The piece the family talks about: the biggest one. */
   get main(): Cut { return this.cuts.reduce((a, c) => (c.spec.massKg > a.spec.massKg ? c : a)); }
@@ -166,13 +181,13 @@ export class Game {
   serve(): void { if (this.phase === 'final') return; this.events?.stop(); this.setRain(0); const t = this.sim.latest.simTime; for (const c of this.cuts) if (c.cooked && c.cutX === null) c.rested = t - c.restStart; if (this.held) this.drop(); this.phase = 'final'; this.finalT = -1; this.hud.serve(false); this.hud.status([]); this.hud.piece(null); this.hint(null); this.noteT = -1;
     // everything cooked gets arranged on the board; whatever is still on the fire stays there
     const o: Cut[] = []; for (const c of [...this.cuts].filter((q) => q.cooked && q.pose.place === 'tabla').sort((a, b) => b.spec.massKg - a.spec.massKg)) { const at = freeSpot(c, clamp(c.sx.x, ON_BOARD.x0, ON_BOARD.x1), c.sz.x, c.pose.yaw, o, ON_BOARD, 0.55, 0.03) ?? { x: BOARD.x + ((o.length % 3) - 1) * 0.08, z: BOARD.z, yaw: c.pose.yaw }; Object.assign(c.pose, at); c.base = stackHeight(c, o); o.push(c); }
-    this.service = new Service(this.v, this.hud, this.rig, o, this.audio, this.seed); this.hud.setServing(true); }
+    this.service = new Service(this.v, this.hud, this.rig, o, this.audio, this.seed, this.show.cast); this.hud.setServing(true); }
   service: Service | null = null;
   /** Trouble, paced. Null until the first piece goes on. */
   events: EventDirector | null = null; readonly gone: Cut[] = [];
   private trouble(dt: number): void {
-    if (this.paused || !this.playing || !this.started) return; this.events ??= new EventDirector(this.seed, (['facil', 'normal', 'dificil'] as const).find((d) => d === this.hud.settings.dificultad) ?? 'normal', this.v);
-    const S: Stage = { view: this.v, hud: this.hud, rig: this.rig, audio: this.audio, cuts: this.cuts, held: this.held, grillY: FIREBOX.floorY + this.gh.x, tableView: this.view3 === 'tabla', lose: (c, who) => this.lose(c, who), nudge: (c) => this.sendPose(c, c.pose.place), note: (t) => this.note(t), rain: (k) => this.setRain(k) };
+    if (this.paused || !this.playing || !this.started) return; this.events ??= new EventDirector(this.seed, (['facil', 'normal', 'dificil'] as const).find((d) => d === this.hud.settings.dificultad) ?? 'normal', this.v, this.show);
+    const S: Stage = { view: this.v, hud: this.hud, rig: this.rig, audio: this.audio, cuts: this.cuts, held: this.held, grillY: FIREBOX.floorY + this.gh.x, tableView: this.view3 === 'tabla', lose: (c, who) => this.lose(c, who), nudge: (c) => this.sendPose(c, c.pose.place), note: (t) => this.note(t), rain: (k) => this.setRain(k), flaring: this.flaring };
     this.events.update(dt, S, true, !this.flaring && !this.queueFlip.length && this.cuts.every((c) => c.flipT < 0));
   }
   /** Chorizos that went to the table early, in bread: they still count in the verdict, and the family waits better. */
@@ -290,7 +305,8 @@ export class Game {
     if (fresh) {
       const m = this.main; this.setPhase(); this.hud.setClock(s.simTime); if (this.playing) { this.hint(this.advice(s)); this.panels(s); } this.hud.setThermometer(this.hud.settings.dificultad === 'facil' ? (this.hover ?? this.last).stats.coreC : null);
       // the family comments on the main piece only
-      const line = this.dir.update({ snap: { ...s, meat: m.stats, pose: { ...m.pose, place: m === held ? 'aire' : m.pose.place } }, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: m.flips, tool: this.tool, upFace: m.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: m.grilled > 0 ? m.grilled : null, actions: this.acts }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.voice(line);
+      if (this.intro.length && this.playing) { if (this.realT >= this.introT) { const [w, t] = this.intro.shift()!; this.voice({ who: NAMES[w], text: t, ms: readMs(t) }); this.introT = this.realT + readMs(t) / 1000 + 0.5; } this.dtTalk = 0; this.acts = []; } else {
+      const line = this.dir.update({ snap: { ...s, meat: m.stats, pose: { ...m.pose, place: m === held ? 'aire' : m.pose.place } }, phase: this.phase as Exclude<Phase, 'titulo'>, sinceAction: this.realT - this.lastAct, flips: m.flips, tool: this.tool, upFace: m.pose.flipped ? 0 : 1, grillH: this.grillH, placedAt: m.grilled > 0 ? m.grilled : null, actions: this.acts }, this.dtTalk); this.dtTalk = 0; this.acts = []; if (line) this.voice(line); }
     }
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
@@ -301,7 +317,7 @@ export class Game {
     { const pk = this.picada === undefined ? (this.picada = V.scene.getObjectByName('picada') ?? null) : this.picada, left = 1 - clamp((this.realT * this.table.hurry) / 420) * 0.92; if (pk) for (const o of pk.children) if (o instanceof THREE.InstancedMesh) o.count = Math.max(1, Math.ceil((o.userData.n as number) * left)); }
     const mood = S0 ? 0.6 : 0.62 - 0.5 * this.hunger; F.mood ??= {}; for (const id of Object.keys(NAMES) as CharacterId[]) if (id !== 'pancho') (F.mood as Record<string, number>)[id] = mood;
     if (this.service) { const S = this.service; S.walk = this.down || this.keys.has('w') || this.keys.has('arrowup'); if (!this.paused) S.update(dt, this.mx, this.my); if (S.state === 'listo' && this.finalT < 0 && !S.done) { S.done = true; this.finalT = 0; } }
-    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const S1 = this.service!, ate = [...S1.board.filter((c) => !S1.fell.includes(c)), ...this.choris], v = settle(makeFeast([...this.cuts, ...this.choris], { target: this.table.target, hurry: this.table.hurry, realSeconds: Math.max(0, this.realT - Math.min(240, 130 * this.choris.length)), flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), { served: S1.served, lost: S1.lost, stolen: this.gone.length, kg: ate.reduce((a, c) => a + (c.kind === 'provoleta' ? 0 : c.spec.massKg), 0), need: kilosFor(this.table.guests) }); v.facts = { total: v.total, flares: this.flares, fell: S1.lost, choris: this.choris.length, seconds: this.realT, table: S1.score, items: v.items.map((i) => ({ label: i.label, score: i.score })) }; this.hud.verdict(this.onVerdict(v)); if (v.applause) { this.audio?.play('aplauso'); this.applauseT = 0; } } }
+    if (this.finalT >= 0) { this.finalT += dt; if (this.finalT > 1.4 && this.finalT - dt <= 1.4) { this.hud.setServing(false); const S1 = this.service!, ate = [...S1.board.filter((c) => !S1.fell.includes(c)), ...this.choris], v = settle(makeFeast([...this.cuts, ...this.choris], { target: this.table.target, hurry: this.table.hurry, realSeconds: Math.max(0, this.realT - Math.min(240, 130 * this.choris.length)), flares: this.flares, hard: this.hud.settings.dificultad === 'dificil' }), { served: S1.served, lost: S1.lost, stolen: this.gone.length, kg: ate.reduce((a, c) => a + (c.kind === 'provoleta' ? 0 : c.spec.massKg), 0), need: kilosFor(this.table.guests) }); v.facts = { total: v.total, flares: this.flares, fell: S1.lost, choris: this.choris.length, seconds: this.realT, table: S1.score, items: v.items.map((i) => ({ label: i.label, score: i.score })) }; this.hud.verdict(this.onVerdict(this.turn(v))); if (v.applause) { this.audio?.play('aplauso'); this.applauseT = 0; } } }
   }
   private movePiece(c: Cut, dt: number, s: Snapshot): void {
     const S = this.service; if (S) { const f = S.fixed.get(c); if (f) return; const q = S.poseOf(c); if (q) { c.sx.to(c.pose.x, dt); c.sz.to(c.pose.z, dt); c.rest.to(c.base, dt); c.view.flex(0, 0, 0); c.view.place(q.y + BOARD.y + c.rest.x, 0, c.pose.flipped ? 1 : 0, c.yaw.x + q.yaw, q.x, q.z, q.tilt); return; } }

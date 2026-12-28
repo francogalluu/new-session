@@ -3,9 +3,9 @@ import type { Snapshot } from '../../shared/protocol';
 
 export type Tool = 'pinza' | 'pala' | 'sal' | 'abanico' | 'mano' | 'cuchillo';
 export type Phase = 'previa' | 'cocinando' | 'reposo' | 'cortando' | 'final';
-export type CharacterId = 'vieja' | 'viejo' | 'ruben' | 'abuela' | 'tincho' | 'caro' | 'primo' | 'pancho';
+export type CharacterId = 'vieja' | 'viejo' | 'ruben' | 'abuela' | 'tincho' | 'caro' | 'primo' | 'pancho' | 'suegro';
 export const NAMES: Record<CharacterId, string> = {
-  vieja: 'La vieja', viejo: 'El viejo', ruben: 'El tío Rubén', abuela: 'La abuela', tincho: 'El Tincho', caro: 'La Caro', primo: 'El primo chico', pancho: 'Pancho',
+  vieja: 'La vieja', viejo: 'El viejo', ruben: 'El tío Rubén', abuela: 'La abuela', tincho: 'El Tincho', caro: 'La Caro', primo: 'El primo chico', pancho: 'Pancho', suegro: 'Don Héctor',
 };
 
 export interface DialogueCtx {
@@ -70,6 +70,7 @@ export interface Line {
   replies?: ReplyDef[];
   mood?: number;             // effect on the speaker's own mood
   advice?: 'bien' | 'mal';   // tío Rubén: is he right?
+  table?: readonly string[]; // only at these tables (career level ids)
 }
 
 /**

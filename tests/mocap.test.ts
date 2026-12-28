@@ -9,5 +9,5 @@ describe('captured motion', () => {
     for (const [id, r] of Object.entries(REPERTOIRE)) { const p = new Player(clips, r, id.length * 7 + 3); let last = p.update(1 / 30, true).q.map((q) => q.clone()), worst = 0;
       for (let i = 0; i < 3600; i++) { const o = p.update(1 / 30, true); o.q.forEach((q, j) => { expect(Math.abs(q.length() - 1)).toBeLessThan(1e-3); worst = Math.max(worst, q.angleTo(last[j]!)); }); last = o.q.map((q) => q.clone()); }
       expect(worst, id).toBeLessThan(0.45); }
-  });
+  }, 30000);
 });

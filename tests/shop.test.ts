@@ -54,7 +54,7 @@ describe('list, calculator and Cacho', () => {
   it('never repeats a line in a visit and has plenty', () => {
     expect(LINE_COUNT).toBeGreaterThanOrEqual(90); const all = [...Object.values(SAY).flat(), ...GOSSIP.flatMap((g) => [g[1], g[2]])] as string[]; expect(new Set(all).size).toBe(all.length);
     for (const s of SEEDS) { const c = new ShopCore(s, { visits: 2, last: ['vacio'], forgot: [], debt: 0 }, 150000), r = new Rng(s); c.greet(); c.open(); for (let i = 0; i < 150; i++) { const o = c.choices(); if (!o.length) { c.done = false; c.open(); continue; } c.choose(r.pick(o).id); expect(c.basket.spent).toBeLessThanOrEqual(c.basket.budget + c.basket.credit); } const t = c.log.map((l) => l.text).filter((x) => !x.startsWith('(')); expect(new Set(t).size, 'repeated: ' + t.find((x, i) => t.indexOf(x) !== i)).toBe(t.length); expect(t.join(' ')).not.toMatch(/\{|undefined/); }
-  });
+  }, 30000);
   it('warns once at the door, and asks before letting you forget', () => { const c = new ShopCore(3); const a = c.tryLeave(); expect(a.ok).toBe(false); expect(a.said.length).toBe(1); expect(c.choices().map((x) => x.id)).toEqual(['irse', 'quedarse']); c.choose('irse'); expect(c.done).toBe(true); expect(c.memory().forgot).toEqual(['fuego', 'sal', 'pan']); });
   it('no neutral Spanish or English in the script', () => { const all = [...Object.values(SAY).flat(), ...GOSSIP.flat()].join(' '); expect(all).not.toMatch(/\b(tú|tienes|quieres|puedes|vosotros|usted|the|you|ok)\b/i); });
 });

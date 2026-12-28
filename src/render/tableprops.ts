@@ -46,7 +46,7 @@ export class TableProps {
 
   // ---------------------------------------------------------------- plates, napkins, asado cutlery
   private places(hi: boolean): void {
-    const { m, r } = this, seats = Object.values(SEATS) as (readonly [number, number])[], pg = positionGeometry;
+    const { m, r } = this, seats = [...new Map((Object.values(SEATS) as (readonly [number, number])[]).map((p) => [p.join(), p])).values()],   /* the suegro shares Rubén's plate */ pg = positionGeometry;
     this.add(put(lathe([[0, 0.0045], [0.062, 0.0045], [0.070, 0.0052], [0.077, 0.0074], [0.086, 0.0120], [0.099, 0.0158], [0.112, 0.0185], [0.1145, 0.0195], [0.1156, 0.0189], [0.1150, 0.0176], [0.100, 0.0130], [0.088, 0.0090], [0.075, 0.0036], [0.071, 0.0008], [0.069, 0], [0.066, 0.0004], [0.064, 0.0020], [0, 0.0020]], hi ? 72 : 56), this.china, seats.map(([x, z]) => ({ p: v3(x, Y, z), r: [0, r.next() * 6, 0] }))));
     // cutlery is drawn flat as an outline (x across, t from the handle outward), stamped, then bent
     const stamp = (P: [number, number][], thick: number, bend: (t: number) => number): THREE.BufferGeometry => { const s = new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x, y))), g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: 0.0003, bevelSize: 0.0003, bevelSegments: 1, curveSegments: 4 }), p = g.attributes.position!; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), p.getZ(i) + bend(p.getY(i)), -p.getY(i)); g.computeVertexNormals(); return g; };
