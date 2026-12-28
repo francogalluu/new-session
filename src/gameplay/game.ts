@@ -310,7 +310,7 @@ export class Game {
     }
     this.dtTalk += dt;
     // the family at the table: who talks, what is left on each plate, and they keep an eye on the cook
-    const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; if (this.applauseT >= 0) this.applauseT += dt;
+    const F = V.family, S0 = this.service, now = S0 ? S0.speaking : this.time < this.talkUntil ? this.talker : null; F.speaking = now === 'pancho' ? null : now; F.plates = S0 ? S0.plates : {}; F.look?.copy(V.camera.position); F.clap = this.applauseT >= 0 && this.applauseT < 7 ? 1 : 0; { const k = this.time - this.talkUntil; F.laugh = !S0 && this.jokeT > 0 && k > -0.3 && k < 2.2 ? this.jokeT * Math.sin(Math.PI * (k + 0.3) / 2.5) : 0; } if (this.applauseT >= 0) this.applauseT += dt;
     { const w = V.yard.wet as unknown as { value: number }; w.value += (this.rainSent - w.value) * Math.min(1, dt / (this.rainSent > w.value ? 25 : 150)); }   // paving wets in half a minute and dries over minutes
     V.yard.setFernet(1 - clamp(this.realT / 1800));   // the cook's own glass: the afternoon, without a clock
     // the picada goes as they wait: most of it inside the first few minutes, the last cube sits there
@@ -348,8 +348,8 @@ export class Game {
   private dtTalk = 0; private noteT = -1; private jaw = 0; private bend = 0; private tip = new THREE.Vector3(1, 1, 0); private from: MeatPose = { x: 0, z: 0, yaw: 0, flipped: false, place: 'tabla' }; private gustT = 12; private gustX = 0; private gustN = 0;
   reply(id: string): void { const l = this.dir.reply(id); if (l) this.voice(l); }
   /** Say a line and let the one who says it move their mouth and hands at the table for about as long as it takes to read. */
-  private talker: CharacterId | null = null; private talkUntil = 0;
-  private voice(l: Parameters<Hud['say']>[0]): void { this.hud.say(l); const id = WHO[l.who]; if (id) { this.talker = id; this.talkUntil = this.time + 1.2 + l.text.length * 0.055; } }
+  private talker: CharacterId | null = null; private talkUntil = 0; /** how funny the table found the last line, 0..1 */ private jokeT = 0;
+  private voice(l: Parameters<Hud['say']>[0]): void { this.hud.say(l); const id = WHO[l.who]; if (id) { this.talker = id; this.talkUntil = this.time + 1.2 + l.text.length * 0.055; this.jokeT = l.interrupt || /[!¡]|quem|llama|fuego!/i.test(l.text) ? 0 : 0.45 + 0.55 * ((l.text.length * 7) % 10) / 10; } }
 
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {
     const gripped = this.held ?? this.cuts.find((c) => c.flipT >= 0) ?? null, planeFloor = this.view3 === 'tabla' ? counterY(this.hx.x) : FIREBOX.floorY + this.gh.x;

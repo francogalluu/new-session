@@ -8,7 +8,7 @@ import { D, DOG_P } from './dog';
 import type { V } from './sdf';
 
 /** What the guests can perceive, in table axes. */
-export interface Scene { speaking: string | null; plates: Partial<Record<string, number>>; look: THREE.Vector3; mood: Partial<Record<string, number>>; heads: Record<string, THREE.Vector3>; clap?: number; }
+export interface Scene { speaking: string | null; plates: Partial<Record<string, number>>; look: THREE.Vector3; mood: Partial<Record<string, number>>; heads: Record<string, THREE.Vector3>; clap?: number; /** 0..1 just after a line: whoever finds it funny laughs a little */ laugh?: number; }
 const Q = () => new THREE.Quaternion(), W3 = () => new THREE.Vector3(), clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x), ease = (x: number) => { const t = clamp(x, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 /** Slow wandering value in -1..1. */
@@ -40,7 +40,7 @@ const rot = (x: number, y: number, z: number, o: THREE.Quaternion): THREE.Quater
 
 /** One guest: breathes, shifts weight, looks at what matters, blinks, talks with a free hand, drinks. */
 export class PersonRig extends Rig {
-  private seed: number; private next = 0; private aim = W3(); private aimId = ''; private gy = new Ease(); private gp = new Ease(-0.1); private ey = new Ease(); private ep = new Ease(); private roll = new Ease(); private lean = new Ease(); private twist = new Ease(); private side = new Ease(); private talk = new Ease(); private smile = new Ease(0.3); private brow = new Ease(); private lift = [new Ease(), new Ease()];
+  private seed: number; private next = 0; private aim = W3(); private aimId = ''; private gy = new Ease(); private joke = new Ease(); private gp = new Ease(-0.1); private ey = new Ease(); private ep = new Ease(); private roll = new Ease(); private lean = new Ease(); private twist = new Ease(); private side = new Ease(); private talk = new Ease(); private smile = new Ease(0.3); private brow = new Ease(); private lift = [new Ease(), new Ease()];
   private post = [0, 0, 0]; private postAt = 0; private blink = 1; private blinkT = 0; private sipT = -1; private sipAt: number; private rs: () => number; private rest: [THREE.Vector3, THREE.Vector3]; private poles: [THREE.Vector3, THREE.Vector3]; private prop: THREE.Vector3; private first = true; private chew = new Ease(); private clapE = new Ease();
   /** What the guest is up to, for an avatar that moves with captured motion: gaze (radians, own axes), face and gestures (0..1). */
   readonly brain = { dt: 0, yaw: 0, pitch: 0, roll: 0, aimYaw: 0, aimPitch: 0, open: 0, lid: 0, brow: 0, smile: 0, talk: 0, clap: 0, sip: 0, eat: 0 };
@@ -67,7 +67,7 @@ export class PersonRig extends Rig {
     // ---- posture: every so often the weight goes somewhere else
     this.postAt -= dt; if (this.postAt <= 0) { this.postAt = 6 + this.rs() * 14 / (0.6 + en); this.post = [(this.rs() - 0.45) * 0.10 * en, (this.rs() - 0.5) * 0.16 * en, (this.rs() - 0.5) * (sit ? 0.055 : 0.09)]; }
     this.lean.to(this.post[0]! + (me ? 0.055 : 0) + (eat ? 0.09 : 0) - sip * 0.03 + 0.012 * drift(t * 0.3, sd + 11), dt, 0.35 * f); this.twist.to(this.post[1]! + this.gy.x * 0.16, dt, 0.4 * f); this.side.to(this.post[2]! + 0.010 * drift(t * 0.25, sd + 13), dt, 0.32 * f);
-    const rate = 1.45 + 0.02 * (sd % 13), br = Math.sin(t * rate + sd), up = br * 0.5 + 0.5, laugh = Math.max(0, mood - 0.6) * 2.5 * Math.abs(Math.sin(t * 13)) * Math.max(0, drift(t * 0.5, sd + 17));
+    const rate = 1.45 + 0.02 * (sd % 13), br = Math.sin(t * rate + sd), up = br * 0.5 + 0.5, laugh = (Math.max(0, mood - 0.6) * 2.5 * Math.max(0, drift(t * 0.5, sd + 17)) + this.joke.to(me ? 0 : (s.laugh ?? 0) * ((sd >> 2) % 3 ? 1 : 0.25), dt, 0.25) * 1.1) * Math.abs(Math.sin(t * 13));   /* some laugh at a line, some only smile */
     x[B.root]!.set(0, 0, 0); q[B.root]!.identity(); x[B.pelvis]!.copy(P[B.pelvis]!); x[B.pelvis]!.x += this.side.x * (sit ? 0.18 : 0.42); rot(0, this.twist.x * (sit ? 0.12 : 0.3), -this.side.x * (sit ? 0.35 : 0.6), q[B.pelvis]!);
     this.hang(B.spine, B.pelvis, rot(this.lean.x * 0.55, this.twist.x * 0.38, this.side.x * 0.55, _r)); this.hang(B.chest, B.spine, rot(this.lean.x * 0.45 - 0.014 * br - 0.02 * laugh, this.twist.x * 0.42, this.side.x * 0.55, _r));
     // ---- head: half the turn in the neck, half in the skull; what the back leans the head takes back
