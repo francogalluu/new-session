@@ -108,3 +108,11 @@ Later the same night (09:30 UTC):
 - Hands: the scanned Rocketbox hand melted every fist into a small mitten that the forearm hid from the cook's eye. Fists (tongs, knife, shovel, fan) are the sculpted distance-field hand again, with leaner fingers and creases on the palm side only (the ring all round read as painted smudges). The scan stays for the pinch of salt and the open palm; the forearm widens 7-9 % under it (hands.ts hold()).
 - Fire: vfx.ts shows flame levels on a pow(level, 0.55) curve, so the first minute of kindling shows tongues and not only glowing sticks. look.ts takes small= to picture it.
 - tools/bot.cjs cannot run the 30-guest table to the verdict: it keeps trying to put a piece on a full grill. The headless player does (6.9).
+
+Second pass, morning of 28 Dec (10:00-11:20 UTC):
+- tools/bot.cjs now places a second piece of a kind beside the first and waits when it does not fit; it finishes the 30-guest table (7.1). It writes shots/<prefix>_dichos.txt.
+- Dialogue: 30 more lines of each table's own (table lines score +0.5), 30 more shared reactions where pools were 3-4 lines. director.ts keeps a list of lines heard lately (localStorage asado.oidas, 160 ids) and scores them -0.7, so a new Sunday picks what you have not heard. Tests share that memory inside one process.
+- tests: DICHOS=1 with PARTIDAS writes /tmp/dichos_<item>.txt; across the five tables ~27 of ~200 lines still appear in three or more.
+- People: Scene.laugh (game sets it for ~2 s after a line; urgent or exclaimed lines excluded); a third of the guests only smile.
+- Shop: gossip runs along one fixed order, three further each visit, with TABLE_GOSSIP first; haggling and yapa answers rotate by visit; the father-in-law table has its own haggling answer.
+- Events: suegro and abuela scenes at most twice a Sunday.
