@@ -142,8 +142,8 @@ export class DialogueDirector {
       if (tr.hold ? (this.held.get(tr.id) ?? 0) < tr.hold : !tr.when(f)) continue;
       const pool = (byTrigger.get(tr.id) ?? []).filter((l) => this.usable(l, f));
       if (!pool.length) continue;
-      // callbacks first, and not the same voice twice in a row
-      const score = (l: Line) => this.rng.next() + (l.needs ? 0.55 : 0) + (l.when ? 0.25 : 0) - (l.who === this.lastWho ? 0.8 : 0) - (l.who === 'pancho' ? 0.25 : 0);
+      // callbacks first, then what only this table says; not the same voice twice in a row
+      const score = (l: Line) => this.rng.next() + (l.needs ? 0.55 : 0) + (l.when ? 0.25 : 0) + (l.table ? 0.5 : 0) - (l.who === this.lastWho ? 0.8 : 0) - (l.who === 'pancho' ? 0.25 : 0);
       let line = pool[0]!, ls = -9;
       for (const l of pool) { const q = score(l); if (q > ls) { ls = q; line = l; } }
       const s = this.rng.next() * 0.6 - (h ? h.n * 0.35 : 0) + (tr.id === 'charla' ? -0.1 : 0);

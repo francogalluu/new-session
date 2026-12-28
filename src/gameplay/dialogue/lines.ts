@@ -635,6 +635,61 @@ add('final.mal',
   ['abuela-igual-te-quiero', 'Igual te quiero, mi amor. El asado es lo de menos. Mentira, pero te quiero.', AB],
 );
 
+/* more of each table's own, so the second Sunday does not sound like the first */
+const F = { table: ['familia'] } as const;
+add('previa.inicio',
+  ['viejo-primer-asado', 'Primer asado en serio, ¿eh? Tranquilo. Yo el primero lo quemé y tu madre igual se casó conmigo.', F],
+);
+add('poner',
+  ['vieja-ya-esta-puesta', 'Ahí va. Ya la vi en la parrilla, ya estoy tranquila. Bueno, más o menos.', F],
+  ['tincho-ese-ruido', 'Ahí entró. Ese ruido es el mejor tema del verano.', PB],
+  ['abuela-con-ganas', 'Así, con ganas. Tu abuelo la tiraba así. Bueno, más fuerte.', AB],
+  ['ruben-para-treinta-entrada', 'Para treinta, eso es la entrada. Vos sabés, ¿no?', TR],
+);
+add('vuelta.linda',
+  ['viejo-vuelta-setenta-y-ocho', 'Esa vuelta es mía. Del setenta y ocho. Te la presto.', { ...F, mood: 1 }],
+);
+add('vuelta.muchas',
+  ['caro-coreografia', '¿Es asado o es una coreografía?', PB],
+);
+add('vuelta.temprano',
+  ['abuela-sus-tiempos', 'No la apures, nene. La carne es como yo: tiene sus tiempos.', AB],
+);
+add('llama.nueva',
+  ['tincho-parte-del-show', '¡Fuego! Tranqui, tranqui. Es parte del show. ¿Es parte del show?', PB],
+  ['abuela-ay-dios', 'Ay, Dios. Ay, no, está bien. Ay, Dios.', AB],
+  ['ruben-desde-la-ruta', 'Con esa llama te ven desde la ruta. Vienen diez más.', TR],
+);
+add('sal.bien',
+  ['abuela-sal-de-familia', 'Sal justa. Eso no se enseña. Eso viene de familia.', { ...AB, mood: 1 }],
+);
+add('espera',
+  ['primo-puedo-hacer-yo', 'Si vos no hacés nada, ¿puedo hacer yo algo?', F],
+  ['tincho-pongo-musica', 'Che, ¿pongo música o el silencio es parte de la técnica?', PB],
+  ['abuela-me-duermo', 'Yo me puedo quedar dormida, eh. Avisame cuando esté.', AB],
+  ['tincho-vienen-a-saludar', 'Llegaron cuatro más. Dicen que vienen a saludar. Traen plato.', TR],
+);
+add('espera.larga',
+  ['vieja-nadie-quiere-ensalada', 'Ya repartí todo el pan. Lo que queda es la ensalada. Nadie quiere la ensalada.', TR],
+);
+add('hambre',
+  ['tincho-servilleta', 'Pancho ya se comió una servilleta. Te aviso para que tengas una idea.', PB],
+  ['primo-nene-que-no-conozco', 'Un nene que no conozco me preguntó si ya está. Le dije que le pregunte a Pancho.', TR],
+);
+add('punto.cerca',
+  ['caro-huele-a-que-esta', 'Ya huele a que está. ¿Está? Huele a que está.', PB],
+  ['vieja-mama-no-te-levantes', 'Mamá, ya casi. Mamá, no te levantes. Mamá.', AB],
+);
+add('final.bien',
+  ['vieja-foto-a-tu-tia', 'Lo hizo mi hijo. El asado lo hizo mi hijo. Le mando foto a tu tía.', F],
+  ['viejo-treinta-no-pense', 'Treinta. Te juro que no pensé que llegabas. Treinta.', TR],
+);
+add('final.mal',
+  ['viejo-al-tercero', 'El primero mío salió así. El segundo también. Al tercero ya te sale.', F],
+  ['tincho-los-choris-estaban', 'No pasa nada. Los choris estaban. Los choris siempre están.', PB],
+  ['caro-nadie-se-acuerda', 'Lo bueno de treinta es que nadie se acuerda quién lo hizo.', TR],
+);
+
 /* ================================================================== what is really on the grill */
 const has = (k: string) => ({ when: (f: Facts) => f.has(k) });
 add('charla',
