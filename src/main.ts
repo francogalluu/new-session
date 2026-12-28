@@ -26,7 +26,7 @@ const P = new URLSearchParams(location.search), canvas = document.getElementById
 const capture = P.has('captura'), fixed = P.get('semilla'); let seed = +(fixed ?? (capture ? 7 : 1 + Math.floor(Math.random() * 9999)));
 
 const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && CUT_KINDS.includes(solo) ? onlyOne(solo, seed) : orderFor(LEVELS[career.at]!, seed));
-const SAVE = 'asador.carrera'; let career: Career = parse(capture && !P.has('nivel') ? null : read(SAVE)); if (P.has('nivel')) career.at = career.open = Math.max(0, Math.min(LEVELS.length - 1, +(P.get('nivel') ?? 1) - 1));
+const SAVE = 'asador.carrera'; let career: Career = parse(capture && !P.has('nivel') && !P.has('guardado') ? null : read(SAVE)); if (P.has('nivel')) career.at = career.open = Math.max(0, Math.min(LEVELS.length - 1, +(P.get('nivel') ?? 1) - 1));
 
 // ?prendido=1 starts with the fire already going
 const hearth: { lit?: boolean; fuel?: FuelLoad } = P.has('prendido') ? {} : { lit: false, fuel: { logs: 10, wood: 'quebracho', paper: 4, kindling: 4, charcoalKg: 0 } };
