@@ -15,3 +15,16 @@ describe('career', () => {
   it('can always be finished: every run can be repeated and the last one ends the story', () => { let c = fresh(); for (let i = 0; i < 5; i++) c = finish(c, c.at, 10).career; expect(c.open).toBe(4); expect(finish(c, 4, 10).opened).toBeNull(); expect(c.fame).toBeGreaterThan(60); expect(title(c.fame)).toBe('Asador oficial'); expect(title(0)).toBe('Nadie te conoce'); });
   it('survives broken saves', () => { for (const t of [null, '', '{', 'null', '7', '[]', '{"open":99,"at":-3,"best":["x",44],"fame":null}']) { const c = parse(t); expect(c.best.length).toBe(5); expect(c.at).toBeGreaterThanOrEqual(0); expect(c.at).toBeLessThanOrEqual(c.open); expect(c.open).toBeLessThan(5); expect(c.best.every((b) => b >= 0 && b <= 10)).toBe(true); } const c = finish(fresh(), 0, 8).career; expect(parse(JSON.stringify(c))).toEqual(c); });
 });
+
+import { GOALS, goalsOf, type RunFacts } from '../src/gameplay/career';
+describe('the table asks for more', () => {
+  const run = (o: Partial<RunFacts> = {}): RunFacts => ({ total: 8.5, flares: 0, fell: 0, choris: 0, seconds: 900, table: 7, items: [{ label: 'Vacío', score: 8.5 }], ...o });
+  it('three requests per table, each named once', () => { for (const l of LEVELS) { expect(GOALS[l.id]!.length).toBe(3); expect(new Set(goalsOf(LEVELS.indexOf(l)).map((g) => g.name)).size).toBe(3); } });
+  it('remembers what was met, marks what is new, and old saves keep working', () => {
+    let c = parse('{"open":1,"at":0,"best":[6,0,0,0,0],"fame":20}'); expect(c.goals).toEqual([0, 0, 0, 0, 0]);
+    let o = finish(c, 0, 8.5, run()); expect(o.goals.map((g) => [g.done, g.fresh])).toEqual([[true, true], [true, true], [true, true]]); c = o.career; expect(c.goals[0]).toBe(7);
+    o = finish(c, 0, 5, run({ total: 5, flares: 2, fell: 1 })); expect(o.goals.every((g) => g.done && !g.fresh)).toBe(true); expect(o.career.goals[0]).toBe(7);
+    expect(parse(JSON.stringify(o.career)).goals[0]).toBe(7); expect(parse('{"goals":[99,"x",-1]}').goals).toEqual([7, 0, 0, 0, 0]);
+    expect(finish(fresh(), 0, 6).goals.every((g) => !g.done)).toBe(true);
+  });
+});

@@ -20,7 +20,7 @@ export interface HudCallbacks {
 export interface Verdict {
   total: number;                                               // 0..10
   items: { label: string; score: number; note: string }[];     // 0..10 each
-  phrase: string; who: string; applause: boolean; title?: string; news?: string; next?: string; /** One thing to change next time. */ tip?: string;   // news: what it means for the career; next: label of the button
+  phrase: string; who: string; applause: boolean; title?: string; news?: string; next?: string; /** One thing to change next time. */ tip?: string; /** The table's three requests. */ goals?: { name: string; how: string; done: boolean; fresh: boolean }[]; /** run facts, read by the career */ facts?: import('../gameplay/career').RunFacts;   // news: what it means for the career; next: label of the button
 }
 export type Fuel = 'diario' | 'astillas' | 'lenio' | 'fosforo';
 const FUELS: [Fuel, string, string, string][] = [['diario', 'Diario', 'Poner un bollo de diario', 'D'], ['astillas', 'Astillas', 'Poner un puñado de astillas', 'A'], ['lenio', 'Leño', 'Echar un leño', 'L'], ['fosforo', 'Fósforo', 'Prender un fósforo', 'P']];
@@ -165,7 +165,7 @@ export class Hud {
 
   /* ---------------------------------------------------------------- title, pause, settings, help */
   /** Tables to choose from, and how the barrio sees you. Set before title(). */
-  career: { at: number; fame: string; levels: { name: string; brief: string; best: number; open: boolean }[] } | null = null;
+  career: { at: number; fame: string; levels: { name: string; brief: string; best: number; open: boolean; goals?: { name: string; how: string; done: boolean }[] }[] } | null = null;
   title(): void {
     this.paused = false; this.el.removeAttribute('data-paused'); this.clearLines();
     this.setScreen('title'); this.titleMenu();
@@ -186,7 +186,7 @@ export class Hud {
   private levelMenu(): void {
     const c = this.career!; this.menuBack = () => this.titleMenu();
     const items = c.levels.map((l, i) => {
-      const b = this.btn('eh-item eh-level', l.open ? `${l.name}. ${l.brief}` : `Asado ${i + 1}, todavía no te llamaron`, () => { if (!l.open) return; this.cb.onLevel(i); this.titleMenu(); }, swoosh(i + 3), lettering(l.open ? l.name : 'Todavía no te llamaron', 15, i + 4), h('span', 'eh-brief', l.open ? l.brief : 'Primero que salga bien el anterior.'), ...(l.best ? [h('span', 'eh-best', (Math.round(l.best * 10) / 10).toString().replace('.', ','))] : []));
+      const b = this.btn('eh-item eh-level', l.open ? `${l.name}. ${l.brief}` : `Asado ${i + 1}, todavía no te llamaron`, () => { if (!l.open) return; this.cb.onLevel(i); this.titleMenu(); }, swoosh(i + 3), lettering(l.open ? l.name : 'Todavía no te llamaron', 15, i + 4), h('span', 'eh-brief', l.open ? l.brief : 'Primero que salga bien el anterior.'), ...(l.open && l.goals?.length ? [h('span', 'eh-goals', ...l.goals.map((g) => h('span', g.done ? 'eh-goal hecho' : 'eh-goal', `${g.done ? '✓' : '○'} ${g.name}`)))] : []), ...(l.best ? [h('span', 'eh-best', (Math.round(l.best * 10) / 10).toString().replace('.', ','))] : []));
       if (!l.open) b.setAttribute('aria-disabled', 'true'); if (i === c.at) b.setAttribute('aria-current', 'true'); return b;
     });
     this.side('eh-levels', h('h2', 'eh-h', lettering('¿Quiénes vienen?', 17, 3)), h('p', 'eh-motto', `En el barrio: ${c.fame.toLowerCase()}.`), h('nav', 'eh-menu', ...items, this.menuItem('Volver', () => this.titleMenu())));
@@ -342,7 +342,7 @@ export class Hud {
   /** A spirit level while the board is carried: the bubble runs to the high side, the ring turns red where things start to slide. */
   level(roll: number | null, pitch = 0, slip = 0.12): void {
     if (roll === null) { this.levelEl?.classList.remove('on'); return; }
-    if (!this.levelEl) { this.levelEl = h('div', 'eh-level', h('i', ''), h('b', '')); this.levelEl.setAttribute('aria-hidden', 'true'); this.el.append(this.levelEl); }
+    if (!this.levelEl) { this.levelEl = h('div', 'eh-burbuja', h('i', ''), h('b', '')); this.levelEl.setAttribute('aria-hidden', 'true'); this.el.append(this.levelEl); }
     const k = 1 / (slip * 1.6), x = Math.max(-1, Math.min(1, -roll * k)), y = Math.max(-1, Math.min(1, -pitch * k)), bad = Math.hypot(roll, pitch) > slip;
     this.levelEl.classList.add('on'); this.levelEl.classList.toggle('mal', bad); (this.levelEl.lastChild as HTMLElement).style.transform = `translate(${(x * 1.9).toFixed(2)}em, ${(y * 1.9).toFixed(2)}em)`;
   }
@@ -407,7 +407,7 @@ export class Hud {
     const again = this.btn('eh-item eh-again', v.next ?? 'Otro domingo', () => this.cb.onRestart(true), swoosh(8), lettering(v.next ?? 'Otro domingo', 16, 8));
     const home = this.btn('eh-item eh-again eh-home', 'Volver al inicio', () => this.cb.onTitle(), swoosh(4), lettering('Volver al inicio', 14, 4));
     const h2 = h('h2', 'eh-vh', lettering(v.title ?? 'El vacío del domingo', 15, 5));
-    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.tip ? [h('p', 'eh-tip', h('b', '', 'Para la próxima: '), v.tip)] : []), ...(v.news ? [h('p', 'eh-news', v.news)] : []), h('div', 'eh-after', again, home));
+    const paper = h('section', 'eh-paper', paperBg(), h('header', '', h2, total), h('ol', 'eh-vi', ...rows), h('blockquote', '', lettering(v.phrase, 15, 11), h('cite', '', v.who)), ...(v.goals?.length ? [h('ul', 'eh-vgoals', ...v.goals.map((g) => h('li', g.done ? (g.fresh ? 'hecho nuevo' : 'hecho') : '', h('i', '', g.done ? '✓' : '○'), h('b', '', g.name), h('span', '', g.fresh ? ' ¡salió!' : g.done ? '' : `: ${g.how}`))))] : []), ...(v.tip ? [h('p', 'eh-tip', h('b', '', 'Para la próxima: '), v.tip)] : []), ...(v.news ? [h('p', 'eh-news', v.news)] : []), h('div', 'eh-after', again, home));
     paper.setAttribute('aria-label', 'Veredicto de la familia');
     this.stage.className = 'eh-stage eh-end';
     this.stage.append(paper);

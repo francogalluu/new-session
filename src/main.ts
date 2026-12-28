@@ -11,7 +11,7 @@ import { Game } from './gameplay/game';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
 import { onlyOne } from './gameplay/cuts';
-import { LEVELS, finish, greeting, orderFor, parse, title as famed, type Career } from './gameplay/career';
+import { LEVELS, finish, goalsOf, greeting, orderFor, parse, title as famed, type Career } from './gameplay/career';
 import { CUT_KINDS, type CutKind, type FuelLoad, type Piece } from './shared/cuts';
 import type { SimPreset, Snapshot } from './shared/protocol';
 import { ShopView } from './shop/view';
@@ -50,8 +50,8 @@ async function boot(): Promise<void> {
   });
   /** The piece on the counter behind the title belongs to another table: lay it again before cooking. */
   let stale = false;
-  const shown = (): void => { hud.career = { at: career.at, fame: famed(career.fame), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: career.best[i]!, open: i <= career.open })) }; };
-  const table = () => { const at = career.at, L = LEVELS[at]!; return [L, (v: Verdict): Verdict => { const o = finish(career, at, v.total); career = o.career; write(SAVE, career); shown(); return { ...v, title: L.name, news: o.news, next: o.opened ? 'El que sigue' : 'Otro domingo' }; }] as const; };
+  const shown = (): void => { hud.career = { at: career.at, fame: famed(career.fame), levels: LEVELS.map((l, i) => ({ name: l.name, brief: l.brief, best: career.best[i]!, open: i <= career.open, goals: goalsOf(i).map((g, k) => ({ name: g.name, how: g.how, done: !!((career.goals[i] ?? 0) & (1 << k)) })) })) }; };
+  const table = () => { const at = career.at, L = LEVELS[at]!; return [L, (v: Verdict): Verdict => { const o = finish(career, at, v.total, v.facts); career = o.career; write(SAVE, career); shown(); return { ...v, title: L.name, news: o.news, goals: o.goals, next: o.opened ? 'El que sigue' : 'Otro domingo' }; }] as const; };
   shown();
   let dead = false; const die = (why: string): void => { if (dead) return; dead = true; audio?.setMuted(true); hud.error(why); };
   let laying = false;   // a double click must not lay two tables
@@ -62,7 +62,7 @@ async function boot(): Promise<void> {
     const s = await sim.step(0); laying = false; s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, ...table()); stale = false; game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false); if (!go) { game.rig.snap(); hud.title(); return; } game.start(); game.rig.snap();
     if (bought && !bought.pieces.length) game.note('Volviste sin carne. Por suerte tu suegro trajo la suya, y lo va a contar toda la vida.');
     else if (bought && !bought.extras.sal) game.note('Te olvidaste la sal. Te prestó la vecina, y ya lo sabe todo el barrio.');
-    else game.note(greeting(LEVELS[career.at]!));
+    else { const left = goalsOf(career.at).filter((_, k) => !((career.goals[career.at] ?? 0) & (1 << k))).map((g) => g.name.toLowerCase()); game.note(greeting(LEVELS[career.at]!) + (left.length ? ` La mesa también pide: ${left.join(', ')}.` : ''), 9); }
   };
   /** Saturday at Don Cacho's: whatever goes into the bag is what there is to cook. The stage is built on the first visit and kept. */
   let lastBuy: Purchase | null = null, shopView: ShopView | null = null, shop: ShopGame | null = null, visiting = false;
