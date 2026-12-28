@@ -77,7 +77,7 @@ export class Game {
     if (this.realT - this.askedT < 6) return this.serve(); this.askedT = this.realT;
     this.note(on.length === 1 ? `Queda ${the(on[0]!.kind)} en la parrilla. Enter otra vez y servís igual.` : on.length ? `Quedan ${on.length} cosas en la parrilla. Enter otra vez y servís igual.` : `${raw === 1 ? 'Queda una cosa' : `Quedan ${raw} cosas`} sin cocinar. Enter otra vez y servís igual.`);
   }
-  private askedT = -99; private bedOk = false;
+  private askedT = -99; private rakedT = -99; private bedOk = false;
   get canServe(): boolean { return this.playing && !this.held && this.cuts.some((c) => c.cooked) && this.cuts.every((c) => c.pose.place === 'tabla'); }
   private point(y: number): THREE.Vector3 { this.ray.setFromCamera(_v2.set(this.mx, -this.my), this.v.camera); this.plane.constant = -y; this.ray.ray.intersectPlane(this.plane, this.hit); this.hit.y = y; return this.hit; } // looking above the horizon keeps the last point
   /** What the cursor is on; near misses count, and the piece on top wins. */
@@ -214,9 +214,9 @@ export class Game {
       if (s.bed.massTotal < Math.min(2.2, BED) && (s.bed.massTotal < 1.2 || s.bed.logsBurning)) return s.bed.logsBurning || s.fire.small > 0.05 ? 'Todavía es pura llama: se cocina con brasas, no con fuego. Aguantá un cachito, o poné ×2.' : 'Son pocas brasas: echale otro leño (L).';
       if (s.bed.massTotal < BED + 0.1 && s.fire.logs.length < 2) return `Se van consumiendo antes de empezar: echá ${s.fire.logs.length ? 'otro leño' : 'dos leños'} (L) y arrastrá lo que ya hay.`;
       /* the shovel only reaches what has fallen to the floor: asking for it before then is a hint nobody can follow */ if (left < 0.25 && high > 0.4) return 'Las brasas todavía están arriba, en el brasero: en un ratito caen y las arrastrás. Si no querés esperar, poné ×2.';
-      return 'Ya hay brasas. Con la pala (2), arrastralas desde el brasero hasta abajo de la parrilla.';
+      const part = under / BED; return `Ya hay brasas. Con la pala (2), arrastralas desde el brasero hasta abajo de la parrilla${part < 0.15 ? '' : part < 0.5 ? ': vas por la cuarta parte' : part < 0.8 ? ': vas por la mitad' : ': falta poquito'}. Alcanza con una capa pareja que tape el fondo.`;
     }
-    if (this.phase === 'previa') return dry ? `Elegí la sal (3) y mantené apretado sobre ${the(dry.kind)}. O arrancá directo.` : 'Con la pinza (1), arrastrá la carne hasta la parrilla, a la izquierda.';
+    if (this.phase === 'previa') return dry ? `Con esa brasa alcanza. Elegí la sal (3) y mantené apretado sobre ${the(dry.kind)}. O arrancá directo.` : 'Con esa brasa alcanza para empezar. Con la pinza (1), arrastrá la carne hasta la parrilla, a la izquierda.';
     if (s.flares.length && s.flares[0]!.s > 0.35) return '¡Se prendió la grasa! Subí la parrilla (rueda o W) o corré la carne.';
     const burnt = on.find((c) => c.stats.char[0] > 0.18 && c.stats.char[1] > 0.18); if (burnt) return `${n(burnt)} se quemó de los dos lados: saca${lo(burnt.kind)} ya.`;
     /* only when turning it helps: the side on top has to be the less burnt one, or the cook flips for ever */ const burn = on.find((c) => c.stats.char[dn(c)]! > 0.20 && c.stats.char[1 - dn(c)]! < c.stats.char[dn(c)]! - 0.05); if (burn) return `${n(burn)} se está quemando abajo: apuntale y da${lo(burn.kind)} vuelta con F.`;
@@ -225,7 +225,9 @@ export class Game {
     /* a log takes about a minute to become embers, so the warning comes while there is still something to cook with */ if (on.length + raw.length > 0 && s.bed.massTotal < 3.2 && s.fire.logs.length < 2) return `El fuego se va consumiendo: echá ${s.fire.logs.length ? 'otro leño' : 'dos leños'} (L), que tardan un rato en hacerse brasa.`;
     const turn = on.find((c) => c.kind !== 'provoleta' && ((c.stats.brown[dn(c)]! > 0.42 && c.stats.brown[1 - dn(c)]! < 0.30) || (c.flips === 0 && inner(c.kind, c.stats) > limits(c.kind, this.table.target).low - 6))); if (turn) return `${n(turn)} ${turn.stats.brown[dn(turn)]! > 0.42 ? 'ya tomó color abajo' : 'ya pide vuelta'}: apuntale y apretá F. Con G das vuelta todo.`;
     const pale = ready[0]; if (pale) return `${n(pale)} está ${g(pale.kind, 'cocido', 'cocida')} pero ${g(pale.kind, 'pálido', 'pálida')}: ${this.grillH > GRILL.minH + 0.015 ? 'bajá la parrilla (rueda o S) para que tome color' : left > 0.3 ? 'arrimale brasa con la pala (2)' : `con esta brasa no toma más color. Lleva${lo(pale.kind)} a la derecha, hasta la tabla`}.`;
-    if (on.length && s.bed.massUnderGrill < 1.9 && left > 0.4) return 'Quedan pocas brasas abajo de la carne: con la pala (2), arrastrá las que quedaron en el brasero, también las de los bordes.';
+    /* how much is "few" depends on what is cooking; after a pass of the shovel it waits half a minute, so a player who did what it said is not told again at once while the brasero drops more */
+    const load = on.reduce((a, c) => a + c.spec.massKg, 0), need = clamp(0.9 + 0.3 * load, 1.1, 1.8);
+    if (on.length && under < need && left > 0.4 && this.realT - this.rakedT > 30) return 'Quedan pocas brasas abajo de la carne: con la pala (2), arrastrá las que quedaron en el brasero, también las de los bordes.';
     const slow = this.grillH > 0.175 ? on.find((c) => c.flipT < 0 && c.grilled > 45 && c.flips === 0 && c.stats.brown[dn(c)]! < 0.16) : undefined; if (slow) return `A ${the(slow.kind)} no le agarra color: bajá un poco la parrilla (rueda o S).`.replace('A el ', 'Al ');
     const chori = this.choris.length < 2 && !this.canServe ? this.cuts.find((c) => c.kind === 'chorizo' && c.pose.place === 'tabla' && c.cooked && isReady('chorizo', c.stats) && c.cutX === null) : undefined;
     if (chori && this.hunger > 0.15) return `${this.view3 === 'tabla' ? 'La mesa tiene hambre: apuntale al chorizo y apretá C' : 'La mesa tiene hambre: en la tabla (E), apretá C sobre el chorizo'} y sale un choripán.`;
@@ -350,7 +352,7 @@ export class Game {
       S.position.set(x, FIREBOX.floorY + (this.down ? 0.004 : 0.07), z); const yaw = clamp(Math.sin(this.shA) * 0.6 - 1.15, -1.9, -0.5); S.rotation.set(0, yaw, 0);
       const lean = -Math.sin(yaw), run = (GRILL.z1 + 0.05 - z) / lean - 0.09, room = this.gh.x - 0.06 - (S.position.y - FIREBOX.floorY + 0.012); // the rod ducks under the front channel, then rises to the hands
       Y.shovelRod.rotation.z = run > 0.02 ? clamp(Math.atan2(room, run), 0.03, 0.62) : 0.62; H.hold(Y.shovelRod, GRIPS.pala, cam);
-      if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
+      if (this.down) { const cur = _a.set(x, 0, z); if (this.lastRake) { const dx = cur.x - this.lastRake.x, dz = cur.z - this.lastRake.z; if (Math.hypot(dx, dz) > 0.004) { this.rakedT = this.realT; this.sim.send({ t: 'rake', x: this.lastRake.x, z: this.lastRake.z, dx, dz, width: 0.15 }); this.acts.push('rake'); this.lastAct = this.realT; this.audio?.play('pala', x, 0.82, z, clamp(Math.hypot(dx, dz) * 18, 0.2, 1)); if (this.rakeN++ % 5 === 0) this.v.vfx.spark(x, 0.84, z, 1, 0.5); this.lastRake.copy(cur); } } else this.lastRake = cur.clone(); } void q;
     }
     if (play && this.tool === 'sal') { const j = this.down ? 1 : 0; _a.set(x + Math.sin(this.time * 23) * 0.006 * j, planeFloor + 0.120 + Math.sin(this.time * 31) * 0.004 * j, z + Math.cos(this.time * 19) * 0.007 * j); H.hold(null, GRIPS.sal, cam, _a); }
     if (play && this.tool === 'mano') { const j = this.handT >= 0 ? 1 : 0, tr = Math.max(0, this.v.post.sting.value) * 0.004; const q = this.touchT >= 0 && this.touched ? this.touched : null; if (q) { this.touchT += dt; if (this.touchT > 0.7) this.touchT = -1; } const poke = q ? Math.sin(Math.PI * clamp(this.touchT / 0.7)) : 0;
