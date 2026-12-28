@@ -103,3 +103,8 @@ Tools: `tools/blender/prop_prep.py`, `tools/prop_pack.sh`, `tools/lab.sh` (fast 
 - Shop: `src/shop/dato.ts` (Don Cacho's tip per table, said on entering; following it is +0.3 and a verdict line), haggling (`¿Me hacés precio?`, one try: a regular gets 8 %, the family promise 5 %, calling it expensive loses the yapa), the yapa (a free chorizo at the door if you chatted or filled the bags). `tienda.html?mesa=<id>` loads the shop for a table.
 - Lines that mention the vacío stay quiet when the piece in view is something else; new lines key on what is really on the grill (`Facts.has`).
 - Headless runs, seed 7, careful player: familia 647 s, pibes ~490 s, suegro 610 s, abuela ~460 s (pass lowered 6.8 -> 6.5 with the ready embers), treinta 766 s.
+
+Later the same night (09:30 UTC):
+- Hands: the scanned Rocketbox hand melted every fist into a small mitten that the forearm hid from the cook's eye. Fists (tongs, knife, shovel, fan) are the sculpted distance-field hand again, with leaner fingers and creases on the palm side only (the ring all round read as painted smudges). The scan stays for the pinch of salt and the open palm; the forearm widens 7-9 % under it (hands.ts hold()).
+- Fire: vfx.ts shows flame levels on a pow(level, 0.55) curve, so the first minute of kindling shows tongues and not only glowing sticks. look.ts takes small= to picture it.
+- tools/bot.cjs cannot run the 30-guest table to the verdict: it keeps trying to put a piece on a full grill. The headless player does (6.9).
