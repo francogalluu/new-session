@@ -690,6 +690,63 @@ add('final.mal',
   ['caro-nadie-se-acuerda', 'Lo bueno de treinta es que nadie se acuerda quién lo hizo.', TR],
 );
 
+/* the reactions every table hears most (the shovel, a log, a flare dying, the heat): more of them, so the third Sunday still surprises */
+add('pala',
+  ['tincho-pala-golf', 'Con la pala tenés swing. Para el golf no, pero tenés.'],
+  ['ruben-pala-arquitecto', 'Eso. Acomodá la brasa como si fuera tu casa. Bueno, mejor que tu casa.'],
+  ['vieja-pala-mantel', 'Con cuidado con la pala, nene, que salta una brasa y me quema el mantel.'],
+  ['primo-pala-despues', '¿Me prestás la pala después? Un ratito. Para ver.'],
+);
+add('tronco',
+  ['caro-tronco-chimenea', 'Otro leño. Esto termina siendo una chimenea con carne.'],
+  ['ruben-tronco-a-tiempo', 'Leño a tiempo. Se ve que alguien te enseñó. Yo, digo.'],
+  ['tincho-tronco-calefaccion', 'Echale nomás, que con este fresco el fuego es calefacción.'],
+  ['abuela-tronco-abuelo', 'Tu abuelo ponía el leño y se quedaba mirándolo como a un hijo.'],
+);
+add('llama.fin',
+  ['caro-llama-fin-aplauso', 'Se apagó. ¿Aplaudimos o hacemos como que no pasó?'],
+  ['tincho-llama-fin-cejas', 'Se apagó. Fijate si tenés las dos cejas.'],
+  ['vieja-llama-fin-respiro', 'Ay, ya está. Ya respiro. Seguí, seguí.'],
+);
+add('llama.larga',
+  ['caro-llama-larga-nombre', 'Si la llama dura un poco más, le ponemos nombre.'],
+);
+add('brasas.bien',
+  ['ruben-brasa-alfombra', 'Esa brasa está pareja como alfombra de hotel.'],
+  ['caro-brasa-calorcito', 'Qué calorcito lindo da. Me quedo acá. No me pidas que ayude.'],
+  ['viejo-brasa-foto', 'Así se ve una brasa. Sacale una foto, que no siempre sale.'],
+);
+add('brasas.fuerte',
+  ['tincho-brasa-sol', 'Eso no es brasa, es el sol. Te va a broncear la tira.'],
+  ['caro-brasa-cara', 'Me arde la cara desde la mesa. Eso no es normal.'],
+  ['ruben-brasa-fundicion', 'Te sobra brasa. Mandala al costado, que esto no es una fundición.'],
+);
+add('levantar.bien',
+  ['tincho-levantar-honores', 'Eso, a la tabla. Se va con honores.'],
+  ['vieja-levantar-color', 'Qué lindo color. Mirá, mirá qué color.'],
+  ['caro-levantar-foto', 'Esa la saco en foto. Para el recuerdo y para las pruebas.'],
+);
+add('soplar',
+  ['tincho-soplar-dj', 'Dale con el abanico. Parecés DJ de cumbia.'],
+  ['caro-soplar-ceniza', 'Me voló ceniza al vaso. Ahora es fernet con carácter.'],
+  ['ruben-soplar-huracan', 'Un poquito, nomás. La brasa quiere aire, no un huracán.'],
+);
+add('parrilla.baja',
+  ['tincho-parrilla-baja-entera', 'Está tan abajo que la carne se va a enterar de todo.'],
+  ['ruben-parrilla-baja-martir', 'Subila un diente. La carne no es mártir.'],
+);
+add('parrilla.alta',
+  ['tincho-parrilla-alta-tele', 'Desde ahí arriba la carne ve el fuego por televisión.'],
+  ['ruben-parrilla-alta-manana', 'Bajala un poco, que así la comemos mañana.'],
+);
+add('poner',
+  ['caro-poner-empezo', 'Ahora sí. Ahora empezó el domingo.'],
+);
+add('punto.cerca',
+  ['tincho-punto-pancho', 'Ya casi. Lo sé porque Pancho se paró.'],
+  ['ruben-punto-cachito', 'Le falta un cachito. Un cachito es un cachito, no media hora.'],
+);
+
 /* ================================================================== what is really on the grill */
 const has = (k: string) => ({ when: (f: Facts) => f.has(k) });
 add('charla',

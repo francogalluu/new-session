@@ -18,6 +18,17 @@ const byTrigger = new Map<string, Line[]>();
 for (const l of LINES) if (l.trigger) (byTrigger.get(l.trigger) ?? byTrigger.set(l.trigger, []).get(l.trigger)!).push(l);
 
 const VACIO_LINE = /vac[ií]o/i;
+/** The lines heard lately, kept between games (and between visits, where the browser keeps them). Oldest drop out. */
+const Heard = (() => {
+  const KEY = 'asador.oidas', MAX = 160; let mem: string[] = [];
+  const ls = (): Storage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
+  try { const v = JSON.parse(ls()?.getItem(KEY) ?? '[]') as unknown; if (Array.isArray(v)) mem = v.filter((x): x is string => typeof x === 'string').slice(-MAX); } catch { /* a bad note is no note */ }
+  return {
+    read: (): readonly string[] => mem,
+    add: (id: string): void => { mem = [...mem.filter((x) => x !== id), id].slice(-MAX); try { ls()?.setItem(KEY, JSON.stringify(mem)); } catch { /* full or private: memory only */ } },
+  };
+})();
+
 export class DialogueDirector {
   private rng: Rng;
   private said = new Set<string>();
@@ -35,7 +46,9 @@ export class DialogueDirector {
   private follow: string | null = null; private lastWho: CharacterId | null = null;
 
   /** `here`: who came to this table; `table`: its level id. Nobody absent speaks or is answered for. */
-  constructor(seed: number, private here: ReadonlySet<CharacterId> = new Set(CAST), private table = 'familia') { this.rng = new Rng(seed ^ 0x5a17); }
+  constructor(seed: number, private here: ReadonlySet<CharacterId> = new Set(CAST), private table = 'familia') { this.rng = new Rng(seed ^ 0x5a17); this.heard = new Set(Heard.read()); }
+  /** What the player heard over the last Sundays: picked last, so the second asado does not sound like the first. */
+  private heard: ReadonlySet<string>;
 
   /** -3 (fed up) .. +3 (delighted). */
   mood(who: CharacterId): number { return this._mood[who]; }
@@ -143,7 +156,7 @@ export class DialogueDirector {
       const pool = (byTrigger.get(tr.id) ?? []).filter((l) => this.usable(l, f));
       if (!pool.length) continue;
       // callbacks first, then what only this table says; not the same voice twice in a row
-      const score = (l: Line) => this.rng.next() + (l.needs ? 0.55 : 0) + (l.when ? 0.25 : 0) + (l.table ? 0.5 : 0) - (l.who === this.lastWho ? 0.8 : 0) - (l.who === 'pancho' ? 0.25 : 0);
+      const score = (l: Line) => this.rng.next() + (l.needs ? 0.55 : 0) + (l.when ? 0.25 : 0) + (l.table ? 0.5 : 0) - (this.heard.has(l.id) ? 0.7 : 0) - (l.who === this.lastWho ? 0.8 : 0) - (l.who === 'pancho' ? 0.25 : 0);
       let line = pool[0]!, ls = -9;
       for (const l of pool) { const q = score(l); if (q > ls) { ls = q; line = l; } }
       const s = this.rng.next() * 0.6 - (h ? h.n * 0.35 : 0) + (tr.id === 'charla' ? -0.1 : 0);
@@ -153,7 +166,7 @@ export class DialogueDirector {
   }
 
   private emit(l: Line, prio: 0 | 1 | 2 | 3 | number, interrupt: boolean, tr?: TriggerDef): SayLine {
-    this.said.add(l.id);
+    this.said.add(l.id); Heard.add(l.id);
     if (tr) {
       const h = this.fired.get(tr.id); this.fired.set(tr.id, { at: this.t, n: (h?.n ?? 0) + 1 });
       const mm = TRIGGER_MOOD[tr.id]; if (mm) for (const k in mm) this.bump(k as CharacterId, mm[k as CharacterId]!);
