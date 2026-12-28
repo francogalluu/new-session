@@ -45,7 +45,7 @@ export class EventDirector {
     if (this.active) { this.t += dt; this[this.active](dt, S); return; }
     if (!cooking) return; this.next -= dt; if (this.next > 0 || !calm || S.held) return;
     // the table's own trouble always comes first; after it, what this table can bring, gentler on the easy setting
-    this.waited += this.log.includes(this.bill.first) ? 0 : 1; const B = this.bill, firstDone = this.log.includes(B.first) || this.waited > 8, pool = firstDone ? B.kinds.filter((k) => this.level !== 'facil' || (k !== 'rueda' && k !== 'manoteo') || k === B.first) : [B.first];
+    this.waited += this.log.includes(this.bill.first) ? 0 : 1; const B = this.bill, firstDone = this.log.includes(B.first) || this.waited > 25, pool = firstDone ? B.kinds.filter((k) => this.level !== 'facil' || (k !== 'rueda' && k !== 'manoteo') || k === B.first) : [B.first];
     const can = pool.filter((k) => (k !== this.last || pool.length === 1) && this.possible(k, S) && !(this.lastLost && (k === 'rueda' || k === 'manoteo'))); if (!can.length) { this.next = 8; return; }
     this.start(can[this.rng.int(can.length)]!, S);
   }
