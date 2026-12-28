@@ -10,7 +10,7 @@ const { open } = require('./captura.cjs');
   await p.evaluate(async ([k]) => { const x = window.asador.game.x; for (let i = 0; i < 60; i++) await window.asador.frame(1 / 20, false); x.plan = [{ at: x.t + 0.1, kind: k }]; }, [kind]);
   let tapped = false;
   for (let n = 0; n < 12; n++) {
-    await p.evaluate(async () => { for (let i = 0; i < 12; i++) await window.asador.frame(1 / 20, false); await window.asador.frame(1 / 30, true); });
+    await p.evaluate(async ([k]) => { for (let i = 0; i < k; i++) await window.asador.frame(1 / 20, false); await window.asador.frame(1 / 30, true); }, [+(process.env.CADA ?? 12)]);
     const st = await p.evaluate(() => { const x = window.asador.game.x, a = document.querySelector('.xp-alert'); const r = a && !a.hidden ? a.getBoundingClientRect() : null; return { tr: x.state.trouble, t: x.trouble?.t ?? -1, a: r ? [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight] : null }; });
     await p.screenshot({ path: `shots/${name}_${n}.png`, timeout: 120000 }); console.log(n, el(), JSON.stringify(st));
     if (!tapped && +tapAt >= 0 && st.t >= +tapAt && st.a) { tapped = true; await p.evaluate(([x, y]) => window.asador.game.x.tap(x, y), st.a); console.log('toque', st.a); }

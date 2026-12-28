@@ -314,7 +314,7 @@ export class Game {
     const fl = s.flares.some((f) => f.s > 0.3); if (fl && !this.flaring) { this.flares++; this.rig.shake = 0.5; } this.flaring = fl;
     // camera + lens
     this.hud.holding(!!held && play);
-    const L = held ?? (this.hover && this.view3 === 'parrilla' ? this.hover : this.last), g = this.phase === 'final' ? this.main : L, f = this.view3 === 'brasas' ? _f.set(this.hx.x * 0.4, 0.86, 0.12) : _f.set(this.view3 === 'parrilla' ? clamp(g.sx.x, GRILL.x0, GRILL.x1) : g.sx.x, this.floorOf(g) + 0.03, g.sz.x + 0.03); this.rig.update(dt, this.time, this.mx, this.my, this.phase === 'titulo' ? _f.set(0.1, 1.06, 0) : this.service ? this.service.focus : f); V.post.focus.value = this.rig.focus; V.post.bokeh.value = this.rig.bokeh; V.post.focusRange.value = 0.55 + this.rig.focus * 0.35;
+    const L = held ?? (this.hover && this.view3 === 'parrilla' ? this.hover : this.last), g = this.phase === 'final' ? this.main : L, f = this.view3 === 'brasas' ? _f.set(this.hx.x * 0.4, 0.86, 0.12) : _f.set(this.view3 === 'parrilla' ? clamp(g.sx.x, GRILL.x0, GRILL.x1) : g.sx.x, this.floorOf(g) + 0.03, g.sz.x + 0.03); this.rig.update(dt, this.time, this.x ? 0 : this.mx, this.x ? 0 : this.my, this.phase === 'titulo' ? _f.set(0.1, 1.06, 0) : this.service ? this.service.focus : f); V.post.focus.value = this.rig.focus; V.post.bokeh.value = this.rig.bokeh; V.post.focusRange.value = 0.55 + this.rig.focus * 0.35;
     const c = V.camera; c.getWorldDirection(_d); this.audio?.setListener(c.position.x, c.position.y, c.position.z, _d.x, _d.y, _d.z);
     if (this.phase === 'titulo' || this.paused) return;
     if (this.x) { if (!this.paused) this.x.update(dt, s); } else
