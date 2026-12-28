@@ -108,7 +108,7 @@ const FORE = [-0.020, -0.0185, -0.015, -0.010, -0.004, 0.004, 0.016, 0.034, 0.05
 export interface Grip { pose: PoseName; at: THREE.Vector3; rot: THREE.Euler; }
 /** Wrist frames, measured in each tool's own axes. */
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
-  pinza: { pose: 'pinza', at: new THREE.Vector3(-0.060, 0.002, 0.385), rot: new THREE.Euler(0, 0, Math.PI / 2) },   // thumb on one arm, fingers round the other, as the sculpted hand was tuned
+  pinza: { pose: 'pinza', at: new THREE.Vector3(-0.0135, 0.0817, 0.33), rot: new THREE.Euler(-0.9708, -1.5708, 0, 'YXZ') },   // a fist round both arms near the hinge, rolled so the knuckles face the cook   // thumb on one arm, fingers round the other, as the sculpted hand was tuned
   cuchillo: { pose: 'puño', at: new THREE.Vector3(-0.110, 0.065, 0.018), rot: new THREE.Euler(-0.860, -1.853, -1.205, 'YXZ') },   // handle along +x: index finger to the blade, back of the hand to the right, forearm behind and above
   abanico: { pose: 'puño', at: new THREE.Vector3(0.078, -0.175, 0.032), rot: new THREE.Euler(0, Math.PI / 2, -Math.PI / 2, 'YXZ') },
   pala: { pose: 'puño', at: new THREE.Vector3(0.80, 0.033, 0.076), rot: new THREE.Euler(0, 0, 0) },
@@ -134,6 +134,26 @@ export class Hands {
       if (!src) throw new Error(`mano.glb: falta ${FILE[name]!}`); const h = new THREE.Mesh((src as THREE.Mesh).geometry, m); h.userData.scan = true; h.castShadow = h.receiveShadow = true; h.frustumCulled = false; h.visible = false; this.hands.set(name, h); this.root.add(h);
     }
   }
+  /** The arm from the elbow to the fingertips as one skinned mesh (docs/ASSETS.md): when it loads it replaces every hand and the drawn forearm. */
+  private rig: { mesh: THREE.SkinnedMesh; bone: Map<string, THREE.Bone>; rest: Map<string, THREE.Matrix4>; quat: Map<string, THREE.Quaternion>; poses: Record<string, Record<string, number[]>>; elbow: THREE.Vector3 } | null = null;
+  private drawn: THREE.Object3D[] = [];
+  async loadArm(base: string): Promise<void> {
+    const { texture, vec3, float, mix, uv, normalWorld } = tsl, at = (f: string) => `${base}models/mano/${f}`;
+    const [g, poses] = await Promise.all([new GLTFLoader().loadAsync(at('brazo.glb')), fetch(at('brazo.json')).then((r) => r.json() as Promise<Record<string, Record<string, number[]>>>)]);
+    let mesh: THREE.SkinnedMesh | null = null; g.scene.traverse((o) => { if (!mesh && (o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; }); if (!mesh) throw new Error('brazo.glb: sin malla');
+    const M = mesh as THREE.SkinnedMesh, src = M.material as THREE.MeshStandardMaterial, U = uv();
+    const base0 = src.map ? texture(src.map, U).rgb : vec3(0.6, 0.45, 0.38), rgh = src.roughnessMap ? texture(src.roughnessMap, U).g : float(0.5), nrm = src.normalMap ? texture(src.normalMap, U).xy.mul(2).sub(1) : tsl.vec2(0, 0), fr = this.mats.frame(U);
+    /* a pale, pink studio skin: toward a cook who spends Sundays outside, keeping its own light and dark; matte, as skin is outdoors */
+    const lum = base0.dot(vec3(0.3, 0.55, 0.15)), col = mix(base0.mul(vec3(0.86, 0.70, 0.60)), vec3(0.44, 0.29, 0.21).mul(lum.mul(1.7)), 0.30);
+    M.material = this.mats.make({ color: col, rough: rgh.mul(0.35).add(0.52), normalW: this.mats.perturb(normalWorld, fr.T, fr.B, nrm.mul(tsl.vec2(1, -1)), 1.0), specTint: vec3(0.70, 0.68, 0.66), wrap: float(0.30) });
+    M.castShadow = M.receiveShadow = true; M.frustumCulled = false;
+    g.scene.updateMatrixWorld(true); const bone = new Map<string, THREE.Bone>(), rest = new Map<string, THREE.Matrix4>(), quat = new Map<string, THREE.Quaternion>();
+    for (const b of M.skeleton.bones) { bone.set(b.name, b); rest.set(b.name, b.matrixWorld.clone()); quat.set(b.name, b.quaternion.clone()); }
+    const key = (k: string) => k.replace(/[.\s]/g, ''), P: Record<string, Record<string, number[]>> = {}; for (const [n, v] of Object.entries(poses)) { P[n] = {}; for (const [b, q] of Object.entries(v)) P[n]![key(b)] = q; }
+    const e = new THREE.Vector3().setFromMatrixPosition(rest.get('defforearmupperr') ?? rest.get('defarmlowerr')!);
+    this.rig = { mesh: M, bone, rest, quat, poses: P, elbow: e }; this.root.add(g.scene);
+    for (const h of this.hands.values()) h.visible = false; this.root.visible = false;
+  }
   constructor(mats: Materials) {
     const { texture, vec2, vec3, float, mix, smoothstep, positionGeometry, normalWorld, positionWorld, attribute, uv, sin } = tsl, t = mats.noise.tile, f = mats.box(positionGeometry, tsl.normalGeometry);
     const skin = (tone: N): THREE.Material => {
@@ -153,6 +173,7 @@ export class Hands {
     const roll = (z0: number, L: number, a: number, b: number, seed: number) => { const g = sweep(circle(1, 56), Array.from({ length: 15 }, (_, i) => v(z0 + (i / 14) * L, -0.003)), X, (u) => { const e = Math.pow(Math.sin(Math.min(1, u * 5 + 0.12) * 1.57), 0.6); return [a * (0.90 + 0.10 * e), b * (0.88 + 0.12 * e)]; }), P = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), l = Math.hypot(x, y) || 1, d = (fbm3(x * 26, y * 26, z * 38, 3, seed) - 0.5) * 0.016 + (fbm3(x * 70, y * 70, z * 90, 2, seed + 1) - 0.5) * 0.004; P.setXYZ(i, x + (x / l) * d, y + (y / l) * d, z + d * 0.4); } g.computeVertexNormals(); return g; };
     const p = positionGeometry, ang = tsl.atan(p.y, p.x).mul(0.041), chk = (x: N, w: number) => smoothstep(w, w + 0.03, tsl.abs(tsl.fract(x).sub(0.5))), a1 = chk(ang.mul(24), 0.22), a2 = chk(p.z.mul(24), 0.22), th = smoothstep(0.455, 0.475, tsl.abs(tsl.fract(ang.mul(24).add(0.25)).sub(0.5))).max(smoothstep(0.455, 0.475, tsl.abs(tsl.fract(p.z.mul(24).add(0.25)).sub(0.5)))), weave = sin(ang.mul(5200)).mul(sin(p.z.mul(5200))), fz = texture(t, vec2(ang, p.z).mul(30)).r;
     const cloth = mats.make({ color: mix(mix(vec3(0.030, 0.045, 0.085), vec3(0.20, 0.028, 0.026), a1.mul(0.5).add(a2.mul(0.5))), vec3(0.42, 0.38, 0.32), th.mul(0.55)).mul(weave.mul(0.10).add(1)).mul(mix(float(0.75), 1.2, fz)), rough: float(0.94), side: THREE.DoubleSide, normalW: normalWorld });
+    this.drawn = [...this.arm.children];
     put(roll(0.165, 0.052, 0.0465, 0.0435, 21), cloth); put(roll(0.196, 0.30, 0.0520, 0.0500, 33), cloth); this.root.add(this.arm); this.root.visible = false;
   }
   /** Places the wrist at `grip` in `parent`'s axes; the elbow hangs from the shoulder of whoever is looking. */
@@ -165,7 +186,24 @@ export class Hands {
     const hz = _z.set(0, 0, 1).applyQuaternion(h.quaternion), lim = 0.95, a = Math.acos(Math.max(-1, Math.min(1, hz.dot(this.p)))); if (a > lim) this.p.lerp(hz, 1 - lim / a).normalize();
     const up = _u.set(0, 1, 0).applyQuaternion(h.quaternion), x = _x.crossVectors(up, this.p).normalize(); up.crossVectors(this.p, x); this.q.setFromRotationMatrix(_m.makeBasis(x, up, this.p)); this.arm.position.copy(h.position); this.arm.quaternion.copy(this.q);
     if (h.userData.scan) this.arm.scale.set(1.07, 1.09, 1); else this.arm.scale.setScalar(1);   // the scanned wrist is a little thicker than the sculpted one
+    if (this.rig) this.pose(g, up);
+  }
+  /** The skinned arm: the hand bone exactly where the grip puts the hand, the forearm swung (and twisted) round the wrist toward the elbow, the fingers in the grip's pose. */
+  private pose(g: Grip, handUp: THREE.Vector3): void {
+    const R = this.rig!; for (const h of this.hands.values()) h.visible = false; for (const o of this.drawn) o.visible = false;
+    const G = this.m, wrist = _w.setFromMatrixPosition(G);
+    // forearm frame at rest (wrist at the origin, z toward the elbow) and the one wanted now (z along this.p, y as close to the back of the hand as it can be)
+    const z0 = _a.copy(R.elbow).normalize(), y0 = _b.set(0, 1, 0).addScaledVector(z0, -z0.y).normalize(), x0 = _c.crossVectors(y0, z0);
+    const r0 = _m0.makeBasis(x0, y0, z0), z1 = this.p, y1 = _d.copy(handUp).addScaledVector(z1, -handUp.dot(z1)).normalize(), x1 = _f.crossVectors(y1, z1), r1 = _m1.makeBasis(x1, y1, z1);
+    const T = _m2.copy(r1).multiply(r0.transpose()).setPosition(wrist);
+    const set = (name: string, W: THREE.Matrix4): void => { const b = R.bone.get(name); if (!b) return; const pw = b.parent ? b.parent.matrixWorld : _I; _m3.copy(pw).invert().multiply(W).decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(false); };
+    for (const n of ['defarmlowerr', 'defforearmupperr', 'defforearmlowerr']) set(n, _m4.copy(T).multiply(R.rest.get(n)!));
+    set('defhandr', _m4.copy(G).multiply(R.rest.get('defhandr')!));
+    const P = R.poses[g.pose === 'puño' ? 'puno' : g.pose] ?? {};
+    for (const [n, b] of R.bone) { if (!n.startsWith('deff') && !n.startsWith('defpalm')) continue; const q = P[n]; b.quaternion.copy(R.quat.get(n)!); if (q) b.quaternion.multiply(_qq.set(q[1]!, q[2]!, q[3]!, q[0]!)); }
+    R.bone.get('defhandr')!.updateMatrixWorld(true);
   }
   hide(): void { this.root.visible = false; }
 }
+const _w = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _f = new THREE.Vector3(), _m0 = new THREE.Matrix4(), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _m4 = new THREE.Matrix4(), _I = new THREE.Matrix4(), _qq = new THREE.Quaternion();
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1), _z = new THREE.Vector3(), _u = new THREE.Vector3(), _x = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
