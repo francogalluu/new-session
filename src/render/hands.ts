@@ -108,7 +108,7 @@ const FORE = [-0.020, -0.0185, -0.015, -0.010, -0.004, 0.004, 0.016, 0.034, 0.05
 export interface Grip { pose: PoseName; at: THREE.Vector3; rot: THREE.Euler; }
 /** Wrist frames, measured in each tool's own axes. */
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
-  pinza: { pose: 'pinza', at: new THREE.Vector3(-0.0135, 0.0817, 0.33), rot: new THREE.Euler(-0.9708, -1.5708, 0, 'YXZ') },   // a fist round both arms near the hinge, rolled so the knuckles face the cook   // thumb on one arm, fingers round the other, as the sculpted hand was tuned
+  pinza: { pose: 'pinza', at: new THREE.Vector3(-0.076, 0.0328, 0.33), rot: new THREE.Euler(0.0292, -1.5708, 0, 'YXZ') },   // a fist round both arms near the hinge, knuckles toward the cook and the forearm down to the corner, so a close look at the grill never fills with the hand
   cuchillo: { pose: 'puño', at: new THREE.Vector3(-0.110, 0.065, 0.018), rot: new THREE.Euler(-0.860, -1.853, -1.205, 'YXZ') },   // handle along +x: index finger to the blade, back of the hand to the right, forearm behind and above
   abanico: { pose: 'puño', at: new THREE.Vector3(0.078, -0.175, 0.032), rot: new THREE.Euler(0, Math.PI / 2, -Math.PI / 2, 'YXZ') },
   pala: { pose: 'puño', at: new THREE.Vector3(0.80, 0.033, 0.076), rot: new THREE.Euler(0, 0, 0) },
