@@ -60,7 +60,7 @@ const DIAG: V3 = [0.62, 0, 0.78];
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
   pinza: fit('pinza', [0, 0, 1], [1, 0, 0], [0, 0, 0.36], [1, 0, 0], [0.25, 0, 0.97]),   // a hand's width below the spring loop; one arm under the thumb, the other in the fingers
   cuchillo: fit('puño', [-1, 0, 0], [0, 1, 0], [-0.062, 0, 0], [0, 1, 0]),   // handle behind the bolster, spine up, edge toward the fingertips
-  abanico: fit('puño', [0, -1, 0], [0, 0, -1], [0, -0.19, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
+  abanico: fit('puño', [0, -1, 0], [0, 0, -1], [0, -0.17, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
   pala: fit('puño', [1, 0, 0], [0, 1, 0], [0.93, 0, 0], [0, 1, 0]),   // the wooden grip at the rod's end
   sal: { pose: 'pizca', at: new THREE.Vector3(0.030, 0.085, 0.078), rot: new THREE.Euler(-0.10, 0.55, 0, 'YXZ') },
   palma: { pose: 'palma', at: new THREE.Vector3(0.02, 0.0, 0.080), rot: new THREE.Euler(0.26, 0.42, 0, 'YXZ') },

@@ -47,7 +47,7 @@ export class CameraRig {
   private p = new THREE.Vector3(); private t = new THREE.Vector3(); private vp = new THREE.Vector3(); private vt = new THREE.Vector3(); private fov = 42; private vf = 0;
   private lx = 0; private ly = 0; shot: keyof typeof SHOTS = 'titulo'; bokeh = 2; focus = 1; sens = 1; shake = 0; private kv = 0; private ky = 0; private step = 0; private roll = 0; /** No shake, sway, dips or roll: captures, and people whose system asks for less motion. */ still = calm();
   /** The head is swinging from one place to another. */
-  get turning(): boolean { return this.vp.length() + this.vt.length() > 0.45; }
+  get turning(): boolean { return this.vt.length() > 1.0; }   // a real swing, not the slow settling at the end
   constructor(private cam: THREE.PerspectiveCamera) { this.snap(); }
   snap(): void { const s = this.station; this.p.set(...s.p); this.t.set(...s.t); this.fov = s.fov; this.bokeh = s.bokeh; this.vp.set(0, 0, 0); this.vt.set(0, 0, 0); this.vf = 0; }
   /** Guided walk: `path` = [x, y, z, how far the eyes have turned toward the table 0..1]. */

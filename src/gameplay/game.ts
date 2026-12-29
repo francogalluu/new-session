@@ -383,7 +383,7 @@ export class Game {
     const gripped = this.held ?? this.cuts.find((c) => c.flipT >= 0) ?? null, planeFloor = this.view3 === 'tabla' ? counterY(this.hx.x) : FIREBOX.floorY + this.gh.x;
     const Y = this.v.yard, x = this.hx.x, y = this.hy.x, z = this.hz.x; Y.restTools(); let sting = 0; const H = this.v.hands, cam = this.v.camera; H.hide();
     if (this.rig.shot === 'vistazo' || this.rig.shot === 'perro') return;   // the head turned away: hands out of sight
-    if (this.rig.turning && !gripped && !this.carryJob) return;   // while the head swings from the fire to the board, the arm stays down out of sight
+    if (this.rig.turning && !gripped && !this.carryJob && this.tool !== 'abanico') return;   // while the head swings from the fire to the board, the arm stays down out of sight
     if (play && this.tool === 'pinza' && (gripped || this.view3 !== 'brasas')) {
       const rel = !gripped && this.letGo && this.time < this.letGo.until && this.cuts.includes(this.letGo.c) ? this.letGo.c : null, pinch = gripped && gripped.flipT >= 0 && gripped.flipT < PRE - 0.07 ? 0 : 1;
       const reach = this.carryJob && this.carryJob.t < 0 ? this.carryJob : null, T = Y.tongs, grip = gripped ? pinch : reach ? (reach.t > -0.07 ? 1 : 0) : this.down ? 0.8 : 0, c = gripped ?? rel ?? this.last, turning = c.flipT >= 0, W = c.spec.width, r = W * 0.31;
@@ -415,7 +415,7 @@ export class Game {
       const F = Y.fan; F.visible = true; const ph = (this.time * 2.7 + 0.02 * Math.sin(this.time * 5.3)) % 1; let w = this.down ? (ph < 0.4 ? Math.cos((ph / 0.4) * Math.PI) : -Math.cos(((ph - 0.4) / 0.6) * Math.PI)) : 0, edge = 0;
       // a tap is one stroke: a quick flick down with the face to the coals, then back up turning edge-on so it cuts the air
       if (this.fanT >= 0) { this.fanT += dt; const k = this.fanT; if (k < 0.16) w = -Math.sin((k / 0.16) * Math.PI / 2); else if (k < 0.56) { const b = (k - 0.16) / 0.40; w = -Math.cos(b * Math.PI / 2); edge = Math.sin(b * Math.PI); } else this.fanT = -1; }
-      F.scale.setScalar(0.72); F.position.set(x - w * 0.03, 1.0 + w * 0.06, z + 0.22); F.rotation.set(-0.75 + w * 0.85, edge * 1.25, w * 0.12, 'XYZ');   // a big stroke: the whole fan drops and swings, led by the wrist H.hold(F, GRIPS.abanico, cam);
+      F.scale.setScalar(0.72); F.position.set(x - w * 0.03, 1.04 + w * 0.06, z + 0.30); F.rotation.set(-0.75 + w * 0.85, edge * 1.25, w * 0.12, 'XYZ');   /* a big stroke: the whole fan drops and swings, led by the wrist */ H.hold(F, GRIPS.abanico, cam);
       if (this.down) { this.blowAcc += dt; if (this.blowAcc > 0.12) { this.blowAcc = 0; this.sim.send({ t: 'blow', x, z, strength: 0.8 }); this.act('blow'); this.audio?.play('soplar', x, 0.95, z, 0.7); if (this.v.time.value * 7 % 1 < 0.6) this.v.vfx.spark(x, 0.85, z, 2, 0.7); } }
     }
     if (play && this.tool === 'cuchillo' && this.view3 === 'tabla') { const K = Y.knife; const cc = this.last; if (this.cutT >= 0 && this.cutT < 1.05 && cc.cutX !== null) { const u = clamp(this.cutT / 0.95), pull = Math.sin(u * Math.PI * 4) * 0.045, top = this.floorOf(cc) + cc.spec.thickness; K.position.set(cc.sx.x + cc.cutX * cc.shrink, top + 0.012 - (cc.spec.thickness + 0.004) * smooth(0, 1, u), cc.sz.x + 0.115 + pull); K.rotation.set(0, Math.PI / 2, -0.10 + 0.05 * Math.cos(u * Math.PI * 4), 'YXZ'); } else if (this.rig.shot !== 'corte') { K.position.set(x, BOARD.y + 0.075, z + 0.10); K.rotation.set(0, Math.PI / 2, 0.22, 'YXZ'); } if (this.rig.shot !== 'corte' || (this.cutT >= 0 && this.cutT < 1.05)) H.hold(K, GRIPS.cuchillo, cam); }
