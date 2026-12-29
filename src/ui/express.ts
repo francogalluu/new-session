@@ -36,14 +36,15 @@ export class ExpressHud {
   pop(text: string, pts: number, tone: Tone, x = 0.5, y = 0.42): void {
     const p = el('div', `xp-pop xp-${tone}`, el('b', '', text), ...(pts ? [el('span', '', `+${pts}`)] : []));
     this.pops.append(p); const m = Math.min(0.5, (p.offsetWidth * 0.58 + 5) / innerWidth); /* it swells to 1.15 */ x = Math.max(m, Math.min(1 - m, x)); p.style.left = `${x * 100}%`; const W = p.offsetWidth, H = p.offsetHeight; let top = Math.max(y * innerHeight, H * 1.65);
-    if (this.phone) {   // narrow screen: one under the other, and under the order of the moment, never on top of each other
-      if (this.banner.classList.contains('xp-in')) { const b = this.banner.getBoundingClientRect(); if (b.width && Math.abs(x * innerWidth - (b.left + b.width / 2)) < W / 2 + 90) top = Math.max(top, b.bottom + H * 0.6); }
-      for (const q of [...this.live].sort((a, b) => a.y - b.y)) if (Math.abs(q.x - x * innerWidth) < (q.w + W) / 2 && Math.abs(q.y - top) < (q.h + H) / 2) top = q.y + (q.h + H) / 2;
-      top = Math.min(top, innerHeight - H); const m = { x: x * innerWidth, y: top, w: W, h: H }; this.live.add(m); setTimeout(() => this.live.delete(m), 1350);
+    if (this.phone) {   // narrow screen: one word a piece, just over it; a newer word takes the place of any it would overlap, so two never sit on each other
+      const over = y !== 0.42, ring = 1.75 * parseFloat(getComputedStyle(this.ringLayer).fontSize || '16'); if (over) top = Math.max(H * 1.65, y * innerHeight - ring - H * 0.5 - 4);   // never so high that its rise at the end leaves the screen
+      if (!over && this.banner.classList.contains('xp-in')) { const b = this.banner.getBoundingClientRect(); if (b.width && Math.abs(x * innerWidth - (b.left + b.width / 2)) < W / 2 + 90) top = Math.max(top, b.bottom + H * 0.6); }
+      for (const q of [...this.live]) if (Math.abs(q.x - x * innerWidth) < (q.w + W) / 2 + 4 && Math.abs(q.y - top) < (q.h + H) / 2 + 4) { q.el.remove(); this.live.delete(q); }
+      top = Math.min(top, innerHeight - H); const m = { x: x * innerWidth, y: top, w: W, h: H, el: p }; this.live.add(m); setTimeout(() => this.live.delete(m), 1350);
     }
     p.style.top = `${(top / innerHeight) * 100}%`; setTimeout(() => p.remove(), 1500);
   }
-  private live = new Set<{ x: number; y: number; w: number; h: number }>();
+  private live = new Set<{ x: number; y: number; w: number; h: number; el: HTMLElement }>();
   /** A finger that taps where the player should tap; it fades by itself. */
   hint(x: number, y: number): void { const t = el('div', 'xp-tap'); t.style.left = `${x * 100}%`; t.style.top = `${y * 100}%`; this.taps.replaceChildren(t); }
   noHint(): void { this.taps.replaceChildren(); }
@@ -53,9 +54,10 @@ export class ExpressHud {
     for (const r of list) {
       seen.add(r.id); let e = this.rings.get(r.id); if (!e) { e = el('div', 'xp-ring', el('i', ''), el('b', '')); this.ringLayer.append(e); this.rings.set(r.id, e); }
       e.style.left = `${r.x * 100}%`; e.style.top = `${r.y * 100}%`; e.style.setProperty('--f', `${Math.max(0, Math.min(1, r.fill)) * 360}deg`); e.dataset.s = r.state; const b = e.lastChild as HTMLElement, l = r.label ?? '';
-      if (b.textContent !== l) { b.textContent = l; e.dataset.w = l ? String(b.offsetWidth / 2 + 5) : '0'; }
+      if (b.textContent !== l) { b.textContent = l; e.dataset.w = l ? String(b.offsetWidth * 0.6 + 6) : '0'; }
       // a label at the edge of a narrow screen slides in; its ring stays on the meat
-      const w = +(e.dataset.w ?? 0), px = r.x * innerWidth, half = e.offsetWidth / 2; e.style.visibility = px < half * 0.9 || px > innerWidth - half * 0.9 ? 'hidden' : '';   // a piece out at the edge of the view loses its ring instead of showing half of one b.style.marginLeft = w ? `${Math.round(Math.max(w - px, Math.min(innerWidth - w - px, 0)))}px` : '0';
+      const want = b.offsetWidth * 0.6 + 6; if (l && b.offsetWidth && e.dataset.w !== String(want)) e.dataset.w = String(want);   /* 0.6, not 0.5: a burning ring beats up to 1.15 its size */   // measured again once it shows: set while hidden it measured nothing, and the word got cut at the edge
+      const w = +(e.dataset.w ?? 0), px = r.x * innerWidth, half = e.offsetWidth / 2; e.style.visibility = px < half || px > innerWidth - half ? 'hidden' : '';   /* a piece out at the edge of the view loses its ring instead of showing half of one */ b.style.marginLeft = w ? `${Math.round(Math.max(w - px, Math.min(innerWidth - w - px, 0)))}px` : '0';
     }
     for (const [id, e] of this.rings) if (!seen.has(id)) { e.remove(); this.rings.delete(id); }
   }

@@ -328,3 +328,8 @@
   [data-celu] .eh-paused .eh-motto { display: none; } [data-celu] .eh-paused .eh-h { margin-bottom: 0; }
   [data-celu] .eh-paused .eh-menu { gap: 0; margin-top: .3em; } [data-celu] .eh-paused .eh-item { min-height: 48px; }
 }
+/* credits: a short scrolling list, small type, one group a block */
+.eh-credlist { max-height: min(58vh, 30em); overflow-y: auto; padding-right: 0.4em; font-size: 0.82em; line-height: 1.35; text-align: left; -webkit-overflow-scrolling: touch; }
+.eh-credlist section { margin: 0 0 0.75em; }
+.eh-credlist b { display: block; font-size: 1.05em; color: #f3c98b; margin-bottom: 0.15em; }
+.eh-credlist p { margin: 0 0 0.25em; opacity: 0.88; }

@@ -35,9 +35,10 @@ export const SECOND = 2;
 export function expressOrder(seed: number): Piece[] {
   const r = new Rng(seed * 17 + 5), kinds: CutKind[] = ['chorizo', 'chorizo', 'chorizo'];
   if (r.next() < 0.6) kinds.push('morcilla'); if (r.next() < 0.7 || kinds.length < 4) kinds.push('provoleta');
+  kinds.push('bife');   // a thin bife: it asks for its salt before the first turn
   // the second round, which waits on the counter: always a chorizo, and a morcilla or another chorizo
   kinds.push('chorizo', r.next() < 0.5 ? 'morcilla' : 'chorizo');
-  return kinds.map((k, i) => ({ id: i, spec: makeSpec(k, r) }));
+  return kinds.map((k, i) => ({ id: i, spec: k === 'bife' ? makeSpec(k, r, 0.95, { thickness: 0.022, fatCap: 0.014 }) : makeSpec(k, r) }));
 }
 type Trouble = 'pelota' | 'tincho' | 'pancho';
 /** Where Pancho stands to put his paws on the counter's far edge (his paws land 18 cm ahead of him), and what he eyes. */
@@ -48,7 +49,7 @@ const DOG_END = new THREE.Vector3(1.84, 0, 0.02);   // up at the counter's right
 interface Face { start: number; t: number }
 /** A roll for the choripán: toasted on the front of the grill, then waiting on the board for its chorizo. */
 interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori' | 'ido'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
-interface Gauge { v: number; dir: number; speed: number; zone: [number, number]; on: Cut | null; kind: 'chimi' | 'oregano'; t: number }
+interface Gauge { v: number; dir: number; speed: number; zone: [number, number]; on: Cut | null; kind: 'chimi' | 'oregano' | 'sal'; t: number }
 const COOK_MAX = 200, BOTH = 0.97, TOAST = 6.5, BALL_R = 0.105;
 const GUESTS: CharacterId[] = ['viejo', 'vieja', 'ruben', 'abuela', 'tincho', 'caro', 'primo'];
 
@@ -56,7 +57,7 @@ export class Express {
   beat: Beat = 'intro'; private t = 0; private total = 0; private T = 0; readonly ui: ExpressHud; private rng: Rng;
   private rows: Record<string, number> = { 'El fuego': 0, 'A la parrilla': 0, 'Las vueltas': 0, 'El punto': 0, 'Los líos': 0, 'Choripanes': 0, 'Los pedidos': 0 };
   private max: Record<string, number> = { 'El fuego': 100, 'A la parrilla': 0, 'Las vueltas': 0, 'El punto': 0, 'Los líos': 0, 'Choripanes': 0, 'Los pedidos': 0 };
-  private taps = 0; private faces = new Map<Cut, Face>(); private ready = new Map<Cut, number>(); private done = new Set<Cut>(); private oregano = false;
+  private taps = 0; private faces = new Map<Cut, Face>(); private ready = new Map<Cut, number>(); private done = new Set<Cut>(); private oregano = false; private salted = false;
   /** Pieces in the tongs on their way to the grill, and the spot each goes to. */
   private going = new Map<Cut, number>();
   private plan: { at: number; kind: Trouble }[] = []; private trouble: { kind: Trouble; t: number; c: Cut | null; out: boolean } | null = null;
@@ -78,7 +79,7 @@ export class Express {
   dispose(): void { if (this.walker) { this.walker.root.removeFromParent(); this.h.v.people?.away('tincho', false); } this.ui.dispose(); if (this.ball) this.ball.visible = false; for (const b of this.rolls) b.o.removeFromParent(); }
   private get audio(): AudioEngine | null { return this.h.audio(); }
   /** Every mark as it was given: game second, row, points, word. For the bot and the critic. */
-  readonly marks: [number, string, number, string][] = [];
+  readonly marks: [number, string, number, string][] = []; private turned = new Map<Cut, number>();
   private score(row: string, pts: number, max: number, text: string, tone: Tone, at?: [number, number]): void {
     this.marks.push([Math.round(this.T * 10) / 10, row, pts, text]);
     this.rows[row] = (this.rows[row] ?? 0) + pts; this.max[row] = (this.max[row] ?? 0) + max; this.total += pts; this.ui.points(this.total); this.ui.pop(text, pts, tone, at?.[0], at?.[1]);
@@ -138,11 +139,12 @@ export class Express {
     if (this.isDone(c)) return this.takeOff(c, p);
     if (c.kind === 'provoleta') { if (!this.oregano && c.stats && (c.stats.melt ?? 0) > 0.25) this.startGauge(c, 'oregano'); else this.ui.pop('Todavía no', 0, 'meh', p[0], p[1]); return; }
     const f = this.faces.get(c)!, dn = c.pose.flipped ? 1 : 0, gain = c.stats.brown[dn]! - f.start, ch = c.stats.char[dn]!, g = want(f.start), both = Math.min(...c.stats.brown) > BOTH;
-    let pts = 20, text = 'Apurado', tone: Tone = 'meh';
-    if (both) { pts = 0; text = 'Ya está dorado: esperá el verde'; tone = 'meh'; } else if (ch > 0.12 || gain > g * 1.9) { pts = 15; text = 'Pasado'; tone = 'bad'; } else if (gain >= g * 0.75 && gain <= g * 1.3) { pts = 100; text = '¡Justo!'; tone = 'top'; } else if (gain >= g * 0.5) { pts = 60; text = 'Bien'; tone = 'ok'; }
+    let pts = 16, text = 'Apurado', tone: Tone = 'meh';
+    if (both) { pts = 0; text = 'Ya está dorado: esperá el verde'; tone = 'meh'; } else if (ch > 0.12 || gain > g * 1.9) { pts = 12; text = 'Pasado'; tone = 'bad'; } else if (gain >= g * 0.75 && gain <= g * 1.3) { pts = 80; text = '¡Justo!'; tone = 'top'; } else if (gain >= g * 0.5) { pts = 48; text = 'Bien'; tone = 'ok'; }
     if (both && ch > 0.12) { this.h.crank(0.04); this.ui.pop('Parrilla arriba', 0, 'ok', p[0], p[1]); return; }
     if (both) { this.ui.pop(text, 0, tone, p[0], p[1]); return; }
-    this.score('Las vueltas', pts, 100, text, tone, p); this.h.turn(c); const nd = 1 - dn; this.faces.set(c, { start: c.stats.brown[nd]!, t: 0 });
+    /* two turns a piece count: the rest still turn it, but add nothing, so turning a lot is not the way to win */ const k = (this.turned.get(c) ?? 0) + 1; this.turned.set(c, k);
+    if (k <= 2) this.score('Las vueltas', pts, 80, text, tone, p); else this.ui.pop('Otra vuelta', 0, 'ok', p[0], p[1]); this.h.turn(c); const nd = 1 - dn; this.faces.set(c, { start: c.stats.brown[nd]!, t: 0 });
     if (tone === 'top' && this.rng.next() < 0.25) this.say(this.pick(this.guests), this.pick(['¡Eso es vuelta!', 'Como un reloj.', 'Mirá esa piel.']));
     else if (tone === 'bad' && this.rng.next() < 0.5) { this.say(this.pick(this.guests), this.pick(['¡Eso es carbón, no chorizo!', '¿Lo estás cocinando o velando?', 'Se le hizo de noche a ese.'])); this.laugh = 1; }
     else if (tone === 'meh' && this.rng.next() < 0.3) { this.say(this.pick(this.guests), this.pick(['¡Pará, que no es un panqueque!', 'Dejalo vivir un poco, che.', 'Tanta vuelta lo mareás.'])); this.laugh = 0.7; }
@@ -186,11 +188,12 @@ export class Express {
     if (kind === 'chimi' && this.chori) { const p = this.at(this.chori.c); if (p) this.h.aim(p[0], p[1] - 0.05); }   // the tongs wait over the open bread for the chimichurri
     this.gauge = { v: 0, dir: 1, speed: kind === 'chimi' ? 1.5 + this.choris.length * 0.25 : 1.2, zone: kind === 'chimi' ? [0.62, 0.8] : [0.4, 0.6], on: c, kind, t: 0 }; const w = this.wish;
     if (this.wished && w) { this.gauge.zone = w.kind === 'mucho' ? [0.8, 0.96] : w.kind === 'poco' ? [0.16, 0.32] : [0.7, 0.88]; this.ui.say(kind === 'chimi' ? (w.kind === 'mucho' ? '¡Mucho chimi!' : '¡Poquito chimi!') : '¡Mucho orégano!', `Es para ${NAMES[w.who]}`); return; }
-    this.ui.say(kind === 'chimi' ? '¡Chimichurri!' : '¡Orégano!', 'Tocá cuando esté en el verde');
+    this.ui.say(kind === 'chimi' ? '¡Chimichurri!' : kind === 'sal' ? '¡Salá el bife!' : '¡Orégano!', 'Tocá cuando esté en el verde');
   }
   private stopGauge(): void {
     const g = this.gauge!, asked = this.wished ? this.wish : null; this.gauge = null; this.ui.gauge(null); const inZ = g.v >= g.zone[0] && g.v <= g.zone[1], close = g.v >= g.zone[0] - 0.08 && g.v <= g.zone[1] + 0.08;
     const pts = inZ ? 100 : close ? 60 : 20, tone: Tone = inZ ? 'top' : close ? 'ok' : 'bad'; if (asked) { this.score('Los pedidos', inZ ? 150 : 0, 150, inZ ? `¡Como lo pidió ${NAMES[asked.who]}!` : `${NAMES[asked.who]} lo pidió distinto`, inZ ? 'top' : 'bad'); this.say(asked.who, inZ ? '¡Así! Vos sí me escuchás.' : 'Te lo pedí clarito, eh.'); }
+    if (g.kind === 'sal') { this.salted = true; this.score('El punto', pts, 100, inZ ? '¡Sal justa!' : close ? 'Bien' : g.v > g.zone[1] ? '¡Salado!' : 'Sosito', tone, g.on ? this.at(g.on) ?? undefined : undefined); this.audio?.play('sal', g.on?.sx.x ?? 0, 1, 0, 0.8); this.ui.say(''); if (inZ) this.say(this.pick(this.guests), this.pick(['Sal gruesa, como corresponde.', 'Ese bife ya huele a domingo.'])); return; }
     if (g.kind === 'oregano') { this.oregano = true; this.score('El punto', pts, 100, inZ ? '¡Perfumado!' : close ? 'Bien' : g.v > g.zone[1] ? '¡Medio frasco!' : 'Tres hojitas', tone); this.audio?.play('sal', g.on?.sx.x ?? 0, 1, 0, 0.8); this.ui.say(''); return; }
     this.score('Choripanes', pts, 100, inZ ? '¡Chimi justo!' : g.v > g.zone[1] ? '¡Ahogado en chimi!' : close ? 'Rico' : 'Seco como galleta', tone);
     const who = this.guests[this.choris.length % this.guests.length]!; this.say(who, inZ ? this.pick(['¡Esto es un choripán, señores!', 'Me caso con este chori.', 'Diez puntos. Once.']) : g.v > g.zone[1] ? 'Le pusiste chimi o lo bautizaste?' : 'Está rico, pero le falta alegría.'); this.laugh = 1; this.audio?.play('cuchillo', BOARD.x, BOARD.y, 0, 0.6);
@@ -346,6 +349,7 @@ export class Express {
   private cook(dt: number, s: Snapshot): void {
     this.ui.time(1 - this.t / COOK_MAX); if (this.t > 4 && this.t - dt <= 4) this.ui.say('');
     for (const c of this.h.cuts) { if (c.pose.place !== 'parrilla') continue; const f = this.faces.get(c); if (f) f.t += dt; if (!this.ready.has(c) && this.isDone(c)) { this.ready.set(c, this.T); const p = this.at(c); this.ui.pop(c.kind === 'provoleta' ? '¡Lista!' : '¡Listo!', 0, 'ok', p?.[0], (p?.[1] ?? 0.5) - 0.06); } }
+    if (!this.salted) { const bf = this.h.cuts.find((c) => c.kind === 'bife' && c.pose.place === 'parrilla'); if (bf && (this.faces.get(bf)?.t ?? 0) > 3 && !this.gauge && !this.trouble) this.startGauge(bf, 'sal'); }
     if (!this.oregano) { const pv = this.h.cuts.find((c) => c.kind === 'provoleta' && c.pose.place === 'parrilla'); if (pv && (pv.stats.melt ?? 0) > 0.3 && !this.gauge && !this.trouble) this.startGauge(pv, 'oregano'); }
     if (this.waveState === 'espera' && this.t >= this.waveAt && !this.gauge && !this.trouble) { this.waveState = 'poner'; this.waveT = 0; this.h.setView('tabla'); this.h.shot('poner'); this.ui.say('¡Segunda tanda!', 'Mandalos a la parrilla'); this.say(this.pick(this.guests), this.pick(['¡Que no pare! Van más chorizos.', 'Esos dos también, que somos muchos.', 'Traje refuerzos, campeón.'])); }
     if (this.waveState === 'poner') { this.waveT += dt; const left = this.wave.filter((c) => this.h.cuts.includes(c) && c.pose.place === 'tabla'); if (!left.length || this.waveT > 9) { for (const c of left) this.place(c); this.waveState = 'listo'; this.h.setView('parrilla'); this.ui.say(''); } }
@@ -378,14 +382,16 @@ export class Express {
     this.ui.setRings(list.filter((r) => r.x > 0.02 && r.x < 0.98 && r.y > 0.02 && r.y < 0.98));
   }
   private finish(): void {
-    const pct = this.total / Math.max(1, Object.values(this.max).reduce((a, b) => a + b, 0)), stars = pct > 0.78 ? 3 : pct > 0.55 ? 2 : pct > 0.3 ? 1 : 0;
+    const pct = this.total / Math.max(1, Object.values(this.max).reduce((a, b) => a + b, 0)), stars = pct > 0.92 ? 3 : pct > 0.70 ? 2 : pct > 0.42 ? 1 : 0;   // three stars ask for nearly everything on time; a slow but careful run gets two
+    this.result = { pct: Math.round(pct * 1000) / 1000, stars, rows: { ...this.rows }, max: { ...this.max } };   // for the bot and the critic
     const lost = this.rows['Los líos']! < this.max['Los líos']! * 0.4;
     const title = stars === 3 ? 'Maestro del chori' : stars === 2 ? 'Parrillero de ley' : stars === 1 ? 'Ayudante de parrilla' : 'Pidamos pizza';
-    const line = lost ? 'El Tincho y Pancho comieron mejor que nadie.' : stars >= 2 ? 'La familia aplaude de pie. Bueno, sentada.' : 'Se comió. Que no es poco.';
+    const line = lost ? 'El Tincho y Pancho comieron mejor que nadie.' : ['Pidamos una pizza, ¿no?', 'Se comió. Que no es poco.', 'Bien ahí. El tío ya te pide la receta.', 'La familia aplaude de pie. Bueno, sentada.'][stars]!;   // one line for each result
     this.ui.tally({ rows: Object.entries(this.rows).filter(([k]) => this.max[k]! > 0) as [string, number][], total: this.total, stars, title, line }); if (stars >= 2) this.clapT = 0;
     this.audio?.play('aplauso', 2, 1, -1.5, stars >= 2 ? 1 : 0.4);
   }
   /** For tests and the bot: everything that decides the next tap. */
+  result: { pct: number; stars: number; rows: Record<string, number>; max: Record<string, number> } | null = null;
   get state(): { beat: Beat; t: number; T: number; total: number; trouble: string | null; gauge: number | null; zone: [number, number] | null } { return { beat: this.beat, t: this.t, T: this.T, total: this.total, trouble: this.trouble && !this.trouble.out ? this.trouble.kind : null, gauge: this.gauge?.v ?? null, zone: this.gauge?.zone ?? null }; }
   /** Screen spots of what can be tapped now (0..1), for the bot. */
   targets(): { kind: string; x: number; y: number; id?: number }[] {

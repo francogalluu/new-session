@@ -55,6 +55,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Firewood and charcoal
+
+Made by `tools/fuego_texturas.py` (run it with a folder holding the Poly Haven 1k jpgs named there).
+
+| File | What | Source | Licence |
+|---|---|---|---|
+| `public/models/fuego/lenas.webp`, `lenas_n.webp` | the six split logs' sides: bark and split wood | Poly Haven, pine_bark (https://polyhaven.com/a/pine_bark) and rough_wood (https://polyhaven.com/a/rough_wood), recoloured | CC0 |
+| same files, end pictures | growth rings and checks on the sawn ends | made here from noise | (ours) |
+| `public/models/fuego/carbon.webp`, `carbon_n.webp` | alligatored char on burning logs and coals | made here from noise | (ours) |
+
+Until 29 Dec these maps came from photo-scans whose source was never written down, so they were replaced. The six log cross-sections in `src/render/logscans.ts` (the `SCANS` table of radii) were measured from those same scans.
+
 ## Environment light
 
 | File | Source | Licence |
