@@ -1,4 +1,4 @@
-import { GRIPS } from '../render/hands';
+import { GRIPS, backRoll } from '../render/hands';
 import * as THREE from 'three/webgpu';
 import type { View } from '../render/view';
 import type { SimClient } from '../sim/client';
@@ -371,7 +371,7 @@ export class Game {
     if (c.pose.x < EDGE && c.pose.place !== 'tabla') { const n = Math.round(2 + 5 * m), y = this.floorOf(c) + 0.004; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + c.id, X = c.sx.x + Math.cos(a) * c.spec.length * 0.45, Z = c.sz.x + Math.sin(a) * c.spec.width * 0.5; this.v.vfx.puff(X, y, Z, 0.16 * k, 0.035 + 0.03 * m, 0.30, 0.2); } if (this.v.time.value > 0) this.v.vfx.spark(c.sx.x, y - 0.05, c.sz.x, Math.round(1 + 4 * m * k), 0.6); }
   }
   private floors = new Map<Cut, number>();
-  private dtTalk = 0; private noteT = -1; private jaw = 0; private bend = 0; private tip = new THREE.Vector3(1, 1, 0); private from: MeatPose = { x: 0, z: 0, yaw: 0, flipped: false, place: 'tabla' }; private gustT = 12; private gustX = 0; private gustN = 0;
+  private dtTalk = 0; private noteT = -1; private jaw = 0; private bend = 0; /** the tongs' turn round their own length, following the hand */ private roll = 1.38; private tip = new THREE.Vector3(1, 1, 0); private from: MeatPose = { x: 0, z: 0, yaw: 0, flipped: false, place: 'tabla' }; private gustT = 12; private gustX = 0; private gustN = 0;
   reply(id: string): void { const l = this.dir.reply(id); if (l) this.voice(l); }
   /** Say a line and let the one who says it move their mouth and hands at the table for about as long as it takes to read. */
   private talker: CharacterId | null = null; private talkUntil = 0; /** how funny the table found the last line, 0..1 */ private jokeT = 0;
@@ -388,7 +388,7 @@ export class Game {
       const ex = gripped ? c.sx.x + Math.min(0.10, c.spec.length * 0.23) : x, ez = gripped ? c.sz.x + r * Math.cos(A) + (on ? 0 : (th - 1.9) * 0.10) : z + 0.02, ey = gripped ? this.floorOf(c) + c.rest.x + c.lift.x + c.spec.thickness * 0.6 + (on ? lie + r * Math.sin(A) : 0.15) : y;
       _tip.set(ex, ey, ez); if (this.held === c && !turning) T.position.copy(_tip); else T.position.copy(this.tip.lerp(_tip, 1 - Math.exp(-dt * (turning && on ? 45 : 16)))); this.tip.copy(T.position); this.bend += ((turning && on ? Math.sin(A) * 0.18 : 0) - this.bend) * (1 - Math.exp(-dt * 20));
       this.jaw += ((grip ? 1 : 0) - this.jaw) * (1 - Math.exp(-dt * 14)); const thick = clamp(c.spec.thickness * 0.42, 0.012, 0.030), near = !gripped && this.hover ? 1 : 0; this.gap.to(gripped ? thick : near ? thick * 1.35 : this.down ? 0.006 : 0.017, dt); const gap = this.gap.x; // gripping: one jaw over the piece, one under
-      T.rotation.set(-0.45 - this.bend + clamp(this.hz.v * 0.08, -0.2, 0.2), (x < EDGE ? 0.78 - clamp(x, -0.4, 0.4) * 0.45 : clamp(Math.atan2(cam.position.x + 0.30 - x, cam.position.z - z), -0.5, 0.62)), 1.38 + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ');   /* always rolled as the hand holds them: closing them only narrows the gap, so the grip never jumps */ Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; }); H.hold(T, GRIPS.pinza, cam);
+      { const tp = -0.45 - this.bend + clamp(this.hz.v * 0.08, -0.2, 0.2), ty = x < EDGE ? 0.78 - clamp(x, -0.4, 0.4) * 0.45 : clamp(Math.atan2(cam.position.x + 0.30 - x, cam.position.z - z), -0.5, 0.62); { const r = backRoll(GRIPS.pinza, ty, tp, cam, T.position); this.roll += Math.atan2(Math.sin(r - this.roll), Math.cos(r - this.roll)) * (1 - Math.exp(-dt * 10)); } T.rotation.set(tp, ty, this.roll + clamp(-this.hx.v * 0.10, -0.25, 0.25), 'YXZ'); }   /* always rolled as the hand holds them: closing them only narrows the gap, so the grip never jumps */ Y.tongArms.forEach((a, i) => { const s = i ? -1 : 1; a.position.x = s * gap; a.rotation.y = -s * gap / 0.40; }); H.hold(T, GRIPS.pinza, cam);
     }
     if (play && this.tool === 'pala') {
       const S = Y.shovel; S.visible = true; const q = p.clone(), vx = this.hx.v, vz = this.hz.v, sp = Math.hypot(vx, vz); if (sp > 0.05) { const a = Math.atan2(-vz, vx) + Math.PI, d = Math.atan2(Math.sin(a - this.shA), Math.cos(a - this.shA)), lim = Math.atan2(Math.sin(this.shA + d * (1 - Math.exp(-dt * 9))), Math.cos(this.shA + d * (1 - Math.exp(-dt * 9)))); this.shA = lim; }

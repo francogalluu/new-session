@@ -1,5 +1,5 @@
 # LibHand (Marin Saric, CC BY 3.0) -> public/models/mano3/mano.glb: photographic skin, hair ribbons bound to the bones, metres, wrist at the origin.
-# /home/user/bvenv/bin/python tools/blender/mano3.py 0.0035 public/models/mano3/mano.glb   (needs hand.blend and hand_texture.png, see docs/ASSETS.md)
+# /home/user/bvenv/bin/python tools/blender/mano3.py 0.0016 public/models/mano3/mano.glb   (needs hand.blend and hand_texture.png, see docs/ASSETS.md)
 import bpy,sys,math,random,mathutils as M,bmesh
 V=M.Vector
 out=sys.argv[-1]
@@ -12,6 +12,16 @@ m=bpy.data.materials.new('piel');m.use_nodes=True;t=m.node_tree;b=t.nodes['Princ
 ti=t.nodes.new('ShaderNodeTexImage');ti.image=im;t.links.new(ti.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.45
 o.data.materials.clear();o.data.materials.append(m)
 for p in o.data.polygons:p.use_smooth=True
+for pb in A.pose.bones: pb.rotation_mode='XYZ'; pb.rotation_euler=(0,0,0); pb.location=(0,0,0); pb.scale=(1,1,1)
+bpy.context.view_layer.update()
+# the scan's forearm is a short stub: draw it out along the arm (+x) past 2 cm above the wrist, fuller toward the elbow,
+# so a sleeve rolled to mid forearm leaves hairy skin in view. Done before the hair, so the hair grows on the new skin.
+wx=(A.matrix_world@A.data.bones['metacarpals'].head_local).x; X0=wx+.40; K=float(__import__('os').environ.get('FORE','4.6'))
+mw=o.matrix_world; mi=mw.inverted(); ws=[mw@v.co for v in o.data.vertices]; xm=max(q.x for q in ws)
+cy=sum(q.y for q in ws if q.x>X0)/max(1,sum(1 for q in ws if q.x>X0)); cz=sum(q.z for q in ws if q.x>X0)/max(1,sum(1 for q in ws if q.x>X0))
+for v,q in zip(o.data.vertices,ws):
+    if q.x<=X0: continue
+    u=(q.x-X0)/(xm-X0); g=1+.22*u; v.co=mi@V((X0+(q.x-X0)*K, cy+(q.y-cy)*g, cz+(q.z-cz)*g))
 # hair ribbons, in rest pose, skinned from the nearest skin vertex
 random.seed(4)
 rest=[o.matrix_world@v.co for v in o.data.vertices];nor=[(o.matrix_world.to_3x3()@v.normal).normalized() for v in o.data.vertices]
@@ -20,14 +30,16 @@ for i,q in enumerate(rest): kd.insert(q,i)
 kd.balance()
 bm=bmesh.new();W=float(sys.argv[-2]) if len(sys.argv)>3 else .006
 src=[]
-for _ in range(150000):
+bnames={b.name for b in A.data.bones}; gname={g.index:g.name for g in o.vertex_groups}
+skin_ok=[any(gname[ge.group] in bnames and ge.weight>1e-3 for ge in v.groups) for v in o.data.vertices]   # loose geometry the skin never moves gets no hair
+for _ in range(int(150000*(1+.6*(K-1)))):
     i=random.randrange(len(rest));q=rest[i];nn=nor[i]
+    if not skin_ok[i]: continue
     if nn.z<.05: continue
     if q.x>.25: d=.95*min(1,(q.x-.1)/.6)
     elif q.x>-1.0: d=.16 if q.y<.75 else .26
-    elif -2.05<q.x<-1.7: d=.06
     else: d=0
-    if random.random()>d*.45: continue
+    if random.random()>d*(.05 if q.x<=.25 else .045)*(1+.5*(K-1) if q.x>X0 else 1): continue
     dirw=V((-.75,.45+random.uniform(-.3,.3),0));tg=(dirw-nn*dirw.dot(nn)).normalized();sd=nn.cross(tg).normalized()
     L=random.uniform(.07,.21)*(1 if q.x>.2 else .55);vs=[]
     for k in range(4):
@@ -36,14 +48,18 @@ for _ in range(150000):
     for k in range(3): bm.faces.new((vs[k][0],vs[k][1],vs[k+1][1],vs[k+1][0]))
     src+= [i]*8
 hm=bpy.data.meshes.new('pelos');bm.to_mesh(hm);ho=bpy.data.objects.new('pelos',hm);S.collection.objects.link(ho)
-mh=bpy.data.materials.new('pelo');mh.use_nodes=True;mh.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.11,.07,.045,1);mh.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.5;hm.materials.append(mh)
+mh=bpy.data.materials.new('pelo');mh.use_nodes=True;mh.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.16,.10,.065,1);mh.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.5;hm.materials.append(mh)
 print('pelos',len(src)//8)
 # copy weights
 for g in o.vertex_groups: ho.vertex_groups.new(name=g.name)
+bn={b.name for b in A.data.bones}
 for vi,si in enumerate(src):
-    for ge in o.data.vertices[si].groups:
-        ho.vertex_groups[ge.group].add([vi],ge.weight,'REPLACE')
-ho.parent=A;md=ho.modifiers.new('Armature','ARMATURE');md.object=A
+    # hair on the forearm and the back of the hand only, held by the wrist bones: a finger's curl never swings a strand away
+    gs=[(o.vertex_groups[ge.group].name,ge.weight) for ge in o.data.vertices[si].groups if o.vertex_groups[ge.group].name in ('root','carpals','metacarpals') and ge.weight>1e-4]
+    if not gs: gs=[('metacarpals',1.0)]
+    tw=sum(w_ for _,w_ in gs); gs=[(n_,w_/tw) for n_,w_ in gs]
+    for n_,w_ in gs: ho.vertex_groups[n_].add([vi],w_,'REPLACE')
+ho.parent=A;ho.matrix_parent_inverse=A.matrix_world.inverted();md=ho.modifiers.new('Armature','ARMATURE');md.object=A
 # drop stray groups not driven by bones? keep; scale to meters with wrist at origin
 sc=0.0575;wr=A.matrix_world@A.data.bones['metacarpals'].head_local
 for x in (A,):

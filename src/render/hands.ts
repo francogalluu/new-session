@@ -36,7 +36,7 @@ const POSES: Record<PoseName, Shape[]> = {
 const BEND = 0.10;
 /** Where a hand goes: a parent (tool or scene) and the wrist's place in it. */
 export interface Grip { pose: PoseName; at: THREE.Vector3; rot: THREE.Euler; /** A handle: placed once the hand is loaded, round the hollow its own fingers make. */ fit?: Fit; }
-interface Fit { axis: V3; side: V3; point: V3; hSide: V3; done?: boolean; }
+interface Fit { axis: V3; side: V3; point: V3; hSide: V3; diag?: V3; done?: boolean; }
 type V3 = [number, number, number];
 /**
  * A grip on a stick-like handle, the way photographs of cooks show it: the handle crosses the palm on a diagonal, from the heel
@@ -44,18 +44,18 @@ type V3 = [number, number, number];
  * axes pointing back toward its butt, `side` a second direction of the tool, `point` where on the handle the hand closes;
  * `hSide` is where `side` points in the hand's axes.
  */
-function fit(pose: PoseName, axis: V3, side: V3, point: V3, hSide: V3): Grip { return { pose, at: new THREE.Vector3(), rot: new THREE.Euler(), fit: { axis, side, point, hSide } }; }
+export function fit(pose: PoseName, axis: V3, side: V3, point: V3, hSide: V3, diag?: V3): Grip { return { pose, at: new THREE.Vector3(), rot: new THREE.Euler(), fit: { axis, side, point, hSide, diag } }; }
 /** Turns a handle spec into the wrist's place: the handle's `axis` along the hand's diagonal, through `hollow` (hand axes). */
 function place(g: Grip, hollow: THREE.Vector3): void {
   const f = g.fit!, frame = (a: V3 | THREE.Vector3, s: V3) => { const z = (Array.isArray(a) ? new THREE.Vector3(...a) : a.clone()).normalize(), x = new THREE.Vector3(...s).addScaledVector(z, -new THREE.Vector3(...s).dot(z)).normalize(); return new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z); };
-  const q = new THREE.Quaternion().setFromRotationMatrix(frame(f.axis, f.side).multiply(frame(new THREE.Vector3(...DIAG), f.hSide).transpose()));   // hand axes -> tool axes
+  const q = new THREE.Quaternion().setFromRotationMatrix(frame(f.axis, f.side).multiply(frame(new THREE.Vector3(...(f.diag ?? DIAG)), f.hSide).transpose()));   // hand axes -> tool axes
   g.at.copy(new THREE.Vector3(...f.point).sub(hollow.clone().applyQuaternion(q))); g.rot.setFromQuaternion(q); f.done = true;
 }
 /** Heel of the hand (little-finger side, by the wrist) toward the web of the thumb, reversed: the handle's way back to its butt. */
 const DIAG: V3 = [0.62, 0, 0.78];
 /** Wrist frames, measured in each tool's own axes. */
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
-  pinza: fit('pinza', [0, 0, 1], [1, 0, 0], [0, 0, 0.30], [0, -1, 0]),   // a hand's width below the spring loop; one arm under the thumb, the other in the fingers
+  pinza: fit('pinza', [0, 0, 1], [1, 0, 0], [0, 0, 0.36], [1, 0, 0], [0.25, 0, 0.97]),   // a hand's width below the spring loop; one arm under the thumb, the other in the fingers
   cuchillo: fit('puño', [-1, 0, 0], [0, 1, 0], [-0.062, 0, 0], [0, 1, 0]),   // handle behind the bolster, spine up, edge toward the fingertips
   abanico: fit('puño', [0, -1, 0], [0, 0, -1], [0, -0.19, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
   pala: fit('puño', [1, 0, 0], [0, 1, 0], [0.93, 0, 0], [0, 1, 0]),   // the wooden grip at the rod's end
@@ -63,12 +63,32 @@ export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | '
   palma: { pose: 'palma', at: new THREE.Vector3(0.02, 0.0, 0.080), rot: new THREE.Euler(0.26, 0.42, 0, 'YXZ') },
 };
 
+/**
+ * How far to roll a tool about its own long axis (its z, through its origin) so that the forearm holding it points at the
+ * cook's shoulder. A hand can hold a stick at any turn round it, so the turn is the one the arm asks for: the hand then shows
+ * its back and knuckles to the eye, as a real one does. `yaw` and `pitch` are the tool's own (YXZ order), `shoulder` a world
+ * direction from the tool toward the shoulder. Needs the grip placed (after load); returns 0 before that.
+ */
+export function rollFor(g: Grip, yaw: number, pitch: number, shoulder: THREE.Vector3, axis: V3 = [0, 0, 1]): number {
+  if (g.fit && !g.fit.done) return 0; const w = _z.set(...axis).applyQuaternion(_q.setFromEuler(g.rot)), s = _u.copy(shoulder).applyQuaternion(_t.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')).invert());
+  return Math.atan2(w.x * s.y - w.y * s.x, w.x * s.x + w.y * s.y);
+}
+/** The roll that turns the back of the hand toward the eye and a little up, as a cook's hand looks over a grill. */
+export function backRoll(g: Grip, yaw: number, pitch: number, cam: THREE.Camera, from: THREE.Vector3): number {
+  return rollFor(g, yaw, pitch, _b.copy(cam.position).sub(from).normalize().add(_c.set(0.3, 0.6, 0)).normalize(), [0, 1, 0]);
+}
+/** Where the cook's shoulder is, as a direction from `from`: low and to the right of the eye. */
+export function shoulderDir(cam: THREE.Camera, from: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+  return out.set(0.40, -0.52, 0.02).applyQuaternion(_q.setFromEuler(_e.set(0, new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y, 0))).add(cam.position).sub(from).normalize();
+}
 /** The cook's right arm: the animated hand and a long flannel sleeve over the forearm. */
 export class Hands {
   readonly root = new THREE.Group(); private hand = new THREE.Group(); private mirror = new THREE.Group(); private arm = new THREE.Group(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private s = new THREE.Vector3(); private p = new THREE.Vector3(); private mats: Materials;
   private bones: THREE.Bone[][] = []; private hollows = new Map<PoseName, THREE.Vector3>(); private rest: THREE.Quaternion[][] = []; private axes: THREE.Vector3[][] = []; private now: number[][] = []; private pose: PoseName | null = null; private last = 0;
   /** Where the wrist is, in the world. */
   readonly wrist = new THREE.Vector3();
+  /** The forearm's axis and the middle of it at the wrist, in hand axes (found from the scan). */
+  private fore = new THREE.Vector3(0, 0, 1); private foreAt = new THREE.Vector3();
   /** The hand and its hair. Until they arrive the arm shows without a hand. */
   async load(base: string): Promise<void> {
     const { texture, vec3, float, mix, uv } = tsl, g = await new GLTFLoader().loadAsync(`${base}models/mano3/mano.glb`);
@@ -79,7 +99,7 @@ export class Hands {
     const col = mix(A, vec3(lum), 0.12).mul(vec3(0.97, 0.93, 0.92));
     sk.material = this.mats.make({ color: col, rough: float(0.45).add(texture(this.mats.noise.tile, U.mul(11)).r.sub(0.5).mul(0.12)), specTint: vec3(0.70, 0.68, 0.66), wrap: float(0.40) });
     sk.castShadow = sk.receiveShadow = true; sk.frustumCulled = false;
-    if (hair) { hair.material = this.mats.make({ color: vec3(0.10, 0.065, 0.042), rough: float(0.5), side: THREE.DoubleSide }); hair.castShadow = false; hair.receiveShadow = true; hair.frustumCulled = false; }
+    if (hair) { hair.material = this.mats.make({ color: vec3(0.20, 0.13, 0.085), rough: float(0.5), side: THREE.DoubleSide }); hair.castShadow = false; hair.receiveShadow = true; hair.frustumCulled = false; if (typeof location !== 'undefined' && location.search.includes('sinpelo')) hair.visible = false; }
     const bone = (n: string) => sk.skeleton.bones.find((b) => b.name === n)!;
     this.bones = FINGERS.map((f) => [1, 2, 3].map((j) => bone(`${f}joint${j}`)));
     // the wrist frame, found from the joints at rest: wrist at the origin, fingers toward -z, back of the right hand +y, thumb -x
@@ -90,9 +110,11 @@ export class Hands {
     this.axes = this.bones.map((f, fi) => f.map((b, j) => { const d = (j < 2 ? f[j + 1]!.getWorldPosition(new THREE.Vector3()) : b.localToWorld(new THREE.Vector3(0, 1, 0))).sub(b.getWorldPosition(new THREE.Vector3())).normalize(); const n = fi === 4 ? palm.clone().add(x.clone().multiplyScalar(0.6)).normalize() : palm; const w = d.clone().cross(n).normalize(); return w.applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()); }));
     this.now = this.bones.map(() => [0, 0, 0]);
     const fit = new THREE.Group(); fit.matrixAutoUpdate = false; fit.matrix.makeBasis(x, y, z).transpose().premultiply(_m.makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-W.x, -W.y, -W.z)); fit.add(g.scene);
-    // the forearm is short in the scan: past 3 cm above the wrist it is drawn out, a little fuller toward the elbow, so it reaches into the sleeve
-    for (const m of [sk, hair]) { if (!m) continue; m.updateMatrixWorld(true); const M = fit.matrix.clone().multiply(m.matrixWorld), Mi = M.clone().invert(), P = m.geometry.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
-      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.z <= 0.03) continue; const e = v.z - 0.03; v.z = 0.03 + e * 4.2; v.x *= 1 + e * 1.6; v.y *= 1 + e * 1.3; v.applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); } P.needsUpdate = true; m.geometry.computeBoundingSphere(); }
+    // the forearm's own axis, from the scan: the middle of a slice by the wrist and of one near the cut. The sleeve follows it,
+    // (tools/blender/mano3.py already drew the scan's short forearm out to mid forearm)
+    { sk.updateMatrixWorld(true); const M = fit.matrix.clone().multiply(sk.matrixWorld), P = sk.geometry.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(); let na = 0, nb = 0;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.z > 0 && v.z < 0.012) { a.add(v); na++; } else if (v.z > 0.06 && v.z < 0.08) { b.add(v); nb++; } }
+      if (na && nb) { this.foreAt.copy(a.divideScalar(na)); this.fore.copy(b.divideScalar(nb)).sub(this.foreAt).normalize(); } }
     this.mirror.add(fit); this.hand.add(this.mirror); this.root.add(this.hand);
     // the hollow of each closed grip, in hand axes: the middle of the ring the four fingers make, from knuckles to last joints
     this.hand.position.set(0, 0, 0); this.hand.quaternion.identity(); this.hand.updateMatrixWorld(true); const inv = this.hand.matrixWorld.clone().invert();
@@ -101,12 +123,12 @@ export class Hands {
   }
   constructor(mats: Materials) {
     const { texture, vec2, vec3, float, mix, smoothstep, positionGeometry, normalWorld, sin } = tsl, t = mats.noise.tile; this.mats = mats;
-    const put = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.arm.add(o); }, v = (z: number, y = 0) => new THREE.Vector3(0, y, z), X = new THREE.Vector3(1, 0, 0);
+    const put = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; this.arm.add(o); }, v = (z: number, y = 0) => new THREE.Vector3(0, y, z), X = new THREE.Vector3(1, 0, 0);
     // a long sleeve with a buttoned cuff: checked flannel, a little loose at the wrist, fuller toward the elbow
     const sleeve = (z0: number, L: number, a: number, b: number, grow: number, seed: number, open: boolean) => { const g = sweep(circle(1, 56), Array.from({ length: 19 }, (_, i) => v(z0 + (i / 18) * L, -0.002)), X, (u) => { const e = open ? Math.pow(Math.min(1, u * 9), 0.5) : 1; return [(a + grow * u) * (0.93 + 0.07 * e), (b + grow * 0.9 * u) * (0.93 + 0.07 * e)]; }), P = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), l = Math.hypot(x, y) || 1, d = (fbm3(x * 22, y * 22, z * 30, 3, seed) - 0.5) * 0.010 * Math.min(1, (z - z0) / 0.06) + (fbm3(x * 70, y * 70, z * 90, 2, seed + 1) - 0.5) * 0.003; P.setXYZ(i, x + (x / l) * d, y + (y / l) * d, z); } g.computeVertexNormals(); return g; };
     const p = positionGeometry, ang = tsl.atan(p.y, p.x).mul(0.041), chk = (x: N, w: number) => smoothstep(w, w + 0.03, tsl.abs(tsl.fract(x).sub(0.5))), a1 = chk(ang.mul(24), 0.22), a2 = chk(p.z.mul(24), 0.22), th = smoothstep(0.455, 0.475, tsl.abs(tsl.fract(ang.mul(24).add(0.25)).sub(0.5))).max(smoothstep(0.455, 0.475, tsl.abs(tsl.fract(p.z.mul(24).add(0.25)).sub(0.5)))), weave = sin(ang.mul(5200)).mul(sin(p.z.mul(5200))), fz = texture(t, vec2(ang, p.z).mul(30)).r;
     const cloth = mats.make({ color: mix(mix(vec3(0.030, 0.045, 0.085), vec3(0.20, 0.028, 0.026), a1.mul(0.5).add(a2.mul(0.5))), vec3(0.42, 0.38, 0.32), th.mul(0.55)).mul(weave.mul(0.10).add(1)).mul(mix(float(0.75), 1.2, fz)), rough: float(0.94), side: THREE.DoubleSide, normalW: normalWorld });
-    put(sleeve(0.058, 0.045, 0.0470, 0.0410, 0.002, 21, true), cloth); put(sleeve(0.098, 0.32, 0.0450, 0.0400, 0.020, 33, false), cloth);   // the rolled cuff, then the sleeve
+    put(sleeve(0.090, 0.045, 0.0470, 0.0410, 0.002, 21, true), cloth); put(sleeve(0.130, 0.30, 0.0450, 0.0400, 0.020, 33, false), cloth);   // the rolled cuff, then the sleeve
     this.root.add(this.arm); this.root.visible = false;
     if (typeof location !== 'undefined' && location.search.includes('marca')) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.006), new THREE.MeshBasicNodeMaterial({ color: 0x00ff00 })); b.position.set(0, 0, 0); (this as unknown as { marca: THREE.Object3D }).marca = b; this.hand.add(b); const c = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicNodeMaterial({ color: 0x0000ff })); c.position.set(0, 0.03, 0); this.hand.add(c); const d = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicNodeMaterial({ color: 0xff0000 })); d.position.set(-0.04, 0, -0.03); this.hand.add(d); }
   }
@@ -121,9 +143,9 @@ export class Hands {
     this.m.compose(_p.copy(g.at), _q.setFromEuler(g.rot), _one); if (at) this.m.setPosition(_p.add(at)); if (parent) { parent.updateWorldMatrix(true, false); this.m.premultiply(parent.matrixWorld); }
     this.m.decompose(h.position, h.quaternion, this.s); h.scale.set(1, 1, 1); this.wrist.copy(h.position);
     this.p.set(0.40, -0.52, 0.02).applyQuaternion(_q.setFromEuler(_e.set(0, new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y, 0))).add(cam.position).sub(h.position).normalize();
-    const hz = _z.set(0, 0, 1).applyQuaternion(h.quaternion), a = Math.acos(Math.max(-1, Math.min(1, hz.dot(this.p)))); if (a > BEND) this.p.lerp(hz, 1 - BEND / a).normalize();
-    const up = _u.set(0, 1, 0).applyQuaternion(h.quaternion), x = _x.crossVectors(up, this.p).normalize(); up.crossVectors(this.p, x); this.q.setFromRotationMatrix(_m.makeBasis(x, up, this.p)); this.arm.position.copy(h.position); this.arm.quaternion.copy(this.q);
+    const hz = _z.copy(this.fore).applyQuaternion(h.quaternion), a = Math.acos(Math.max(-1, Math.min(1, hz.dot(this.p)))); if (a > BEND) this.p.lerp(hz, 1 - BEND / a).normalize();
+    const up = _u.set(0, 1, 0).applyQuaternion(h.quaternion), x = _x.crossVectors(up, this.p).normalize(); up.crossVectors(this.p, x); this.q.setFromRotationMatrix(_m.makeBasis(x, up, this.p)); this.arm.position.copy(this.foreAt).applyQuaternion(h.quaternion).add(h.position); this.arm.quaternion.copy(this.q);
   }
   hide(): void { this.root.visible = false; }
 }
-const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1), _z = new THREE.Vector3(), _u = new THREE.Vector3(), _x = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _t = new THREE.Quaternion();
+const _b = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1), _z = new THREE.Vector3(), _u = new THREE.Vector3(), _x = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _t = new THREE.Quaternion();
