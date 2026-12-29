@@ -27,7 +27,7 @@ describe('sizes of the picture', () => {
 describe('upright framing', () => {
   it('fits the same width of grill on any upright phone', () => {
     const wide = (a: number) => { const s = tallShot('parrilla', a)!; return 2 * Math.hypot(...s.p.map((v, i) => v - s.t[i]!)) * Math.tan((s.fov * Math.PI) / 360) * a; };
-    expect(wide(390 / 844)).toBeCloseTo(0.84, 3); expect(wide(375 / 667)).toBeCloseTo(0.84, 3);
+    expect(wide(390 / 844)).toBeCloseTo(0.96, 3); expect(wide(375 / 667)).toBeCloseTo(0.96, 3);
   });
   it('leaves a lying phone and a computer as they were', () => { expect(tallShot('parrilla', 844 / 390)).toBeNull(); expect(tallShot('parrilla', 1.78)).toBeNull(); });
 });

@@ -173,7 +173,7 @@ export class Game {
   }
   /** Everything on the grill, one after the other. */
   flipAll(): void { if (!this.playing || this.held) return; const l = this.cuts.filter((c) => c.pose.place === 'parrilla' && c.flipT < 0).sort((a, b) => a.sx.x - b.sx.x); if (!l.length) return; if (this.tool !== 'pinza') this.setTool('pinza'); this.queueFlip = l.map((c, i) => ({ c, t: i * 0.42 })); }
-  private turnOver(c: Cut): void { if (c.flipT >= 0 || c.cutX !== null) return; this.last = c; c.flipT = this.x ? PRE : 0; /* the express skips the reach: the piece jumps at once */ c.flipFrom = c.pose.flipped; if (c.pose.place !== 'tabla') { c.flips++; this.act('flip'); } this.sendPose(c, 'aire'); }
+  private turnOver(c: Cut): void { if (c.flipT >= 0 || c.cutX !== null) return; this.last = c; c.flipT = this.x ? PRE : 0.09; /* the express skips the reach: the piece jumps at once; the long asado keeps its old turn time */ c.flipFrom = c.pose.flipped; if (c.pose.place !== 'tabla') { c.flips++; this.act('flip'); } this.sendPose(c, 'aire'); }
   cut(): void {
     const h = this.pick(0.02, (q) => q.pose.place === 'tabla'), c = h?.c; if (!h || !c) { if (this.cuts.every((q) => q.pose.place !== 'tabla')) this.note('Primero traé algo de la parrilla a la tabla.'); return; }
     if (!c.cooked) { this.note(`${cap(the(c.kind))} está sin cocinar: el cuchillo es para el final.`); return; } if (c.kind === 'provoleta') { this.note('La provoleta va entera a la mesa, con pan.'); return; } if (c.cutX !== null) return;
@@ -305,6 +305,7 @@ export class Game {
     if (!this.carryJob && this.carryQ.length && !this.held) { const q = this.carryQ.shift()!; if (this.cuts.includes(q.c)) { const c = q.c; this.last = c; this.hx.set(c.sx.x); this.hz.set(c.sz.x); this.carryJob = { c, to: q.to, t: this.x ? -0.001 : -0.18, dur: 0.62, x0: c.sx.x, z0: c.sz.x, done: q.done }; } }   // the tongs go to it and close first, then lift
     if (this.carryJob && this.carryJob.t < 0) { const J0 = this.carryJob, c = J0.c; J0.t += dt; this.hx.set(c.sx.x); this.hz.set(c.sz.x); if (J0.t >= 0) { this.from = { ...c.pose }; this.held = this.last = c; this.grab.set(0, 0); this.heldT = 0; c.squash.v += 1.1; const kg = c.spec.massKg; c.lift.k = 95 / (1 + 0.5 * kg); c.sx.k = c.sz.k = 70 / (1 + 0.35 * kg); this.sendPose(c, 'aire'); this.restack(); this.audio?.play('tenazas', c.sx.x, 1, c.sz.x, 0.8); J0.t = 0; } }
     const J = this.carryJob; let planeY = this.view3 === 'tabla' ? BOARD.y + 0.03 : this.tool === 'pala' ? FIREBOX.floorY + 0.012 : this.tool === 'abanico' ? FIREBOX.floorY + 0.10 : FIREBOX.floorY + this.gh.x + 0.03; const p = this.point(planeY).clone(); let tx = clamp(p.x, -1.0, 1.66), tz = clamp(p.z, -0.32, 0.5); const held = this.held;
+    if (J && J.t >= 0 && this.held !== J.c) this.carryJob = null;   // dropped or swapped on the way: the job ends, it never hangs
     if (J && J.t >= 0 && this.held === J.c) { J.t += dt; const u = smooth(0, 1, J.t / J.dur); tx = J.x0 + (J.to.x - J.x0) * u; tz = J.z0 + (J.to.z - J.z0) * u; planeY = counterY(J.x0) + (FIREBOX.floorY + this.gh.x + 0.03 - counterY(J.x0)) * u; p.set(tx, planeY, tz);
       if (J.t >= J.dur + 0.08) { this.carryJob = null; const c = J.c; if (this.held === c) { this.held = null; c.lift.k = 95; c.sx.k = c.sz.k = 70; Object.assign(c.pose, J.to, { place: 'parrilla' }); c.base = 0; this.started = true; this.audio?.play('apoyar', c.pose.x, 1.05, c.pose.z, 0.9); this.sendPose(c, 'parrilla'); this.order = [...this.order.filter((o) => o !== c), c]; } J.done(); } }
     // hx/hz follow faster than the meat, which hangs from them; in the express the hand keeps to the middle of the screen while the head turns
@@ -383,7 +384,6 @@ export class Game {
     const gripped = this.held ?? this.cuts.find((c) => c.flipT >= 0) ?? null, planeFloor = this.view3 === 'tabla' ? counterY(this.hx.x) : FIREBOX.floorY + this.gh.x;
     const Y = this.v.yard, x = this.hx.x, y = this.hy.x, z = this.hz.x; Y.restTools(); let sting = 0; const H = this.v.hands, cam = this.v.camera; H.hide();
     if (!this.x && (this.rig.shot === 'vistazo' || this.rig.shot === 'perro')) return;   // the head turned away: hands out of sight
-    if (!this.x && this.rig.turning && !gripped && !this.carryJob && this.tool !== 'abanico') return;   // while the head swings from the fire to the board, the arm stays down out of sight
     if (play && this.tool === 'pinza' && (gripped || this.view3 !== 'brasas')) {
       const rel = !gripped && this.letGo && this.time < this.letGo.until && this.cuts.includes(this.letGo.c) ? this.letGo.c : null, pinch = gripped && gripped.flipT >= 0 && gripped.flipT < PRE - 0.07 ? 0 : 1;
       const reach = this.carryJob && this.carryJob.t < 0 ? this.carryJob : null, T = Y.tongs, grip = gripped ? pinch : reach ? (reach.t > -0.07 ? 1 : 0) : this.down ? 0.8 : 0, c = gripped ?? rel ?? this.last, turning = c.flipT >= 0, W = c.spec.width, r = W * 0.31;
