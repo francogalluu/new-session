@@ -20,12 +20,13 @@ export type PoseName = 'pinza' | 'puño' | 'pizca' | 'palma';
 /** Fingers in the order every pose lists them, by the model's names: index, middle, ring, little, thumb. */
 const FINGERS = ['finger4', 'finger3', 'finger2', 'finger1', 'finger5'] as const;
 /** How far each joint folds in a full fist, radians (knuckle, middle joint, last joint); the thumb folds less and crosses the palm. */
+const THX = typeof location !== 'undefined' && /thx=([-\d.]+)/.test(location.search) ? +RegExp.$1 : 4;
 const FIST = [1.30, 1.55, 0.95], THUMB = [0.40, 0.55, 0.60];
 /** Per finger: how much of the fist each of its three joints makes. */
 type Shape = [number, number, number];
 const POSES: Record<PoseName, Shape[]> = {
   // round the tongs' arm: the fingers wrap less toward the index, the thumb lies along the other arm
-  pinza: [[0.92, 1.0, 0.85], [0.95, 1.0, 0.88], [0.97, 1.0, 0.90], [0.98, 1.0, 0.92], [0.70, 0.45, 0.40]],
+  pinza: [[0.62, 0.85, 0.75], [0.68, 0.88, 0.78], [0.74, 0.90, 0.80], [0.80, 0.92, 0.82], [1.0, 1.0, 0.9]],
   'puño': [[0.85, 0.95, 0.80], [0.90, 0.98, 0.82], [0.93, 1.0, 0.85], [0.95, 1.0, 0.88], [0.85, 0.70, 0.60]],
   // a pinch of salt: index and thumb meet, the other three folded loosely
   pizca: [[0.55, 0.65, 0.45], [0.50, 0.60, 0.45], [0.58, 0.66, 0.50], [0.64, 0.70, 0.52], [0.90, 0.50, 0.40]],
@@ -74,8 +75,12 @@ export function rollFor(g: Grip, yaw: number, pitch: number, shoulder: THREE.Vec
   return Math.atan2(w.x * s.y - w.y * s.x, w.x * s.x + w.y * s.y);
 }
 /** The roll that turns the back of the hand toward the eye and a little up, as a cook's hand looks over a grill. */
+let TIP = typeof location !== 'undefined' && /tip=([-\d.]+)/.test(location.search) ? +RegExp.$1 : 0.8;
+const TURN = typeof location !== 'undefined' && /turn=([-\d.]+)/.test(location.search) ? +RegExp.$1 : -0.6;
 export function backRoll(g: Grip, yaw: number, pitch: number, cam: THREE.Camera, from: THREE.Vector3): number {
-  return rollFor(g, yaw, pitch, _b.copy(cam.position).sub(from).normalize().add(_c.set(0.3, 0.6, 0)).normalize(), [0, 1, 0]);
+  // tipped a little toward the tool's tip, so the knuckles and the first joints of the fingers face the eye and not only the flat back
+  const fwd = _z.set(0, 0, -1).applyQuaternion(_t.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ'))).multiplyScalar(TIP);
+  return rollFor(g, yaw, pitch, _b.copy(cam.position).sub(from).normalize().add(_c.set(0.3, 0.6, 0)).add(fwd).normalize(), [0, 1, 0]) + TURN;
 }
 /** Where the cook's shoulder is, as a direction from `from`: low and to the right of the eye. */
 export function shoulderDir(cam: THREE.Camera, from: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
@@ -96,10 +101,10 @@ export class Hands {
     const sk = skins.find((m) => (m.material as THREE.Material).name === 'piel'), hair = skins.find((m) => m !== sk); if (!sk) throw new Error('mano.glb: falta la mano');
     const src = sk.material as THREE.MeshStandardMaterial, U = uv(), A = texture(src.map!, U).rgb, lum = A.dot(vec3(0.3, 0.55, 0.15));
     /* the scan's own skin, a touch less pink, so the fire warms it without turning it orange */
-    const col = mix(A, vec3(lum), 0.12).mul(vec3(0.97, 0.93, 0.92));
+    const col = mix(A, vec3(lum), 0.30).mul(vec3(0.96, 0.92, 0.92)).mul(lum.mul(0.9).add(0.55));   // less orange, the veins and red knuckles kept
     sk.material = this.mats.make({ color: col, rough: float(0.45).add(texture(this.mats.noise.tile, U.mul(11)).r.sub(0.5).mul(0.12)), specTint: vec3(0.70, 0.68, 0.66), wrap: float(0.40) });
     sk.castShadow = sk.receiveShadow = true; sk.frustumCulled = false;
-    if (hair) { hair.material = this.mats.make({ color: vec3(0.20, 0.13, 0.085), rough: float(0.5), side: THREE.DoubleSide }); hair.castShadow = false; hair.receiveShadow = true; hair.frustumCulled = false; if (typeof location !== 'undefined' && location.search.includes('sinpelo')) hair.visible = false; }
+    if (hair) { hair.material = this.mats.make({ color: vec3(0.27, 0.18, 0.125), rough: float(0.5), side: THREE.DoubleSide }); hair.castShadow = false; hair.receiveShadow = true; hair.frustumCulled = false; if (typeof location !== 'undefined' && location.search.includes('sinpelo')) hair.visible = false; }
     const bone = (n: string) => sk.skeleton.bones.find((b) => b.name === n)!;
     this.bones = FINGERS.map((f) => [1, 2, 3].map((j) => bone(`${f}joint${j}`)));
     // the wrist frame, found from the joints at rest: wrist at the origin, fingers toward -z, back of the right hand +y, thumb -x
@@ -107,7 +112,7 @@ export class Hands {
     const W = at('metacarpals'), K = at('finger3joint1'), u = K.clone().sub(W).normalize(), s = 0.095 / K.distanceTo(W), side = at('finger4joint1').sub(at('finger1joint1')).normalize(), back = u.clone().cross(side).normalize(), z = u.clone().negate(), y = back.sub(z.clone().multiplyScalar(back.dot(z))).normalize(), x = y.clone().cross(z);
     // each joint's fold axis, in its own axes: the one that turns the bone toward the palm
     const palm = y.clone().negate(); this.rest = this.bones.map((f) => f.map((b) => b.quaternion.clone()));
-    this.axes = this.bones.map((f, fi) => f.map((b, j) => { const d = (j < 2 ? f[j + 1]!.getWorldPosition(new THREE.Vector3()) : b.localToWorld(new THREE.Vector3(0, 1, 0))).sub(b.getWorldPosition(new THREE.Vector3())).normalize(); const n = fi === 4 ? palm.clone().add(x.clone().multiplyScalar(0.6)).normalize() : palm; const w = d.clone().cross(n).normalize(); return w.applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()); }));
+    this.axes = this.bones.map((f, fi) => f.map((b, j) => { const d = (j < 2 ? f[j + 1]!.getWorldPosition(new THREE.Vector3()) : b.localToWorld(new THREE.Vector3(0, 1, 0))).sub(b.getWorldPosition(new THREE.Vector3())).normalize(); const n = fi === 4 ? palm.clone().add(x.clone().multiplyScalar(THX)).normalize() : palm; const w = d.clone().cross(n).normalize(); return w.applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()); }));
     this.now = this.bones.map(() => [0, 0, 0]);
     const fit = new THREE.Group(); fit.matrixAutoUpdate = false; fit.matrix.makeBasis(x, y, z).transpose().premultiply(_m.makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-W.x, -W.y, -W.z)); fit.add(g.scene);
     // the forearm's own axis, from the scan: the middle of a slice by the wrist and of one near the cut. The sleeve follows it,
