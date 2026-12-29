@@ -1,4 +1,36 @@
-# What hurts the player most (28 Dec 2026)
+# Prioridades (desde el 28 dic 2026)
+
+El orden de abajo reemplaza al anterior, que queda al final como historia. Los números de vueltas y puntos salen de una partida del bot en main (1aba770); el reparto final se decide probando partidas.
+
+Pedido de Fran: "evalua en que vale la pena trabajar, arma prioridades". Criterio: qué hace que alguien juegue otra partida. El Asado express es el juego principal; el asado largo queda como está.
+
+## Lo que se vio en el código y en la partida de prueba del 28 dic (rama main, 1aba770)
+- En la partida del bot, "Las vueltas" dio 7.600 de los 9.933 puntos (76 vueltas a 100). Dar vuelta es casi todo el juego, y los demás pasos pesan poco.
+- El express no guarda récord, no tiene dificultad que suba y no desbloquea nada: no hay motivo para otra partida.
+- Hay tres tipos de lío (pelota, Tincho, Pancho) y dos medidores casi iguales (orégano y chimichurri: parar la aguja en el verde).
+- La cocción siempre es de chorizo, morcilla y provoleta. El juego largo ya tiene vacío, tira, molleja, sal y cuchillo.
+- La dificultad para una persona no se conoce: sólo jugó el bot, y Fran habló de la mano y del perro.
+
+## Orden
+1. **Mano y Pancho** (en curso, rama mano-perro). Es lo que más molestó a Fran. Tope: si después de esta vuelta y la siguiente la mano no convence, avisar a la coordinadora con opciones en vez de seguir puliendo.
+2. **Que el express sea variado.** Menos vueltas y más valiosas (del orden de 2 o 3 por pieza), y pasos con gestos distintos: salar, cortar en la tabla, prender el fuego, armar el chori y llevar la tabla a la mesa. Que ningún paso pase de un tercio del puntaje. Sumar un corte de carne (tira o vacío) para que haya algo que cortar.
+3. **Motivo para otra partida.** Récord guardado, dificultad que sube con cada asado ganado, y cosas que se desbloquean: cortes, invitados, líos.
+4. **Más líos y más humor.** Líos nuevos con reacción propia (se larga a llover, se va el gas del fernet, el suegro opina, un vecino se asoma) y reacciones exageradas de la familia, que se vean y no sólo se lean.
+5. **Que se entienda sin leer.** Primera partida guiada con las manos, anillos más grandes, avisos claros. Coordinar con lo que traiga la rama celu-express.
+6. **Celular.** Lo hace la sesión de Claude Code en la rama celu-express. Se junta después de revisarlo.
+
+## No vale la pena ahora
+- Más pasadas de gráficos de caras, carnicería y humo.
+- Voces (Fran las dejó afuera por ahora).
+- Mesas nuevas o cambios en el asado largo. El asado de la abuela más corto ya está hecho en wip/mano-brazo: se suma cuando haya lugar.
+
+## Cómo se decide que un paso está listo
+Partidas enteras con el bot jugando bien, mal y lento; un crítico nuevo que mira los cuadros seguidos y contesta "¿jugarías otra?"; y nada se sube a la página hasta que lo vea la coordinadora.
+
+---
+
+## Orden anterior (27 dic), reemplazado
+
 
 Owner, 28 Dec: "Prioriza vos cuáles son las cosas que tienen que mejorar del juego [...] si todo está bien explicado, si se entiende cómo jugar, si las animaciones son buenas. Siento que estoy muy enfocado en gráficos."
 This list replaces the older "Next, in this order" in `HANDOFF.md`. Graphics compete with everything else on equal terms: the order is how much each point hurts a person playing, not how hard it is.

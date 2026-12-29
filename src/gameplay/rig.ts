@@ -23,7 +23,7 @@ export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredict
   // express, sending the meat over: the board and the grill's middle in one view, so the tongs carry each piece without the head turning
   poner: { p: [0.42, 1.56, 0.80], t: [0.42, 0.96, 0.0], fov: 60, bokeh: 0.8 },
   // over the counter's far edge toward the yard, where Pancho comes from
-  perro: { p: [1.02, 1.74, 0.40], t: [1.18, 0.42, -0.98], fov: 58, bokeh: 0.8 },
+  perro: { p: [1.22, 1.62, 0.32], t: [1.42, 0.50, -0.92], fov: 52, bokeh: 0.8 },   // the counter's far edge and the open tiles to its right, where Pancho runs
   /** Debug and capture only: asador.look(p, t, fov) puts the camera anywhere. */
   libre: { p: [2.42, 1.50, -1.12], t: [3.30, 0.90, -2.50], fov: 40, bokeh: 0.6 },
 };
