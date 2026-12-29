@@ -23,7 +23,7 @@ export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredict
   // express, sending the meat over: the board and the grill's middle in one view, so the tongs carry each piece without the head turning
   poner: { p: [0.42, 1.56, 0.80], t: [0.42, 0.96, 0.0], fov: 60, bokeh: 0.8 },
   // over the counter's far edge toward the yard, where Pancho comes from
-  perro: { p: [1.36, 1.70, 0.42], t: [1.62, 0.40, -0.98], fov: 56, bokeh: 0.8 },   // the counter's far edge and the open tiles to its right, where Pancho runs
+  perro: { p: [0.98, 1.55, 0.95], t: [1.92, 0.30, 0.04], fov: 58, bokeh: 0.8 },   // the counter's far edge and the open tiles to its right, where Pancho runs
   /** Debug and capture only: asador.look(p, t, fov) puts the camera anywhere. */
   libre: { p: [2.42, 1.50, -1.12], t: [3.30, 0.90, -2.50], fov: 40, bokeh: 0.6 },
 };
@@ -32,7 +32,7 @@ export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredict
  * `t` lands in the middle of the picture, `from` is the way back to the eyes, `w` the metres that must fit across, `fov` the vertical angle.
  */
 const TALL: Partial<Record<keyof typeof SHOTS, { t: [number, number, number]; from: [number, number, number]; w: number; fov: number }>> = {
-  parrilla: { t: [-0.02, 0.93, -0.04], from: [0, 1, 0.66], w: 0.84, fov: 62 },
+  parrilla: { t: [-0.02, 0.93, -0.04], from: [0, 1, 0.66], w: 0.96, fov: 62 },   // wide enough that a ring on the leftmost piece is not cut
   brasas: { t: [-0.06, 0.88, -0.02], from: [0, 0.62, 1], w: 0.95, fov: 62 },
   tabla: { t: [1.06, 0.96, -0.02], from: [0, 1, 0.62], w: 0.74, fov: 58 },
   vistazo: { t: [1.62, 1.00, -0.85], from: [-0.98, 0.72, 1.87], w: 1.75, fov: 62 },

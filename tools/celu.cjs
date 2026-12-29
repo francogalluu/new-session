@@ -15,12 +15,12 @@ const { chromium, devices } = require('playwright'), fs = require('fs'); const P
   const vec = process.env.ESCALA ?? '0.6'; await p.goto(`http://localhost:${PORT}/?captura=1&puerta=1&semilla=${seed}&escala=${vec}`); await p.waitForSelector('.pu-go'); await p.screenshot({ path: `shots/${name}_puerta.png`, scale: 'css' });
   await press('.pu-go'); await p.waitForFunction('window.listo===true', null, { timeout: 240000 }); console.log(name, 'cargado', el(), (net.reduce((a, x) => a + x[0], 0) / 1e6).toFixed(1) + ' MB en', net.length, 'archivos');
   if (process.env.RED) console.log(net.sort((a, z) => z[0] - a[0]).map((x) => x.join(' ')).join('\n'));
-  const cut = new Map(), seen = new Set(), taps = { n: 0, rings: 0 }, moments = { intro: 1.5, avivar: 2.5, poner: 0.5, cocinar: 8, cocinar2: 45, cocinar3: 87, chori: 1 }; let beat = '', gap = 0, last = 0, busy = '';
+  const cut = new Map(), seen = new Set(), taps = { n: 0, rings: 0 }, moments = { intro: 1.5, avivar: 2.5, poner: 0.5, cocinar: 8, cocinar2: 45, cocinar3: 87, chori: 1 }; let beat = '', gap = 0, last = 0, busy = '', perro = 0;
   const look = (n, dt) => p.evaluate(async ([n, dt]) => {
     for (let k = 0; k < n; k++) await window.asador.frame(dt, false); const X = window.asador.game.x; if (!X) return null; const W = innerWidth, H = innerHeight, out = [];
     const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, s: e.dataset.s, t: e.textContent }; }, vis = (q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent !== null && !e.hidden);
     for (const [q, tag] of [['.xp-big svg', 'título'], ['.xp-sub', 'bajada'], ['.xp-ring i', 'anillo'], ['.xp-ring b', 'cartel de anillo'], ['.xp-alert', 'aviso'], ['.xp-pop', 'puntaje'], ['.xp-line2', 'voz'], ['.xp-meter', 'aguja'], ['.xp-score', 'puntos'], ['.xp-end', 'final']]) for (const e of vis(q)) { const r = e.getBoundingClientRect(); if (!r.width || (q !== '.xp-end' && getComputedStyle(e.closest('.xp-banner') ?? e).opacity === '0')) continue; if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) out.push((r.left < -1 ? '←' : r.right > W + 1 ? '→' : r.top < -1 ? '↑' : '↓') + tag + ': ' + (e.textContent || e.parentElement.dataset.s || '').slice(0, 30)); }
-    const m = vis('.xp-meter')[0]; return { ...X.state, rings: vis('.xp-ring').map(box), alert: vis('.xp-alert').map(box)[0], gauge: m ? { v: parseFloat(m.lastChild.style.left), a: parseFloat(m.firstChild.style.left), w: parseFloat(m.firstChild.style.width) } : null, title: document.querySelector('.xp-in .eh-sr')?.textContent ?? '', out, end: !!document.querySelector('.xp-end') };
+    const m = vis('.xp-meter')[0]; return { ...X.state, shot: window.asador.game.rig.shot, rings: vis('.xp-ring').map(box), alert: vis('.xp-alert').map(box)[0], gauge: m ? { v: parseFloat(m.lastChild.style.left), a: parseFloat(m.firstChild.style.left), w: parseFloat(m.firstChild.style.width) } : null, title: document.querySelector('.xp-in .eh-sr')?.textContent ?? '', out, end: !!document.querySelector('.xp-end') };
   }, [n, dt]);
   const late = style === 'lento'; let lastTap = 0;
   for (let i = 0; i < 9000; i++) {
@@ -29,6 +29,7 @@ const { chromium, devices } = require('playwright'), fs = require('fs'); const P
     if (st.beat !== beat) { beat = st.beat; console.log(el(), beat, st.T.toFixed(0) + 's de juego', st.total, 'puntos'); }
     if (st.end) break;
     for (const [k, t] of Object.entries(moments)) if (!seen.has(k) && beat === k.replace(/\d$/, '') && st.t >= t) { seen.add(k); await pic(k); }
+    if (st.shot === 'perro') { perro++; if (perro === 6 || perro === 20 || perro === 34) await pic('perro' + perro); } // Pancho in frame on the phone
     if (style === 'puerta' && beat === 'cocinar' && st.t > 9) break;
     const go = async (x, y, what) => { if (st.T - lastTap < (what === 'fuego' ? 0.12 : 0.3)) return; if (late && what !== 'fuego' && Math.random() < 0.85) return; if (what !== 'fuego') { if (beat === 'cocinar' && last && st.T - last > gap) gap = st.T - last; last = st.T; } lastTap = st.T; taps.n++; await touch(x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 16); };
     const mood = (s) => st.rings.find((r) => r.s === s);

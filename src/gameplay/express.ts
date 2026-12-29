@@ -43,7 +43,8 @@ type Trouble = 'pelota' | 'tincho' | 'pancho';
 /** Where Pancho stands to put his paws on the counter's far edge (his paws land 18 cm ahead of him), and what he eyes. */
 const DOG_X = 1.06, DOG_Z = -0.50, BOARD_FAR = new THREE.Vector3(1.02, 1.0, 0.0);
 /** Pancho's way in: down the open tiles past the right end of the counter, then behind it. */
-const DOG_ROUTE = [new THREE.Vector3(1.95, 0, -1.30), new THREE.Vector3(1.88, 0, -0.62)];   // down the open tiles right of the counter, in sight
+const DOG_ROUTE = [new THREE.Vector3(1.95, 0, -1.30), new THREE.Vector3(1.90, 0, -0.62)];
+const DOG_END = new THREE.Vector3(1.84, 0, 0.02);   // up at the counter's right end, on the open tiles, where nothing hides him   // down the open tiles right of the counter, in sight
 interface Face { start: number; t: number }
 /** A roll for the choripán: toasted on the front of the grill, then waiting on the board for its chorizo. */
 interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori' | 'ido'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
@@ -220,11 +221,11 @@ export class Express {
     const D = this.h.v.people?.pancho; if (!D) return; this.prevShot = this.beat === 'cocinar' ? 'parrilla' : 'tabla'; this.h.shot('perro'); D.stand(); D.watch(BOARD_FAR);
     const c = this.trouble?.c, dx = c && this.h.cuts.includes(c) ? clamp(c.sx.x, 0.86, 1.18) : DOG_X; this.dogX = dx; if (c) D.watch(new THREE.Vector3(c.sx.x, BOARD.y + 0.03, c.sz.x));
     // along the open tiles right of the counter, where he is seen whole, then round behind it
-    this.after(() => { if (this.trouble?.kind === 'pancho' && !this.trouble.out) D.go([...DOG_ROUTE, new THREE.Vector3(dx + 0.25, 0, DOG_Z), new THREE.Vector3(dx, 0, DOG_Z)], 'correr', () => this.dogUp()); }, 0.45);
+    this.after(() => { if (this.trouble?.kind === 'pancho' && !this.trouble.out) D.go([...DOG_ROUTE, DOG_END], 'correr', () => this.dogUp()); void dx; }, 0.45);
   }
   /** At the counter: up on his hind legs, front paws on the edge, nose over the board. If nobody shoos him he takes something. */
   private dogUp(): void {
-    const T = this.trouble, D = this.h.v.people?.pancho; if (!D || !T || T.kind !== 'pancho' || T.out) return; D.yaw = 0; D.jump(); this.dogUpAt = this.T;
+    const T = this.trouble, D = this.h.v.people?.pancho; if (!D || !T || T.kind !== 'pancho' || T.out) return; D.yaw = -Math.PI / 2; D.jump(); this.dogUpAt = this.T;
     this.after(() => { if (this.trouble !== T || T.out) return; D.bite(); }, 1.7);
     this.after(() => { if (this.trouble !== T || T.out) return; T.out = true; const c = T.c && this.h.cuts.includes(T.c) && this.h.cuts.length > 1 ? T.c : null;
       if (c) { this.h.lose(c); this.done.delete(c); this.faces.delete(c); } else this.breads = Math.max(1, this.breads - 1);
@@ -234,7 +235,7 @@ export class Express {
   /** Back down and home at a run; what he took goes with him. */
   private dogOut(caught: boolean): void {
     const D = this.h.v.people?.pancho, home = this.h.v.people?.home; if (!D || !home) return; const T = this.trouble;
-    const go = () => D.go([new THREE.Vector3(this.dogX + 0.25, 0, DOG_Z - 0.02), ...[...DOG_ROUTE].reverse(), home.p], 'correr', () => { D.sit(home.p, home.yaw); D.carry(null); });
+    const go = () => D.go([...[...DOG_ROUTE].reverse(), home.p], 'correr', () => { D.sit(home.p, home.yaw); D.carry(null); });
     if (D.up) { D.down(); this.after(go, 0.75); } else go(); void caught;
     this.after(() => { if (this.trouble === T || !this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.backShot()); if (this.trouble === T) this.trouble = null; }, 1.4);
   }
