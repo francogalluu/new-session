@@ -8,6 +8,7 @@ import type { Materials } from './materials';
 import { Firewood } from './wood'; import { LogPile, type LogHearth } from './logpile';
 import { Rng, fbm3, hash3, smooth } from '../shared/rng';
 import { SUN_DIR } from './lighting';
+import { light } from './ligero';
 const { vec2, vec3, float, mix, smoothstep, positionWorld, normalWorld, texture, uniform, positionLocal, attribute, positionGeometry, hash, instanceIndex, dot, cameraPosition, normalLocal, faceDirection, abs, sin, uv, fract, pow } = tsl;
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E3 = new THREE.Euler();
@@ -159,14 +160,14 @@ export class Backyard {
   async dress(): Promise<void> {
     await Promise.all([
       prop('silla_plastica.glb').then((ch) => { for (const c of this.chairs) { for (const k of [...c.children]) k.visible = false; const o = ch.clone(true); o.rotation.y = Math.PI; c.add(o); } }),
-      loadSky(),
+      light.on ? Promise.resolve() : loadSky(),
       lawn(this.mats).then((mt) => { this.ground.material = mt; }),
-      yardWalls(this.mats).then(async (W) => { this.walls[0]!.material = W.back; this.walls[1]!.material = W.side; this.gardenRoot.add(await neighbours(this.mats, W)); }),
+      yardWalls(this.mats).then(async (W) => { this.walls[0]!.material = W.back; this.walls[1]!.material = W.side; if (!light.on) this.gardenRoot.add(await neighbours(this.mats, W)); }),
       greenery(this.mats, { time: this.time, wind: this.wind, quality: this.quality, canes: this.canes, santaRita: this.santaRita }).then((g) => { this.gardenRoot.add(g); }, (e) => { this.paperGarden(); throw e; }),
       clutter(this.mats, this.time, this.wind).then((g) => { this.gardenRoot.add(g); }),
       Promise.resolve().then(() => { const T = this.chairs[0]?.parent; if (T) T.add(grounded([[0, 0, 1.25, 0.95, 0, 0.55], ...this.chairs.map((c) => [c.position.x, c.position.z, 0.42, 0.42, c.rotation.y, 0.55] as [number, number, number, number, number, number])])); }),
       choppingBoard(BOARD.w, 0.03, BOARD.d).then((b) => { if (!b || !this.board) return; this.board.geometry = b.geometry; this.board.material = b.material; }),
-      (this.root.getObjectByName('mesa')?.userData.dress as (() => Promise<void>) | undefined)?.() ?? Promise.resolve(),   /* the family table's scanned food: render/tableprops.ts */
+      light.on ? Promise.resolve() : (this.root.getObjectByName('mesa')?.userData.dress as (() => Promise<void>) | undefined)?.() ?? Promise.resolve(),   /* the family table's scanned food: render/tableprops.ts */
     ].map((p) => p.catch((e) => console.warn('prop', e))));
   }
   /** Where flame stands on each log of the picture. One entry per log, always the same objects. */

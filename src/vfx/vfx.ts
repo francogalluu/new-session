@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { asset } from '../render/ligero';
 import { tsl, type N } from '../render/tsl';
 import type { Materials } from '../render/materials';
 import { SUN_DIR } from '../render/lighting';
@@ -34,8 +35,8 @@ export class Vfx {
   /** viewZ: linear view-space depth (negative) of the opaque scene at screenUV. */
   constructor(private mats: Materials, time: N, sceneViewZ: N, steps: number) {
     this.fire = new Tongues(mats, time, sceneViewZ, steps > 30 ? 120 : 84);
-    const base = `${import.meta.env.BASE_URL}vfx/`, gobo = (p: N) => this.gobo(p);
-    this.columns = new Columns(new Film(`${base}humo_columna.webp`, COLUMN.tau, COLUMN.step, false), sceneViewZ, time, mats.noise.tile, gobo, IDLE + 1); this.puffs = new Puffs(new Film(`${base}humo_bocanada.webp`, 1, BREATH.step, false), sceneViewZ, gobo, PUFFS); this.sparks = new Sparks(sceneViewZ, this.rng, SPARKS); this.scene.add(this.columns.mesh, this.puffs.mesh, this.sparks.mesh);
+    const gobo = (p: N) => this.gobo(p);
+    this.columns = new Columns(new Film(asset('vfx/humo_columna.webp'), COLUMN.tau, COLUMN.step, false), sceneViewZ, time, mats.noise.tile, gobo, IDLE + 1); this.puffs = new Puffs(new Film(asset('vfx/humo_bocanada.webp'), 1, BREATH.step, false), sceneViewZ, gobo, PUFFS); this.sparks = new Sparks(sceneViewZ, this.rng, SPARKS); this.scene.add(this.columns.mesh, this.puffs.mesh, this.sparks.mesh);
     { // drizzle: fine streaks in a box that follows the camera, wrapped so it never runs out
       const n = RAIN, g2 = new THREE.BufferGeometry(); this.rainP = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = this.rng.range(-2, 2), y = this.rng.range(-0.5, 3), z = this.rng.range(-2, 2); this.rainP.set([x, y, z, x, y, z], i * 6); }
       g2.setAttribute('position', new THREE.BufferAttribute(this.rainP, 3).setUsage(THREE.DynamicDrawUsage)); const lm = new THREE.LineBasicNodeMaterial(); lm.transparent = true; lm.depthWrite = false; lm.fog = false;

@@ -4,6 +4,7 @@ import { fbm3 } from '../shared/rng';
 import { circle, sweep } from './geo';
 import type { Materials } from './materials';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { asset, light } from './ligero';
 
 /**
  * The cook's right arm. The hand is LibHand by Marin Saric (CC BY 3.0, docs/ASSETS.md): a scanned man's right hand and a stretch of
@@ -97,7 +98,7 @@ export class Hands {
   private fore = new THREE.Vector3(0, 0, 1); private foreAt = new THREE.Vector3();
   /** The hand and its hair. Until they arrive the arm shows without a hand. */
   async load(base: string): Promise<void> {
-    const { texture, vec3, float, mix, uv } = tsl, g = await new GLTFLoader().loadAsync(`${base}models/mano3/mano.glb`);
+    const { texture, vec3, float, mix, uv } = tsl, g = await new GLTFLoader().loadAsync(light.on ? asset('models/mano3/mano.glb') : `${base}models/mano3/mano.glb`);
     const skins: THREE.SkinnedMesh[] = []; g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skins.push(o as THREE.SkinnedMesh); });
     const sk = skins.find((m) => (m.material as THREE.Material).name === 'piel'), hair = skins.find((m) => m !== sk); if (!sk) throw new Error('mano.glb: falta la mano');
     const src = sk.material as THREE.MeshStandardMaterial, U = uv(), A = texture(src.map!, U).rgb, lum = A.dot(vec3(0.3, 0.55, 0.15));

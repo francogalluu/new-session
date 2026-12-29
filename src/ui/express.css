@@ -54,3 +54,37 @@
 .xp-again svg { height: 1.6em; overflow: visible; } .xp-again path { fill: #ffe7b0; stroke: var(--sombra); stroke-width: 12; paint-order: stroke; }
 .xp-line2 { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); max-width: 80vw; text-align: center; font-size: 1.1em; text-shadow: 0 0 .15em #000, 0 0 .5em #000, 0 0 1em #000; }
 .xp-line2 b { display: block; font-size: .8em; color: var(--ocre); letter-spacing: .06em; text-transform: uppercase; }
+/* A paused run steps out of the way of the menu. */
+.eh[data-paused] ~ .xp { visibility: hidden; }
+/* ---- On a phone, with a finger. Upright: letters go by the width; lying down: by the height. The controls keep clear of the notch and the home bar. */
+.xp-celu { --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  font-size: clamp(15px, min(4.3vw, 2.6vh), 26px); -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+.xp-celu .xp-clock { top: calc(var(--st) + 1.35em); width: min(13em, 52vw); height: .6em; }
+.xp-celu .xp-score { top: calc(var(--st) + .75em); right: calc(var(--sr) + .75em); font-size: 1.6em; top: calc(var(--st) + .5em); }
+.xp-celu .xp-pause { all: unset; position: absolute; left: calc(var(--sl) + 6px); top: calc(var(--st) + 4px); width: 48px; height: 48px; display: grid; place-items: center; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; color: #f8edd3; }
+.xp-pause .eh-i { width: 28px; height: 28px; overflow: visible; } .xp-pause .eh-i path { fill: currentColor; stroke: rgba(18, 8, 3, .86); stroke-width: 6; paint-order: stroke; stroke-linejoin: round; } .xp-pause:active { color: var(--ocre); }
+.xp-celu .xp-banner { top: calc(var(--st) + 3.6em); width: 94vw; }
+.xp-celu .xp-big { font-size: min(2.1em, 8.6vw); white-space: normal; text-wrap: balance; line-height: 1.12; }
+.xp-celu .xp-sub { font-size: 1.12em; font-weight: 700; text-wrap: balance; }
+.xp-celu .xp-pop { white-space: normal; width: max-content; max-width: 78vw; }
+.xp-celu .xp-ring { width: 3.5em; height: 3.5em; } .xp-celu .xp-ring i { -webkit-mask: radial-gradient(closest-side, transparent 68%, #000 71%); mask: radial-gradient(closest-side, transparent 68%, #000 71%); background: conic-gradient(var(--c, rgba(248, 237, 211, .95)) var(--f), rgba(18, 8, 3, .55) 0); box-shadow: 0 0 0 1px rgba(18, 8, 3, .5); }
+.xp-celu .xp-ring b { font-size: 1.05em; top: -1.25em; }
+.xp-celu .xp-alert { font-size: 1.3em; padding: .5em .8em; }
+.xp-celu .xp-meter { width: min(19em, 86vw); height: 1.9em; }
+.xp-celu .xp-needle { width: .4em; margin-left: -.2em; }
+.xp-celu .xp-line2 { left: 0; right: 0; margin: 0 auto; transform: none; width: fit-content; box-sizing: border-box; bottom: calc(var(--sb) + 1.4em); max-width: 90vw; font-size: 1.12em; font-weight: 600; text-wrap: balance; padding: .35em .9em; border-radius: .7em; background: rgba(18, 8, 3, .5); }
+.xp-celu .xp-btn { min-height: 48px; box-sizing: border-box; padding: .5em 1.3em; font-size: 1.1em; display: inline-grid; place-items: center; touch-action: manipulation; }
+.xp-celu .xp-again { background: #9c2c1b; }
+.xp-celu .xp-end { box-sizing: border-box; min-width: 0; width: min(23em, 92vw); max-height: calc(96% - var(--st) - var(--sb)); overflow: auto; padding: 1em 1.2em; } .xp-celu .xp-endtitle { font-size: min(1em, 4.6vw); }
+.xp-celu .xp-endtitle svg { height: 2.1em; }
+@media (orientation: landscape) {
+  .xp-celu { font-size: clamp(14px, min(2vw, 4.3vh), 24px); }
+  .xp-celu .xp-clock { top: calc(var(--st) + .7em); } .xp-celu .xp-score { top: calc(var(--st) + .35em); } .xp-celu .xp-banner { top: calc(var(--st) + 1.6em); }
+  .xp-celu .xp-big { font-size: 1.75em; } .xp-celu .xp-sub { font-size: 1.05em; } .xp-celu .xp-line2 { left: 0; right: 0; margin: 0 auto; transform: none; width: fit-content; box-sizing: border-box; bottom: calc(var(--sb) + .6em); }
+  .xp-celu .xp-end { width: min(44em, calc(96vw - var(--sl) - var(--sr))); display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6em; align-items: center; }
+  .xp-celu .xp-rows { grid-column: 2; grid-row: 1 / span 5; }
+}
+.xp-celu .xp-score { padding: .12em .5em; border-radius: 1em; background: rgba(18, 8, 3, .45); } .xp-celu .xp-pause::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgba(18, 8, 3, .45); z-index: -1; }
+.xp-celu .xp-pause { isolation: isolate; }
+.xp-celu .xp-ring[data-s="listo"]:has(b:empty) { width: 2.9em; height: 2.9em; } /* choosing a chorizo on the board, where they lie close together */
+@media (max-width: 350px) { .xp-celu .xp-btns { gap: .6em; } .xp-celu .xp-btn { padding: .5em .8em; } .xp-celu .xp-again { white-space: nowrap; font-size: 1em; } }

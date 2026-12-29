@@ -1,3 +1,4 @@
+import { asset, light } from '../ligero';
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -39,7 +40,7 @@ export class Pancho {
     this.root.visible = false;
   }
   static async create(mats: Materials, base = import.meta.env.BASE_URL): Promise<Pancho> {
-    const [g, info] = await Promise.all([new GLTFLoader().loadAsync(`${base}models/perro/pancho.glb`), fetch(`${base}models/perro/pancho.json`).then((r) => r.json() as Promise<Info>)]);
+    const [g, info] = await Promise.all([new GLTFLoader().loadAsync(light.on ? asset('models/perro/pancho.glb') : `${base}models/perro/pancho.glb`), fetch(light.on ? asset('models/perro/pancho.json') : `${base}models/perro/pancho.json`).then((r) => r.json() as Promise<Info>)]);
     return new Pancho(g.scene, g.animations, info, mats);
   }
   private play(c: Clip, fade = 0.25): void {

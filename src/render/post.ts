@@ -11,6 +11,7 @@ import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { tsl, type N } from './tsl';
 import type { NoiseSet } from './noise';
 import { FIREBOX, GRILL } from '../config/layout';
+import { light } from './ligero';
 const { pass, mrt, normalView, velocity, builtinAOContext, screenUV, uniform, vec2, vec3, vec4, float, mix, smoothstep, texture3D, getViewPosition, max, min, renderOutput, luminance, uv, rand, fract, dot, convertToTexture, packNormalToRGB, unpackRGBToNormal, sample } = tsl;
 
 export type Quality = 'alta' | 'media' | 'baja';
@@ -24,6 +25,8 @@ export class Post {
   private scenePass: N; private vfxPass: N; private aoNode: N; /** Bounce light strength, high preset only. */ readonly gi: N = uniform(1);
   constructor(private renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private q: Quality) {
     this.pipeline = new THREE.RenderPipeline(renderer);
+    // phones: the scene is drawn once, with its edges smoothed by the chip (4 samples), instead of twice plus a history of past frames
+    if (light.on) { this.prePass = this.scenePass = pass(scene, camera, { samples: 4 }); this.sceneViewZ = tsl.perspectiveDepthToViewZ(this.scenePass.getTextureNode('depth').sample(screenUV).r, uniform(camera.near), uniform(camera.far)); return; }
     this.prePass = pass(scene, camera); this.prePass.transparent = false;
     this.prePass.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: vec3(velocity, tsl.velocityViewZ) }));
     this.sceneViewZ = tsl.perspectiveDepthToViewZ(this.prePass.getTextureNode('depth').sample(screenUV).r, uniform(camera.near), uniform(camera.far));
@@ -31,6 +34,7 @@ export class Post {
   }
   /** Second stage: the VFX scene needs sceneViewZ to exist first. */
   build(vfx: THREE.Scene, camera: THREE.PerspectiveCamera, noise: NoiseSet, time: N, sun?: THREE.DirectionalLight): void {
+    if (light.on) return this.finish(vfx, camera, noise, time, this.scenePass.getTextureNode('depth'), this.scenePass.getTextureNode('output'));
     const depth = this.prePass.getTextureNode('depth'), nTex = this.prePass.getTextureNode('output'), vel = this.prePass.getTextureNode('velocity'), nrm = sample((u: N) => unpackRGBToNormal(nTex.sample(u)));
     if (this.q === 'alta') {
       // Light that bounces between things on screen (fire on brick, brick on iron, meat on board), traced in last frame's picture.
@@ -53,6 +57,10 @@ export class Post {
     // a touch of blur along each pixel's motion: a quick swing of the tongs or a turn of the head smears a little, like a 1/60 s shutter
     const mv = vel.sample(uv()).xy, mvl = mv.length(), mvc = mv.mul(mvl.min(0.012).div(mvl.max(1e-5))).mul(this.blur);
     const aaTex = this.q === 'baja' ? convertToTexture(aa) : convertToTexture(motionBlur(convertToTexture(aa), mvc, tsl.int(this.q === 'alta' ? 10 : 6)));
+    this.finish(vfx, camera, noise, time, depth, aaTex);
+  }
+  /** Smoke and flames over the picture, heat haze, lens and grade. */
+  private finish(vfx: THREE.Scene, camera: THREE.PerspectiveCamera, noise: NoiseSet, time: N, depth: N, aaTex: N): void {
     this.vfxPass = pass(vfx, camera, { depthBuffer: false }); this.vfxPass.setResolutionScale(this.q === 'alta' ? 0.75 : this.q === 'media' ? 0.66 : 0.5); const fx = this.vfxPass.getTextureNode('output');
     // heat haze: refraction proportional to the optical path through the hot column over the bed
     const cw = uniform(camera.matrixWorld), pi = uniform(camera.projectionMatrixInverse), cp = uniform(camera.position), U = uv();
@@ -80,7 +88,9 @@ export class Post {
     const g = rand(U.add(fract(time.mul(0.731)))).add(rand(U.mul(1.37).add(fract(time.mul(0.377))))).sub(1); ldr = ldr.add(g.mul(mix(float(0.017), 0.007, l))).mul(this.fade);
     this.pipeline.outputNode = vec4(ldr.clamp(0, 1), 1); this.pipeline.outputColorTransform = false; void dot; void denoise;
   }
+  /** Size of the smoke and flames buffer against the picture. */
+  smoke(k: number): void { this.vfxPass.setResolutionScale(k); }
   /** Compiles every pipeline before the first visible frame. */
-  async compile(): Promise<void> { await this.prePass.compileAsync(this.renderer); await this.scenePass.compileAsync(this.renderer); await this.vfxPass.compileAsync(this.renderer); }
+  async compile(): Promise<void> { if (this.prePass !== this.scenePass) await this.prePass.compileAsync(this.renderer); await this.scenePass.compileAsync(this.renderer); await this.vfxPass.compileAsync(this.renderer); }
   render(): void { this.pipeline.render(); }
 }

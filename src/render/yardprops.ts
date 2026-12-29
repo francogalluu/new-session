@@ -5,10 +5,11 @@ import { prop, propCopies, type Spot3 } from './props';
 import { circle, merge, rbox, sweep, v3 } from './geo';
 import { Rng, fbm3 } from '../shared/rng';
 import { SUN_DIR } from './lighting';
+import { asset, light } from './ligero';
 const { vec2, vec3, vec4, float, mix, smoothstep, positionWorld, normalWorld, texture, uv, hash, instanceIndex, attribute, dot, cameraPosition, positionLocal, sin, floor, fract, abs, pow } = tsl;
 
 /** What the yard is made of beyond the grill: scanned walls and lawn, a hedge, trees and creepers made of photographed leaves, the neighbours' roofs, and the clutter of a real patio. Everything here loads from public/models/patio and public/models/props. */
-const URL = (f: string) => `${import.meta.env.BASE_URL}models/patio/${f}`;
+const URL = (f: string) => asset(`models/patio/${f}`);
 const S = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
 type V3 = [number, number, number];
 async function tex(name: string, srgb = true, wrap: THREE.Wrapping = THREE.RepeatWrapping): Promise<THREE.Texture> {
@@ -36,7 +37,7 @@ function scan(m: Materials, c: THREE.Texture, n: THREE.Texture, metres: number, 
 }
 /** Garden walls: old lime over brick at the back, ochre render on the neighbour's side, green with damp near the ground and streaked under the coping. */
 export async function yardWalls(m: Materials): Promise<{ back: THREE.Material; side: THREE.Material; block: THREE.Material; tiles: THREE.Material; white: THREE.Material }> {
-  const [a, an, b, bn, h, hn, t, tn] = await Promise.all([tex('pared'), tex('pared_n', false), tex('revoque'), tex('revoque_n', false), tex('hueco'), tex('hueco_n', false), tex('tejas'), tex('tejas_n', false)]), nt = m.noise.tile;
+  const [a, an, b, bn, h, hn, t, tn] = await Promise.all([tex('pared'), tex('pared_n', false), tex('revoque'), tex('revoque_n', false), ...(light.on ? [blank, blank, blank, blank] : [tex('hueco'), tex('hueco_n', false), tex('tejas'), tex('tejas_n', false)])]), nt = m.noise.tile;
   const age = (c: N, q: N, top: number): N => { const n1 = texture(nt, q.mul(0.55)).r, n2 = texture(nt, q.mul(2.7)).r, run = texture(nt, vec2(q.x.mul(2.3), q.y.mul(0.16))).level(1).r, damp = smoothstep(0.75, 0.0, q.y.add(n1.sub(0.5).mul(1.1)).add(n2.sub(0.5).mul(0.35))), drip = smoothstep(top - 1.1, top, q.y).mul(smoothstep(0.50, 0.68, run)); return mix(mix(c, c.mul(vec3(0.42, 0.46, 0.30)).add(vec3(0.004, 0.010, 0.0)), damp.mul(0.80)), c.mul(vec3(0.34, 0.33, 0.31)), drip.mul(0.70)); };
   return {
     back: scan(m, a, an, 1.85, [0.43, 0, 0.21], ({ color, q }) => ({ color: age(color.mul(vec3(1.02, 0.95, 0.84)), q, 2.15) }), 1.1),
@@ -80,11 +81,12 @@ function crown(cloud: { half: number; p: number[][] }, at: THREE.Vector3, scale:
 const readCloud = async (n: string) => (await (await fetch(URL(`${n}.json`))).json()) as { half: number; p: number[][] };
 const trunk = async (n: string, at: THREE.Vector3, s: number, turn: number): Promise<THREE.Object3D> => { const o = (await prop(`../patio/${n}.glb`)).clone(true); o.position.copy(at); o.scale.setScalar(s); o.rotation.y = turn; o.traverse((c) => { c.castShadow = false; }); return o; };
 
+const NO_CLOUD: { half: number; p: number[][] } = { half: 0, p: [] };
 export interface Greenery { time: N; wind: N; quality: number; /** Points on the canes over the wall: x, y, lean. */ canes: V3[]; /** Tips of the bougainvillea. */ santaRita: { p: THREE.Vector3; out: THREE.Vector3 }[]; }
 /** Hedge, garden tree, street trees over the wall, creeper and bougainvillea. */
 export async function greenery(m: Materials, G: Greenery): Promise<THREE.Group> {
   const g = new THREE.Group(), r = new Rng(808), q = Math.sqrt(G.quality), { time, wind } = G;
-  const [lig, ligN, arb, arbN, cal, hie, ca, cc] = await Promise.all([tex('ligustro'), tex('ligustro_n', false), tex('arbol'), tex('arbol_n', false), tex('calle'), tex('hiedra'), readCloud('arbol'), readCloud('calle')]);
+  const [lig, ligN, arb, arbN, cal, hie, ca, cc] = await Promise.all([tex('ligustro'), tex('ligustro_n', false), ...(light.on ? [blank, blank, blank, blank, NO_CLOUD, NO_CLOUD] as const : [tex('arbol'), tex('arbol_n', false), tex('calle'), tex('hiedra'), readCloud('arbol'), readCloud('calle')] as const)]);
   for (const t of [lig, arb, cal, hie, ligN, arbN]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   // --- clipped privet: shoots stand out of a dark, twiggy inside. Clipped by eye, so the top is not quite level and the young shoots have already passed it
   const x0 = 0.55, x1 = 9.38, zc = -5.18, D = 0.50, H = 1.20, bulge = (x: number, y: number) => (fbm3(x * 1.1, y * 1.6, 3, 3, 61) - 0.5) * 0.26, L: Card[] = [], put = (x: number, y: number, z: number, lean: number, yaw: number, roll: number, s: number, o: THREE.Vector3, depth: number) => L.push({ p: v3(x, y, z), r: [lean, yaw, roll], s, out: o.normalize().multiplyScalar(depth) });
@@ -93,6 +95,7 @@ export async function greenery(m: Materials, G: Greenery): Promise<THREE.Group> 
   for (let i = 0; i < 90 * q; i++) { const y = H * r.next(); put(x0 - 0.02 + 0.10 * r.next(), y - 0.12, zc + r.range(-D / 2, D / 2), r.gauss() * 0.4, Math.PI / 2 + r.gauss() * 0.7, 0.3 + r.gauss() * 0.6, r.range(0.24, 0.36), v3(-1, 0.4, r.gauss() * 0.3), 0.7 + 0.3 * y / H); }
   g.add(leafCards(m, L, { map: lig, nor: ligN, tiles: 2, foot: true, time, wind, soft: 0.70, cut: 0.38, dark: 0.22, glow: vec3(0.85, 1.25, 0.35), tint: (h, h2) => mix(vec3(0.30, 0.52, 0.24), mix(vec3(0.42, 0.70, 0.30), vec3(0.72, 0.92, 0.40), h2.mul(h2)), h) }));
   const nt = m.noise.tile, w = positionWorld, core = m.make({ color: mix(vec3(0.004, 0.006, 0.002), vec3(0.020, 0.030, 0.009), smoothstep(0.45, 0.7, texture(nt, w.xy.mul(7)).r).mul(smoothstep(0, 1, w.y))), rough: float(1), embers: false, spec: false, specTint: vec3(0.02) }), body = new THREE.BoxGeometry(x1 - x0 - 0.16, H - 0.16, D - 0.26, 60, 6, 1), bp = body.attributes.position as THREE.BufferAttribute; for (let i = 0; i < bp.count; i++) { const z = bp.getZ(i); if (z > 0) bp.setZ(i, z + bulge(bp.getX(i) + (x0 + x1) / 2, bp.getY(i) + H / 2) - 0.02); } body.computeVertexNormals(); g.add(mesh(body, core, (x0 + x1) / 2, (H - 0.16) / 2, zc));
+  if (light.on) return g;   // the hedge is all the express camera sees
   // --- the tree that shades the table
   const tp = v3(5.9, -0.06, -4.15), ts = 1.0, tt = 2.1, leafy = (h: N, h2: N) => mix(vec3(0.62, 0.78, 0.42), vec3(1.18, 1.22, 0.62), h.mul(0.6).add(h2.mul(h2).mul(0.4)));
   g.add(await trunk('arbol_tronco', tp, ts, tt)); g.add(leafCards(m, crown(ca, tp, ts, tt, G.quality > 0.6 ? 3 : 2, 21, 1.40), { map: arb, nor: arbN, tiles: 2, time, wind, soft: 0.55, dark: 0.30, glow: vec3(2.4, 2.5, 0.7), tint: leafy }));
@@ -152,6 +155,7 @@ export function grounded(list: [number, number, number, number, number, number][
 /** The things that live in a patio. Returns the group; the counter's own things go in too. */
 export async function clutter(m: Materials, time: N, wind: N): Promise<THREE.Group> {
   const g = new THREE.Group(), one = async (id: string, p: V3, ry = 0, s = 1, tilt: V3 = [0, 0, 0]): Promise<THREE.Object3D> => { const o = (await prop(id)).clone(true), h = new THREE.Group(); o.scale.setScalar(s); h.add(o); h.position.set(...p); h.rotation.set(tilt[0], ry + tilt[1], tilt[2], 'YXZ'); g.add(h); return h; };
+  if (light.on) { await one('bolsa.glb', [1.36, 0.0, -1.72], -0.45); g.add(grounded([[1.36, -1.72, 0.55, 0.42, -0.45, 0.75], [2.3, -1.75, 0.95, 0.42, 0, 0.75]])); return g; }
   await Promise.all([
     one('manguera.glb', [-0.35, 0.86, -5.39], 0), one('escoba.glb', [0.34, 0.0, -5.28], 0.15, 1, [-0.13, 0, 0.05]), one('balde.glb', [-0.05, 0.0, -4.95], 1.1), one('banquito.glb', [3.25, 0.028, 1.0], 0.5),
     one('garrafa.glb', [-1.15, 0.0, -5.2], 2.2), one('pelota.glb', [5.0, 0.0, -1.75], 0.7), one('bolsa.glb', [1.36, 0.0, -1.72], -0.45), one('pala.glb', [0.05, 0.0, -5.42], 0.3, 1, [-0.10, 0, -0.06]),
