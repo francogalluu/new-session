@@ -33,6 +33,8 @@ const { open } = require('./captura.cjs'), fs = require('fs');
     if (st.end) { await p.evaluate(async () => { for (let k = 0; k < 40; k++) await window.asador.frame(1 / 20, false); }); await snap('tally'); console.log('total', st.total, el()); break; }
   }
   const log = await p.evaluate(() => window.asador.game.x?.state); console.log(JSON.stringify(log));
+  console.log('PIEL', JSON.stringify(await p.evaluate(() => { const out = []; for (const [id, m] of window.asador.view.meats) { const d = m.skinA.image.data, n = d.length / 2, f = (o) => { const s = [0, 0, 0, 0]; for (let i = o; i < o + n; i += 4) for (let k = 0; k < 4; k++) s[k] += d[i + k]; return s.map((v) => Math.round(v / (n / 4))); }; out.push([id, m.spec.kind, f(0), f(n), m.group.visible, +m.group.rotation.x.toFixed(2), +m.body?.rotation?.x?.toFixed?.(2)]); } return out; })));
+  console.log('PIEZAS', JSON.stringify(await p.evaluate(() => window.asador.game.cuts.map((c) => [c.kind, c.pose.place, c.pose.flipped, c.stats.brown.map((v) => +v.toFixed(2)), Math.round(c.stats.coreC)]))));
   const res = await p.evaluate(() => window.asador.game.x?.result); console.log('RESULTADO', JSON.stringify(res));
   // the longest stretch with nothing to tap, outside the fire step
   const cook = taps.filter(([, b]) => b !== 'avivar').map(([t]) => t); let gap = 0, at = 0; for (let i = 1; i < cook.length; i++) if (cook[i] - cook[i - 1] > gap) { gap = cook[i] - cook[i - 1]; at = cook[i - 1]; }

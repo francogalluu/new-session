@@ -48,6 +48,8 @@
 .xp-rows li { display: flex; justify-content: space-between; gap: 2em; padding: .12em 0; border-bottom: .05em solid rgba(248, 237, 211, .12); }
 .xp-rows b { font-variant-numeric: tabular-nums; }
 .xp-total { margin-top: .5em; font-size: 1.3em; } .xp-total b { color: #ffd34d; font-size: 1.3em; }
+.xp-note { margin: .25em 0 0; opacity: .85; } .xp-record { color: #ffd34d; opacity: 1; font-weight: 700; animation: xp-latido 0.9s ease-in-out 3; } .xp-news { color: var(--ocre); opacity: 1; }
+@keyframes xp-latido { 50% { transform: scale(1.12); } }
 .xp-btns { display: flex; justify-content: center; gap: 1em; margin-top: .8em; }
 .xp-btn { all: unset; cursor: pointer; padding: .3em 1em; border-radius: .4em; background: rgba(248, 237, 211, .12); -webkit-tap-highlight-color: transparent; }
 .xp-btn:focus-visible { outline: .12em solid var(--ocre); }

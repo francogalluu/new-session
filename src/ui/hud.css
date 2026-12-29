@@ -114,6 +114,7 @@
 .eh-motto { font-size: 1.3em; font-style: italic; margin: .15em 0 .7em; }
 .eh-menu { display: flex; flex-direction: column; gap: .5em; align-items: flex-start; font-size: 1.62em; margin-left: -.35em; }
 .eh-title .eh-menu { align-items: center; margin-left: 0; gap: .22em; font-size: 1.5em; }
+.eh-xpnote { margin: -.25em 0 .2em; font-size: clamp(13px, 2.6vh, 17px); letter-spacing: .04em; opacity: .85; color: #ffd34d; text-shadow: 0 0 .3em #000; }
 .eh-item { padding: .12em .6em .1em .35em; line-height: 1.35; white-space: nowrap; }
 .eh-item > .eh-b { position: relative; }
 .eh-item .eh-line { position: absolute; left: -.25em; top: .02em; width: calc(100% + .75em); height: 1.52em; color: var(--oxido); opacity: 0; transform: scaleX(.35); transform-origin: left; transition: opacity .12s, transform .24s cubic-bezier(.2, .9, .3, 1); }

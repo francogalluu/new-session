@@ -9,6 +9,7 @@ import { entry } from './ui/celular';
 import { calm } from './ui/teclas';
 import { Game } from './gameplay/game';
 import { Express, expressOrder } from './gameplay/express';
+import { afterRun, LAST, readProgress, saveProgress, sunday } from './gameplay/domingos';
 import { Overlay } from './debug/overlay';
 import { FIREBOX } from './config/layout';
 import { onlyOne } from './gameplay/cuts';
@@ -32,6 +33,8 @@ const capture = P.has('captura'), fixed = P.get('semilla'); let seed = +(fixed ?
 
 const solo = P.get('corte') as CutKind | null, order = (): Piece[] => (solo && CUT_KINDS.includes(solo) ? onlyOne(solo, seed) : orderFor(LEVELS[career.at]!, seed));
 /** The picture size this phone settled on last time. */ const PACE = 'asador.ritmo';
+/** The express Sundays: ?domingo=N plays that Sunday and keeps nothing; a capture plays the third and keeps nothing. */
+const pinned = P.has('domingo') || capture, store = pinned || typeof localStorage === 'undefined' ? null : localStorage, progress = readProgress(store); if (pinned) progress.level = Math.max(1, Math.min(LAST, +(P.get('domingo') ?? 3) || 3));
 const SAVE = 'asador.carrera'; let career: Career = parse(capture && !P.has('nivel') && !P.has('guardado') ? null : read(SAVE)); if (P.has('nivel')) career.at = career.open = Math.max(0, Math.min(LEVELS.length - 1, +(P.get('nivel') ?? 1) - 1));
 
 // ?prendido=1 starts with the fire already going
@@ -46,7 +49,7 @@ const SHOP_SOUND: Partial<Record<ShopSfx, [OneShot, number]>> = { golpe_tabla: [
 async function boot(): Promise<void> {
   const how = !capture || P.has('puerta') ? await entry(ui) : 'normal', celu = how === 'express'; if (how !== 'normal') P.set('calidad', 'baja');   // a phone is asked before anything heavy loads
   /* the express asado with a finger: the light load, and the sound opened by the tap that came in (a phone only allows it there) */
-  let live: AudioEngine | null = null; if (celu) { goLight(); try { live = AudioEngine.live(); live.setMuted(true); } catch { /* silent, but it plays */ } }
+  let live: AudioEngine | null = null; if (celu) { goLight(Math.random, sunday(progress.level).guests); try { live = AudioEngine.live(); live.setMuted(true); } catch { /* silent, but it plays */ } }
   let pieces = celu ? expressOrder(seed) : order();
   let game: Game | null = null, audio: AudioEngine | null = live, view: View, sim: SimClient, snap: Snapshot;
   const hud = new Hud(ui, {
@@ -57,6 +60,7 @@ async function boot(): Promise<void> {
     onLevel: (i) => { if (i > career.open || i === career.at) return; career = { ...career, at: i }; write(SAVE, career); shown(); stale = true; },
     onReply: (id) => game?.reply(id), onFuel: (f) => game?.fuel(f), onOrder: (id) => game?.serveTo(id), onServe: () => game?.askServe(), onTitle: () => { leaveExpress(); void restart(null, false); }, onExpress: () => { audio ??= AudioEngine.live(); void audio.resume(); audio.setVolume(hud.settings.volumen > 1 ? hud.settings.volumen / 100 : hud.settings.volumen); void express(); },
   });
+  hud.expressRecord(progress);
   if (live) live.setVolume(hud.settings.volumen);
   /** The piece on the counter behind the title belongs to another table: lay it again before cooking. */
   let stale = false;
@@ -80,10 +84,11 @@ async function boot(): Promise<void> {
   const leaveExpress = (): void => { if (!xp) return; xp.dispose(); xp = null; hud.express(false); stale = true; };
   const express = async (): Promise<void> => {
     if (!game || laying) return; laying = true; if (!fixed && !capture) seed = 1 + Math.floor(Math.random() * 9999); leaveExpress();
-    game.dispose(); game.paused = true; pieces = expressOrder(seed); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ready: true });
+    game.dispose(); game.paused = true; pieces = expressOrder(seed, progress.level); view.setPieces(pieces); sim.send({ t: 'init', seed, preset: 'inicio', pieces, ready: true });
     const s = await sim.step(0); laying = false; s.events = []; snap = s; game = new Game(view, sim, hud, seed, pieces, { target: 'punto', hurry: 1, guests: 4 }); game.bind(canvas); game.adopt(s, 'inicio'); game.audio = audio; game.rig.sens = hud.settings.sensibilidad; view.apply(s); audio?.setMuted(false);
     game.rig.tall = celu; game.start(); game.rig.snap(); hud.express(true); stale = true;
-    xp = new Express(game.host(), seed, ui, () => void express(), () => { leaveExpress(); void restart(null, false); }, celu ? () => hud.askPause() : null); game.x = xp; pace?.rest();
+    xp = new Express(game.host(), seed, ui, () => void express(), () => { leaveExpress(); void restart(null, false); }, celu ? () => hud.askPause() : null, sunday(progress.level),
+      (total, stars) => { const r = afterRun(progress, total, stars); saveProgress(store, progress); hud.expressRecord(progress); return { record: r.record, best: progress.best, news: r.news }; }); game.x = xp; pace?.rest();
   };
   /** Saturday at Don Cacho's: whatever goes into the bag is what there is to cook. The stage is built on the first visit and kept. */
   let lastBuy: Purchase | null = null, shopView: ShopView | null = null, shop: ShopGame | null = null, visiting = false;
@@ -118,7 +123,7 @@ async function boot(): Promise<void> {
   const draw = (dt: number, s: Snapshot, fresh: boolean) => { game!.update(dt, s, fresh); view.render(dt, game!.time, s); if (fresh) s.events = []; };
   if (capture) {
     // frame-exact path for tools/: the sim, the game and the picture advance only when asked to
-    Object.assign(window, { asador: { get game() { return game; }, get shop() { return shop; }, view, sim, hud, restart, visit, express, frame: async (dt: number, picture = true) => { if (shop && shopView) { shop.update(dt); if (picture) shopView.render(dt); else shopView.update(dt); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }  snap = await sim.step(game!.phase === 'titulo' ? 0 : Math.max(1, Math.round(dt * 60))); if (!picture) { game!.update(dt, snap, true); snap.events = []; view.camera.updateMatrixWorld(); return true; } view.apply(snap); draw(dt, snap, true); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }, snapshot: () => snap, preset: async (name: SimPreset) => { for (const m of view.meats.values()) m.setCut(null); sim.send({ t: 'preset', preset: name }); snap = await sim.step(1); game!.adopt(snap, name); view.apply(snap); }, camera: (c: ViewName) => { game!.rig.shot = c; game!.rig.snap(); }, look: (p: [number, number, number], t: [number, number, number], fov = 40) => { Object.assign(SHOTS.libre, { p, t, fov }); game!.rig.shot = 'libre'; game!.rig.snap(); } } });
+    Object.assign(window, { asador: { get game() { return game; }, get shop() { return shop; }, view, sim, hud, restart, visit, express, frame: async (dt: number, picture = true) => { if (shop && shopView) { shop.update(dt); if (picture) shopView.render(dt); else shopView.update(dt); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }  snap = await sim.step(game!.phase === 'titulo' ? 0 : Math.max(1, Math.round(dt * 60))); if (!picture) { view.apply(snap); game!.update(dt, snap, true); snap.events = []; view.camera.updateMatrixWorld(); return true; }   /* the view takes every snapshot: a meat surface comes only in the snapshot where it changed */ view.apply(snap); draw(dt, snap, true); await view.finish(); await new Promise((r) => requestAnimationFrame(r)); return true; }, snapshot: () => snap, preset: async (name: SimPreset) => { for (const m of view.meats.values()) m.setCut(null); sim.send({ t: 'preset', preset: name }); snap = await sim.step(1); game!.adopt(snap, name); view.apply(snap); }, camera: (c: ViewName) => { game!.rig.shot = c; game!.rig.snap(); }, look: (p: [number, number, number], t: [number, number, number], fov = 40) => { Object.assign(SHOTS.libre, { p, t, fov }); game!.rig.shot = 'libre'; game!.rig.snap(); } } });
     if (P.has('limpio')) hud.hidden(true); if (celu) await express(); else if (!cam && preset === 'inicio') hud.title(); Object.assign(window, { listo: true }); return;
   }
   let last = performance.now(), acc = 0, busy = false, fresh = false, simMs = 0, slow = 0, fast = 0, avg = 16;

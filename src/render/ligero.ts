@@ -9,7 +9,7 @@ const SMALL = new Set(['env/qwantani_patio_1k.hdr', 'vfx/humo_columna.webp', 'vf
 /** Where a file of public/ is fetched from: its small copy when there is one and the light load is on. */
 export const asset = (path: string): string => `${import.meta.env.BASE_URL}${light.on && SMALL.has(path) ? 'celu/' : ''}${path}`;
 /** Goes to the light load. Three at the table: Tincho, who walks about, and two more, different each time the page opens. */
-export function goLight(rnd: () => number = Math.random): void {
-  const rest = ['viejo', 'vieja', 'ruben', 'abuela', 'caro', 'primo'].map((id) => [rnd(), id] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+export function goLight(rnd: () => number = Math.random, open: readonly string[] = ['viejo', 'vieja', 'ruben', 'abuela', 'caro', 'primo']): void {
+  const rest = ['viejo', 'vieja', 'ruben', 'abuela', 'caro', 'primo'].filter((id) => open.includes(id)).map((id) => [rnd(), id] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   light.on = true; light.cast = ['tincho', rest[0]!, rest[1]!];
 }

@@ -5,7 +5,7 @@ import { icon } from './icons';
 /** What the express run shows over the picture: the order of the moment, its clock, the points, a ring over each piece and the tally. Built from plain DOM, sized from the HUD's font. */
 export type Tone = 'top' | 'ok' | 'meh' | 'bad';
 export interface Ring { id: number; x: number; y: number; fill: number; state: 'cook' | 'ya' | 'listo' | 'quema' | 'idle'; label?: string }
-export interface Tally { rows: [string, number][]; total: number; stars: number; title: string; line: string }
+export interface Tally { rows: [string, number][]; total: number; stars: number; title: string; line: string; /** The record and what next Sunday brings. */ note?: string[]; record?: boolean }
 const el = (tag: string, cls: string, ...kids: (Node | string)[]): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
 
 export class ExpressHud {
@@ -85,7 +85,7 @@ export class ExpressHud {
     again.addEventListener('click', () => this.onAgain()); menu.addEventListener('click', () => this.onMenu());
     const stars = el('div', 'xp-stars', ...[0, 1, 2].map((i) => el('i', i < t.stars ? 'xp-on' : '')));
     this.end = el('div', 'xp-end', el('div', 'xp-endtitle', lettering(t.title, 17, 5)), stars, el('p', 'xp-line', t.line),
-      el('ul', 'xp-rows', ...t.rows.map(([n, p]) => el('li', '', el('span', '', n), el('b', '', String(p))))), el('div', 'xp-total', 'Total ', el('b', '', String(t.total))), el('div', 'xp-btns', again, menu));
+      el('ul', 'xp-rows', ...t.rows.map(([n, p]) => el('li', '', el('span', '', n), el('b', '', String(p))))), el('div', 'xp-total', 'Total ', el('b', '', String(t.total))), ...(t.note ?? []).map((n, i) => el('p', i === 0 ? (t.record ? 'xp-note xp-record' : 'xp-note') : 'xp-note xp-news', n)), el('div', 'xp-btns', again, menu));
     this.root.append(this.end); setTimeout(() => again.focus(), 300);
   }
 }

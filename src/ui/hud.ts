@@ -141,6 +141,10 @@ export class Hud {
     b.addEventListener('click', (e) => { fn(); if (e.detail > 0 && this.screen === 'play' && !this.paused) b.blur(); }); // so space/enter go back to the game
     return b;
   }
+  /** Which express Sunday comes next, and the record, under the menu item. */
+  private xpRec: { level: number; best: number; runs: number } | null = null;
+  expressRecord(p: { level: number; best: number; runs: number }): void { this.xpRec = { ...p }; }
+  private xpNote(): El[] { const r = this.xpRec; return r && r.runs ? [h('p', 'eh-xpnote', `Domingo ${r.level} · Récord ${r.best}`)] : []; }
   private menuItem(label: string, fn: () => void): El {
     const b = this.btn('eh-item', label, fn, swoosh(label.length), lettering(label, 15, label.length));
     return b;
@@ -186,13 +190,13 @@ export class Hud {
   private titleMenu(): void {
     this.menuBack = null;
     if (this.celu) {
-      this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), h('nav', 'eh-menu', this.menuItem('Asado express', () => this.cb.onExpress()), this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())), this.menuItem('Volumen', () => this.settingsMenu(() => this.titleMenu())), this.menuItem('Créditos', () => this.creditsMenu(() => this.titleMenu()))));
+      this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), h('nav', 'eh-menu', this.menuItem('Asado express', () => this.cb.onExpress()), ...this.xpNote(), this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())), this.menuItem('Volumen', () => this.settingsMenu(() => this.titleMenu())), this.menuItem('Créditos', () => this.creditsMenu(() => this.titleMenu()))));
       this.focusFirst(); return;
     }
     const nav = h('nav', 'eh-menu',
       this.menuItem('Jugar', () => this.cb.onPlay(false)),
       this.menuItem('Directo al fuego', () => this.cb.onPlay(true)),
-      this.menuItem('Asado express', () => this.cb.onExpress()),
+      this.menuItem('Asado express', () => this.cb.onExpress()), ...this.xpNote(),
       ...(this.career ? [this.menuItem('Elegir asado', () => this.levelMenu())] : []),
       this.menuItem('Ajustes', () => this.settingsMenu(() => this.titleMenu())),
       this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())),

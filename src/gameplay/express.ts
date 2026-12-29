@@ -15,6 +15,7 @@ import { ExpressHud, type Ring, type Tone } from '../ui/express';
 import { propPart } from '../render/props';
 import { Walker } from '../render/people/walker';
 import { asset, light } from '../render/ligero';
+import { sunday, type Sunday } from './domingos';
 
 /**
  * The express asado: three or four minutes in which there is always something for the hands. Short steps, each with its mark at once;
@@ -32,10 +33,10 @@ export interface Host {
 }
 /** Pieces for a run: always chorizos for the choripán, and one or two others. The last SECOND go on halfway through. */
 export const SECOND = 2;
-export function expressOrder(seed: number): Piece[] {
-  const r = new Rng(seed * 17 + 5), kinds: CutKind[] = ['chorizo', 'chorizo', 'chorizo'];
-  if (r.next() < 0.6) kinds.push('morcilla'); if (r.next() < 0.7 || kinds.length < 4) kinds.push('provoleta');
-  kinds.push('bife');   // a thin bife: it asks for its salt before the first turn
+export function expressOrder(seed: number, level = 3): Piece[] {
+  const r = new Rng(seed * 17 + 5), kinds: CutKind[] = ['chorizo', 'chorizo', 'chorizo'], day = sunday(level);
+  if (r.next() < 0.6 || day.mollejas) kinds.push(day.mollejas ? 'molleja' : 'morcilla');   // from the fourth Sunday the mollejas take the morcilla's place if (r.next() < 0.7 || kinds.length < 4) kinds.push('provoleta');
+  if (day.bife) kinds.push('bife');   // from the second Sunday, a thin bife: it asks for its salt before the first turn
   // the second round, which waits on the counter: always a chorizo, and a morcilla or another chorizo
   kinds.push('chorizo', r.next() < 0.5 ? 'morcilla' : 'chorizo');
   return kinds.map((k, i) => ({ id: i, spec: k === 'bife' ? makeSpec(k, r, 0.95, { thickness: 0.022, fatCap: 0.014 }) : makeSpec(k, r) }));
@@ -64,13 +65,13 @@ export class Express {
   private ball: THREE.Mesh | null = null; private bp = new THREE.Vector3(); private bv = new THREE.Vector3(); private bhit = false;
   private gauge: Gauge | null = null; private choris: Cut[] = []; private breads = 9; private rolls: Bread[] = []; private toastAt = 50 + 0; private toasting = false; private wave: Cut[] = []; private waveT = 0; private waveAt = 60; private waveState: 'espera' | 'poner' | 'listo' = 'espera'; private line: { who: CharacterId; until: number } | null = null; private laugh = 0; private clapT = -1;
   private readonly finger: boolean; readonly guests: CharacterId[]; private walker: Walker | null = null; private wish: { who: CharacterId; kind: 'oregano' | 'mucho' | 'poco'; text: string } | null = null;
-  constructor(private h: Host, private seed: number, parent: HTMLElement, onAgain: () => void, onMenu: () => void, /** A finger on a phone: bigger controls, a pause button, and the hand steps back after each tap. */ onPause: (() => void) | null = null) {
+  constructor(private h: Host, private seed: number, parent: HTMLElement, onAgain: () => void, onMenu: () => void, /** A finger on a phone: bigger controls, a pause button, and the hand steps back after each tap. */ onPause: (() => void) | null = null, /** Which Sunday this is: how busy and how quick. */ readonly day: Sunday = sunday(3), /** Keeps the record and moves to the next Sunday; what changed goes on the end screen. */ private onEnd: ((total: number, stars: number) => { record: boolean; best: number; news: string | null }) | null = null) {
     this.finger = !!onPause; this.rng = new Rng(seed * 7 + 3); this.ui = new ExpressHud(parent, onAgain, onMenu, onPause);
-    const g = GUESTS.filter((id) => !light.on || light.cast.includes(id)).sort(() => this.rng.next() - 0.5); this.guests = g.slice(0, 3 + this.rng.int(2)); if (!this.guests.includes('tincho')) this.guests[0] = 'tincho';
+    const g = GUESTS.filter((id) => (!light.on || light.cast.includes(id)) && day.guests.includes(id)).sort(() => this.rng.next() - 0.5); this.guests = g.slice(0, 3 + this.rng.int(2)); if (!this.guests.includes('tincho')) this.guests[0] = 'tincho';
     // trouble: three or four, shuffled, never the same twice in a row, spaced so there is a breath between them
-    const pool: Trouble[] = (['pelota', 'tincho', 'pancho', 'pelota', 'tincho', 'pancho'] as Trouble[]).sort(() => this.rng.next() - 0.5).slice(0, 5 + this.rng.int(2));
+    const [t0, t1] = day.troubles, pool: Trouble[] = (['pelota', 'tincho', 'pancho', 'pelota', 'tincho', 'pancho', 'pelota', 'tincho', 'pancho'] as Trouble[]).sort(() => this.rng.next() - 0.5).slice(0, t0 + this.rng.int(t1 - t0 + 1));
     for (let i = 1; i < pool.length; i++) if (pool[i] === pool[i - 1]) [pool[i], pool[(i + 1) % pool.length]] = [pool[(i + 1) % pool.length]!, pool[i]!];
-    let at = 14 + this.rng.range(0, 6); for (const k of pool) { this.plan.push({ at, kind: k }); at += 21 + this.rng.range(0, 9); }
+    let at = 14 + this.rng.range(0, 6); for (const k of pool) { this.plan.push({ at, kind: k }); at += day.gap + this.rng.range(0, 7); }
     { const W: { kind: 'oregano' | 'mucho' | 'poco'; text: string }[] = [{ kind: 'mucho', text: 'El mío, que chorree chimichurri.' }, { kind: 'poco', text: 'A mí poquito chimi, que después repito.' }, { kind: 'oregano', text: 'La provoleta con mucho orégano, como la hacía tu abuelo.' }];
       const can = W.filter((w) => w.kind !== 'oregano' || this.h.cuts.some((c) => c.kind === 'provoleta')), w = can[this.rng.int(can.length)]!, who = this.guests.filter((g) => g !== 'tincho')[this.rng.int(this.guests.length - 1)] ?? this.guests[0]!; this.wish = { who, ...w }; }
     h.v.people?.only([...this.guests, 'pancho']); void Walker.create(asset('models/people/tincho.glb'), 1.80, 'tincho', seed).then((w) => { this.walker = w; h.v.scene.add(w.root); }).catch((e: unknown) => console.warn('tincho a pie', e));
@@ -140,7 +141,7 @@ export class Express {
     if (c.kind === 'provoleta') { if (!this.oregano && c.stats && (c.stats.melt ?? 0) > 0.25) this.startGauge(c, 'oregano'); else this.ui.pop('Todavía no', 0, 'meh', p[0], p[1]); return; }
     const f = this.faces.get(c)!, dn = c.pose.flipped ? 1 : 0, gain = c.stats.brown[dn]! - f.start, ch = c.stats.char[dn]!, g = want(f.start), both = Math.min(...c.stats.brown) > BOTH;
     let pts = 16, text = 'Apurado', tone: Tone = 'meh';
-    if (both) { pts = 0; text = 'Ya está dorado: esperá el verde'; tone = 'meh'; } else if (ch > 0.12 || gain > g * 1.9) { pts = 12; text = 'Pasado'; tone = 'bad'; } else if (gain >= g * 0.75 && gain <= g * 1.3) { pts = 80; text = '¡Justo!'; tone = 'top'; } else if (gain >= g * 0.5) { pts = 48; text = 'Bien'; tone = 'ok'; }
+    if (both) { pts = 0; text = 'Ya está dorado: esperá el verde'; tone = 'meh'; } else if (ch > 0.12 || gain > g * 1.9) { pts = 12; text = 'Pasado'; tone = 'bad'; } else if (gain >= g * this.day.turn[0] && gain <= g * this.day.turn[1]) { pts = 80; text = '¡Justo!'; tone = 'top'; } else if (gain >= g * 0.5) { pts = 48; text = 'Bien'; tone = 'ok'; }
     if (both && ch > 0.12) { this.h.crank(0.04); this.ui.pop('Parrilla arriba', 0, 'ok', p[0], p[1]); return; }
     if (both) { this.ui.pop(text, 0, tone, p[0], p[1]); return; }
     /* two turns a piece count: the rest still turn it, but add nothing, so turning a lot is not the way to win */ const k = (this.turned.get(c) ?? 0) + 1; this.turned.set(c, k);
@@ -186,7 +187,7 @@ export class Express {
   private get wished(): boolean { const w = this.wish; return !!w && (w.kind === 'oregano' ? this.gauge?.kind === 'oregano' : this.gauge?.kind === 'chimi' && this.choris.length === 1); }
   private startGauge(c: Cut | null, kind: Gauge['kind']): void {
     if (kind === 'chimi' && this.chori) { const p = this.at(this.chori.c); if (p) this.h.aim(p[0], p[1] - 0.05); }   // the tongs wait over the open bread for the chimichurri
-    this.gauge = { v: 0, dir: 1, speed: kind === 'chimi' ? 1.5 + this.choris.length * 0.25 : 1.2, zone: kind === 'chimi' ? [0.62, 0.8] : [0.4, 0.6], on: c, kind, t: 0 }; const w = this.wish;
+    this.gauge = { v: 0, dir: 1, speed: (kind === 'chimi' ? 1.5 + this.choris.length * 0.25 : 1.2) * this.day.gauge, zone: kind === 'chimi' ? [0.62 + this.day.narrow, 0.8 - this.day.narrow] : [0.4 + this.day.narrow, 0.6 - this.day.narrow], on: c, kind, t: 0 }; const w = this.wish;
     if (this.wished && w) { this.gauge.zone = w.kind === 'mucho' ? [0.8, 0.96] : w.kind === 'poco' ? [0.16, 0.32] : [0.7, 0.88]; this.ui.say(kind === 'chimi' ? (w.kind === 'mucho' ? '¡Mucho chimi!' : '¡Poquito chimi!') : '¡Mucho orégano!', `Es para ${NAMES[w.who]}`); return; }
     this.ui.say(kind === 'chimi' ? '¡Chimichurri!' : kind === 'sal' ? '¡Salá el bife!' : '¡Orégano!', 'Tocá cuando esté en el verde');
   }
@@ -322,7 +323,7 @@ export class Express {
     this.h.family(this.line?.who === 'pancho' ? null : this.line?.who ?? null, this.clapT >= 0 ? 1 : 0, this.laugh);
     if (this.gauge) { const g = this.gauge; g.t += dt; g.v += g.dir * g.speed * dt; if (g.v > 1) { g.v = 1; g.dir = -1; } else if (g.v < 0) { g.v = 0; g.dir = 1; } this.ui.gauge(g.v, g.zone, 0.5, 0.72); if (g.t > 6) this.stopGauge(); }
     switch (this.beat) {
-      case 'intro': this.ui.say('Choripaneada express', `Hoy vienen: ${this.guests.map((g) => NAMES[g]).join(', ')}`); this.ui.time(null); if (this.wish && this.t > 0.6 && this.t - dt <= 0.6) this.say(this.wish.who, this.wish.text); if (this.t > 3.6) this.go('avivar'); break;
+      case 'intro': this.ui.say('Choripaneada express', `${this.day.level === 1 ? 'Primer domingo' : `Domingo ${this.day.level}`}. Hoy vienen: ${this.guests.map((g) => NAMES[g]).join(', ')}`); this.ui.time(null); if (this.wish && this.t > 0.6 && this.t - dt <= 0.6) this.say(this.wish.who, this.wish.text); if (this.t > 3.6) this.go('avivar'); break;
       case 'avivar': { const k = 1 - this.t / 7; this.ui.time(k); if (this.t < 0.3) this.ui.hint(0.5, 0.62); else if (this.taps > 2) this.ui.noHint();
         if (this.t > 7) { const n = this.taps, pts = Math.min(100, n * 6), tone: Tone = n >= 16 ? 'top' : n >= 10 ? 'ok' : n >= 5 ? 'meh' : 'bad'; this.ui.noHint(); this.score('El fuego', pts, 0, tone === 'top' ? '¡Fuegazo!' : tone === 'ok' ? 'Buen fuego' : tone === 'meh' ? 'Flojito' : 'Ni una brasa', tone); this.h.crank(GRILL.startH - 0.05 - this.h.grillH()); this.go('poner'); }
         break; }
@@ -373,7 +374,7 @@ export class Express {
       if (this.isDone(c)) { const late = this.T - (this.ready.get(c) ?? this.T); list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: late > 10 ? 'quema' : 'listo', label: '¡Sacalo!' }); continue; }
       if (c.kind === 'provoleta') { list.push({ id: c.id, x: p[0], y: p[1], fill: clamp((c.stats.melt ?? 0) / 0.9), state: 'cook', label: '' }); continue; }
       const gain = f ? c.stats.brown[dn]! - f.start : 0, ch = c.stats.char[dn]!, both = Math.min(...c.stats.brown) > BOTH, g = want(f?.start ?? 0);
-      const st: Ring['state'] = both ? (ch > 0.12 ? 'quema' : 'idle') : ch > 0.12 || gain > g * 1.9 ? 'quema' : gain >= g * 0.75 ? 'ya' : 'cook';
+      const st: Ring['state'] = both ? (ch > 0.12 ? 'quema' : 'idle') : ch > 0.12 || gain > g * 1.9 ? 'quema' : gain >= g * this.day.turn[0] ? 'ya' : 'cook';
       list.push({ id: c.id, x: p[0], y: p[1], fill: both ? clamp(c.stats.coreC / 70) : clamp(gain / g), state: st, label: st === 'ya' ? '¡Vuelta!' : st === 'quema' ? (both ? '¡Subí la parrilla!' : '¡Se quema!') : '' });
     }
     if (this.beat === 'cocinar' && this.waveState === 'poner') for (const c of this.wave) if (this.h.cuts.includes(c) && c.pose.place === 'tabla') { const p = this.at(c); if (p) list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'ya', label: '' }); }
@@ -387,7 +388,8 @@ export class Express {
     const lost = this.rows['Los líos']! < this.max['Los líos']! * 0.4;
     const title = stars === 3 ? 'Maestro del chori' : stars === 2 ? 'Parrillero de ley' : stars === 1 ? 'Ayudante de parrilla' : 'Pidamos pizza';
     const line = lost ? 'El Tincho y Pancho comieron mejor que nadie.' : ['Pidamos una pizza, ¿no?', 'Se comió. Que no es poco.', 'Bien ahí. El tío ya te pide la receta.', 'La familia aplaude de pie. Bueno, sentada.'][stars]!;   // one line for each result
-    this.ui.tally({ rows: Object.entries(this.rows).filter(([k]) => this.max[k]! > 0) as [string, number][], total: this.total, stars, title, line }); if (stars >= 2) this.clapT = 0;
+    const end = this.onEnd?.(this.total, stars), day = this.day.level === 1 ? 'Primer domingo' : `Domingo ${this.day.level}`, note = end ? [`${day} · ${end.record ? '¡Nuevo récord!' : `Récord: ${end.best}`}`, ...(end.news ? [end.news] : [])] : [];
+    this.ui.tally({ rows: Object.entries(this.rows).filter(([k]) => this.max[k]! > 0) as [string, number][], total: this.total, stars, title, line, note, record: !!end?.record }); if (stars >= 2) this.clapT = 0;
     this.audio?.play('aplauso', 2, 1, -1.5, stars >= 2 ? 1 : 0.4);
   }
   /** For tests and the bot: everything that decides the next tap. */
