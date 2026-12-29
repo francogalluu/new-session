@@ -1,6 +1,6 @@
 // Strip of Pancho's trouble in the express asado, in the real game camera: he gets up, runs to the counter, rears up, and,
 // if nobody shoos him (TOCAR=1 shoos him once he is up), takes something and runs home.
-// node tools/tira_perro.cjs <name> [w] [h] [frames] [every]    PORT=5203   ->  shots/<name>_<i>.png
+// node tools/tira_perro.cjs <name> [w] [h] [frames] [every]    PORT=5203   ->  shots/<name>_<i>.png   SIGUE=1: a side camera follows him
 const { open } = require('./captura.cjs');
 (async () => {
   const [name, w = 640, h = 360, N = 40, EVERY = 3] = process.argv.slice(2), t0 = Date.now(), el = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
@@ -10,7 +10,7 @@ const { open } = require('./captura.cjs');
   console.log('cocinando', el());
   await p.evaluate(() => { const x = window.asador.game.x; const board = window.asador.game.cuts.filter((c) => c.pose.place === 'tabla'); x.begin('pancho'); if (!x.trouble.c && board[0]) x.trouble.c = board[0]; });
   for (let i = 0; i < +N; i++) {
-    await p.evaluate(async (k) => { for (let j = 0; j < k; j++) await window.asador.frame(1 / 24, true); }, +EVERY);
+    await p.evaluate(async ([k, follow]) => { for (let j = 0; j < k; j++) { if (follow) { const D = window.asador.game.v.people.pancho, q = D.pos; window.asador.look([q.x + 0.25, 0.55, q.z + 1.25], [q.x, 0.22, q.z], 38); } await window.asador.frame(1 / 24, true); } }, [+EVERY, !!process.env.SIGUE]);
     if (process.env.TOCAR && i === 22) await p.evaluate(() => { const x = window.asador.game.x, [ax, ay] = x.troubleAt(); x.tap(Math.min(0.93, Math.max(0.07, ax)), Math.min(0.88, Math.max(0.12, ay))); });
     await p.screenshot({ path: `shots/${name}_${i}.png`, timeout: 120000 });
   }

@@ -25,7 +25,7 @@ export interface Host {
   v: View; rig: CameraRig; sim: SimClient; audio: () => AudioEngine | null; cuts: Cut[];
   setView(w: 'parrilla' | 'brasas' | 'tabla'): void; setTool(t: 'pinza' | 'abanico' | 'sal' | 'cuchillo'): void; setSpeed(x: 1 | 2): void; crank(dh: number): void;
   send(c: Cut, place: 'parrilla' | 'tabla' | 'aire'): void; turn(c: Cut): void; lose(c: Cut): void; others(c: Cut, place: 'parrilla' | 'tabla'): Cut[]; restack(): void;
-  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; applause(): void; drink(): void; shot(k: 'parrilla' | 'tabla' | 'brasas' | 'vistazo' | 'perro'): void;
+  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; carry(c: Cut, to: { x: number; z: number; yaw: number }, done: () => void): void; fanStroke(): void; applause(): void; drink(): void; shot(k: 'parrilla' | 'tabla' | 'brasas' | 'vistazo' | 'perro' | 'poner'): void;
   /** The family's state for this frame: who talks, how they feel. */
   family(speaking: CharacterId | null, clap: number, laugh: number): void;
 }
@@ -41,6 +41,8 @@ export function expressOrder(seed: number): Piece[] {
 type Trouble = 'pelota' | 'tincho' | 'pancho';
 /** Where Pancho stands to put his paws on the counter's far edge (his paws land 18 cm ahead of him), and what he eyes. */
 const DOG_X = 1.06, DOG_Z = -0.50, BOARD_FAR = new THREE.Vector3(1.02, 1.0, 0.0);
+/** Pancho's way in: down the open tiles past the right end of the counter, then behind it. */
+const DOG_ROUTE = [new THREE.Vector3(2.05, 0, -1.05), new THREE.Vector3(1.98, 0, -0.62)];
 interface Face { start: number; t: number }
 /** A roll for the choripán: toasted on the front of the grill, then waiting on the board for its chorizo. */
 interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori' | 'ido'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
@@ -53,6 +55,8 @@ export class Express {
   private rows: Record<string, number> = { 'El fuego': 0, 'A la parrilla': 0, 'Las vueltas': 0, 'El punto': 0, 'Los líos': 0, 'Choripanes': 0, 'Los pedidos': 0 };
   private max: Record<string, number> = { 'El fuego': 100, 'A la parrilla': 0, 'Las vueltas': 0, 'El punto': 0, 'Los líos': 0, 'Choripanes': 0, 'Los pedidos': 0 };
   private taps = 0; private faces = new Map<Cut, Face>(); private ready = new Map<Cut, number>(); private done = new Set<Cut>(); private oregano = false;
+  /** Pieces in the tongs on their way to the grill, and the spot each goes to. */
+  private going = new Map<Cut, number>();
   private plan: { at: number; kind: Trouble }[] = []; private trouble: { kind: Trouble; t: number; c: Cut | null; out: boolean } | null = null;
   private ball: THREE.Mesh | null = null; private bp = new THREE.Vector3(); private bv = new THREE.Vector3(); private bhit = false;
   private gauge: Gauge | null = null; private choris: Cut[] = []; private breads = 9; private rolls: Bread[] = []; private toastAt = 50 + 0; private toasting = false; private wave: Cut[] = []; private waveT = 0; private waveAt = 60; private waveState: 'espera' | 'poner' | 'listo' = 'espera'; private line: { who: CharacterId; until: number } | null = null; private laugh = 0; private clapT = -1;
@@ -93,7 +97,7 @@ export class Express {
     if (this.beat === 'avivar') return this.fan(x, y);
     if (this.gauge) return this.stopGauge();
     if (this.trouble && this.answer(x, y)) return;
-    if (this.beat === 'poner' || (this.beat === 'cocinar' && this.waveState === 'poner')) { const c = this.near(x, y, (q) => q.pose.place === 'tabla' && !this.done.has(q) && (this.beat === 'cocinar' || !this.wave.includes(q))); if (c) this.place(c); return; }
+    if (this.beat === 'poner' || (this.beat === 'cocinar' && this.waveState === 'poner')) { const c = this.near(x, y, (q) => q.pose.place === 'tabla' && !this.going.has(q) && !this.done.has(q) && (this.beat === 'cocinar' || !this.wave.includes(q))); if (c) this.place(c); return; }
     if (this.beat === 'cocinar') {
       const asp = innerWidth / Math.max(1, innerHeight); let rb: Bread | null = null, rd = 0.08; for (const b of this.rolls) { if (b.at !== 'parrilla') continue; const p = this.rollAt(b); if (!p) continue; const d = Math.hypot((p[0] - x) * asp, p[1] - y); if (d < rd) { rd = d; rb = b; } }
       const c = this.near(x, y, (q) => q.pose.place === 'parrilla' && q.flipT < 0); const pc = c ? this.at(c) : null, dc = pc ? Math.hypot((pc[0] - x) * asp, pc[1] - y) : 9;
@@ -103,7 +107,7 @@ export class Express {
   }
   // ------------------------------------------------------------------ steps
   private fan(x: number, y: number): void {
-    this.taps++; const r = this.h.v.camera, ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), r); const p = new THREE.Vector3(); ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -FIREBOX.floorY - 0.05), p);
+    this.taps++; this.h.fanStroke(); const r = this.h.v.camera, ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), r); const p = new THREE.Vector3(); ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -FIREBOX.floorY - 0.05), p);
     const px = clamp(p.x, GRILL.x0, GRILL.x1), pz = clamp(p.z, -0.25, 0.25); this.h.sim.send({ t: 'blow', x: px, z: pz, strength: 1 }); this.h.v.vfx.spark(px, FIREBOX.floorY + 0.06, pz, 6 + (this.taps % 3) * 3, 1.1);
     this.audio?.play('soplar', px, 1, pz, 0.35 + Math.min(0.4, this.taps * 0.02)); if (this.taps % 6 === 0) this.ui.pop(['¡Vamos!', '¡Fuerza!', '¡Eso!'][(this.taps / 6) % 3]!, 0, 'ok', x, y - 0.08);
   }
@@ -111,9 +115,11 @@ export class Express {
     // over the fire first: the coals lie under the left and the middle, the right end is cooler
     const n = this.h.cuts.filter((q) => q.pose.place === 'parrilla').length, o = this.h.others(c, 'parrilla');
     let s: { x: number; z: number; yaw: number } | null = null; const room = (x: number) => o.every((q) => Math.abs(q.pose.x - x) > 0.075 || Math.abs(q.pose.z) > 0.2);
-    for (const x of [-0.33, -0.23, -0.13, -0.03, 0.07, 0.17, 0.27, 0.37]) { if (!room(x)) continue; s = freeSpot(c, x, 0.0, Math.PI / 2, o, ON_GRILL, 0.03); if (s) break; }
+    const taken = (x: number) => [...this.going.values()].some((q) => Math.abs(q - x) < 0.075);
+    for (const x of [-0.33, -0.23, -0.13, -0.03, 0.07, 0.17, 0.27, 0.37]) { if (!room(x) || taken(x)) continue; s = freeSpot(c, x, 0.0, Math.PI / 2, o, ON_GRILL, 0.03); if (s) break; }
     s ??= freeSpot(c, 0, 0.0, Math.PI / 2, o, ON_GRILL, 0.45); if (!s) return;
-    Object.assign(c.pose, s, { place: 'parrilla' }); c.base = 0; c.lift.v = 1.6; this.h.send(c, 'parrilla'); this.h.restack(); this.faces.set(c, { start: 0, t: 0 });
+    // the tongs take it there: it travels in their jaws and is set down on the bars
+    this.going.set(c, s.x); this.h.carry(c, s, () => { this.going.delete(c); this.h.restack(); }); this.faces.set(c, { start: 0, t: 0 });
     const quick = this.beat === 'cocinar' ? this.waveT < 2.5 + (SECOND - this.wave.filter((q) => q.pose.place === 'tabla').length) * 1.2 : this.t < 1.4 + n * 1.3; this.score('A la parrilla', quick ? 40 : 25, 40, quick ? '¡Adentro!' : 'Adentro', quick ? 'ok' : 'meh'); this.audio?.play('apoyar', 0, 1.05, 0, 0.9);
   }
   /** A tap on a piece on the grill: turn it, take it off, or slide it out of a flare. */
@@ -201,28 +207,31 @@ export class Express {
   /** Pancho gets up from his spot in the yard and runs to the far side of the counter. The cook's head turns to look. */
   private dogIn(): void {
     const D = this.h.v.people?.pancho; if (!D) return; this.prevShot = this.beat === 'cocinar' ? 'parrilla' : 'tabla'; this.h.shot('perro'); D.stand(); D.watch(BOARD_FAR);
-    this.after(() => { if (this.trouble?.kind === 'pancho' && !this.trouble.out) D.go([new THREE.Vector3(1.32, 0, -1.0), new THREE.Vector3(DOG_X, 0, DOG_Z)], 'correr', () => this.dogUp()); }, 0.45);
+    const c = this.trouble?.c, dx = c && this.h.cuts.includes(c) ? clamp(c.sx.x, 0.86, 1.18) : DOG_X; this.dogX = dx; if (c) D.watch(new THREE.Vector3(c.sx.x, BOARD.y + 0.03, c.sz.x));
+    // along the open tiles right of the counter, where he is seen whole, then round behind it
+    this.after(() => { if (this.trouble?.kind === 'pancho' && !this.trouble.out) D.go([...DOG_ROUTE, new THREE.Vector3(dx + 0.25, 0, DOG_Z), new THREE.Vector3(dx, 0, DOG_Z)], 'correr', () => this.dogUp()); }, 0.45);
   }
   /** At the counter: up on his hind legs, front paws on the edge, nose over the board. If nobody shoos him he takes something. */
   private dogUp(): void {
     const T = this.trouble, D = this.h.v.people?.pancho; if (!D || !T || T.kind !== 'pancho' || T.out) return; D.yaw = 0; D.jump(); this.dogUpAt = this.T;
+    this.after(() => { if (this.trouble !== T || T.out) return; D.bite(); }, 1.7);
     this.after(() => { if (this.trouble !== T || T.out) return; T.out = true; const c = T.c && this.h.cuts.includes(T.c) && this.h.cuts.length > 1 ? T.c : null;
       if (c) { this.h.lose(c); this.done.delete(c); this.faces.delete(c); } else this.breads = Math.max(1, this.breads - 1);
-      D.carry(this.loot(c)); this.score('Los líos', 0, 100, c ? '¡Pancho se lo llevó!' : '¡Pancho se llevó el pan!', 'bad'); this.say('vieja', c ? 'Ese perro come mejor que nosotros.' : 'Un pan menos. Alguno va a comer el chori al plato.'); this.laugh = 1; this.dogOut(true); }, 2.3);
+      D.watch(null); D.carry(this.loot(c)); this.score('Los líos', 0, 100, c ? '¡Pancho se lo llevó!' : '¡Pancho se llevó el pan!', 'bad'); this.say('vieja', c ? 'Ese perro come mejor que nosotros.' : 'Un pan menos. Alguno va a comer el chori al plato.'); this.laugh = 1; this.dogOut(true); }, 2.0);
   }
-  private dogUpAt = -1;
+  private dogUpAt = -1; private dogX = DOG_X;
   /** Back down and home at a run; what he took goes with him. */
   private dogOut(caught: boolean): void {
     const D = this.h.v.people?.pancho, home = this.h.v.people?.home; if (!D || !home) return; const T = this.trouble;
-    const go = () => D.go([new THREE.Vector3(1.32, 0, -1.0), home.p], 'correr', () => { D.sit(home.p, home.yaw); D.carry(null); });
+    const go = () => D.go([new THREE.Vector3(this.dogX + 0.25, 0, DOG_Z - 0.02), ...[...DOG_ROUTE].reverse(), home.p], 'correr', () => { D.sit(home.p, home.yaw); D.carry(null); });
     if (D.up) { D.down(); this.after(go, 0.55); } else go(); void caught;
-    this.after(() => { if (this.trouble === T || !this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.beat === 'chori' || this.beat === 'poner' ? 'tabla' : this.prevShot); if (this.trouble === T) this.trouble = null; }, 1.4);
+    this.after(() => { if (this.trouble === T || !this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.backShot()); if (this.trouble === T) this.trouble = null; }, 1.4);
   }
   /** What hangs from his mouth on the way out: a copy of the piece, or a bread roll. */
   private loot(c: Cut | null): THREE.Object3D {
     // a stand-in, not a copy of the piece (the piece's own meshes are placed for the grill, not for a mouth)
-    if (c) { const k = c.kind, flat = k === 'provoleta', g = flat ? new THREE.CylinderGeometry(0.045, 0.045, 0.018, 20).rotateX(Math.PI / 2) : new THREE.CapsuleGeometry(k === 'morcilla' ? 0.019 : 0.015, 0.10, 4, 10).rotateZ(Math.PI / 2);
-      return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: flat ? 0xc98a3a : k === 'morcilla' ? 0x2a1210 : 0x6e2a16, roughness: 0.45 })); }
+    if (c) { const k = c.kind, flat = k === 'provoleta', g = flat ? new THREE.CylinderGeometry(0.045, 0.045, 0.018, 20).rotateX(Math.PI / 2) : new THREE.CapsuleGeometry(k === 'morcilla' ? 0.024 : 0.021, 0.12, 4, 10).rotateZ(Math.PI / 2);
+      return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: flat ? 0xc98a3a : k === 'morcilla' ? 0x2a1210 : 0x9a3a1c, roughness: 0.45 })); }
     const b = this.rolls.find((q) => q.at === 'tabla'); if (b) { b.o.visible = false; b.at = 'ido'; const o = b.o.clone(); o.visible = true; return o; } return new THREE.Group();
   }
   /** Tincho gets up from the table and walks round the back of the counter, to the board or to the cook's glass. The cook's head turns to look. */
@@ -232,6 +241,8 @@ export class Express {
     W.walk([new THREE.Vector3(1.80, 0, -1.10), new THREE.Vector3(1.30, 0, -0.70)], 'camina', () => this.arrive()); this.prevShot = this.beat === 'cocinar' ? 'parrilla' : 'tabla'; this.h.shot('vistazo');
   }
   private prevShot: 'parrilla' | 'tabla' = 'parrilla';
+  /** Where the head goes back to after looking at trouble. */
+  private backShot(): 'parrilla' | 'tabla' | 'poner' { return this.beat === 'poner' || this.waveState === 'poner' ? 'poner' : this.beat === 'chori' ? 'tabla' : this.prevShot; }
   /** He got there: takes what he came for, then goes back to his chair. */
   private arrive(): void {
     const T = this.trouble, W = this.walker; if (!W) return; if (!T || T.kind !== 'tincho' || T.out) return; T.out = true; const c = T.c && this.h.cuts.includes(T.c) ? T.c : null;
@@ -245,13 +256,13 @@ export class Express {
   private walkOut(): void {
     const W = this.walker, seat = this.h.v.people?.seat('tincho'); if (!W || !seat) return; const back = seat.p.clone().add(_v.set(1.8 - seat.p.x, 0, -1.0 - seat.p.z).setLength(0.45));
     W.walk([new THREE.Vector3(1.75, 0, -1.05), back], 'anda', () => { W.hide(); this.h.v.people?.away('tincho', false); });
-    this.after(() => { if (!this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.beat === 'chori' || this.beat === 'poner' ? 'tabla' : this.prevShot); }, 0.7);
+    this.after(() => { if (!this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.backShot()); }, 0.7);
   }
   /** Where the trouble is on screen, for the warning and the tap. */
   private troubleAt(): [number, number] {
     const T = this.trouble!; if (T.kind === 'pelota') return this.project(this.bp.x, this.bp.y, this.bp.z) ?? [0.9, 0.2];
     if (T.kind === 'tincho') { if (this.walker?.root.visible) { const p = this.walker.head(_h); return this.project(p.x, p.y - 0.35, p.z) ?? [1.02, 0.45]; } return [1.02, 0.45]; }
-    const D = this.h.v.people?.pancho; if (D?.root.visible) { const p = D.head(_h); return this.project(p.x, p.y + 0.16, p.z) ?? [0.6, 0.5]; } return [-0.02, 0.75];   // the warning floats over his head, not on it
+    const D = this.h.v.people?.pancho; if (D?.root.visible) { const p = D.head(_h); return this.project(p.x, p.y + 0.38, p.z) ?? [0.6, 0.5]; } return [-0.02, 0.75];   // the warning floats over his head, not on it
   }
   private answer(x: number, y: number): boolean {
     const T = this.trouble!; if (T.out) return false; const [ax, ay] = this.troubleAt(), cx = clamp(ax, 0.07, 0.93), cy = clamp(ay, 0.12, 0.88), asp = innerWidth / Math.max(1, innerHeight);
@@ -314,7 +325,7 @@ export class Express {
   private go(b: Beat): void {
     this.beat = b; this.t = 0;
     if (b === 'avivar') { this.h.setView('brasas'); this.h.setTool('abanico'); this.ui.say('¡Avivá el fuego!', 'Tocá las brasas, rápido'); }
-    if (b === 'poner') { this.h.setView('tabla'); this.h.setTool('pinza'); this.ui.say('¡A la parrilla!', 'Tocá cada pieza'); }
+    if (b === 'poner') { this.h.setView('tabla'); this.h.shot('poner'); this.h.setTool('pinza'); this.ui.say('¡A la parrilla!', 'Tocá cada pieza'); }
     if (b === 'cocinar') { this.h.sim.send({ t: 'speed', scale: 1 }); this.h.setView('parrilla'); this.ui.say('¡Dale vuelta cuando brille!', 'Y sacalo cuando esté verde'); }
     if (b === 'chori') { this.h.sim.send({ t: 'speed', scale: 1 }); this.h.setView('tabla'); this.ui.noHint(); }
     if (b === 'fin') { this.ui.say(''); this.h.applause(); }
@@ -323,7 +334,7 @@ export class Express {
     this.ui.time(1 - this.t / COOK_MAX); if (this.t > 4 && this.t - dt <= 4) this.ui.say('');
     for (const c of this.h.cuts) { if (c.pose.place !== 'parrilla') continue; const f = this.faces.get(c); if (f) f.t += dt; if (!this.ready.has(c) && this.isDone(c)) { this.ready.set(c, this.T); const p = this.at(c); this.ui.pop(c.kind === 'provoleta' ? '¡Lista!' : '¡Listo!', 0, 'ok', p?.[0], (p?.[1] ?? 0.5) - 0.06); } }
     if (!this.oregano) { const pv = this.h.cuts.find((c) => c.kind === 'provoleta' && c.pose.place === 'parrilla'); if (pv && (pv.stats.melt ?? 0) > 0.3 && !this.gauge && !this.trouble) this.startGauge(pv, 'oregano'); }
-    if (this.waveState === 'espera' && this.t >= this.waveAt && !this.gauge && !this.trouble) { this.waveState = 'poner'; this.waveT = 0; this.h.setView('tabla'); this.ui.say('¡Segunda tanda!', 'Mandalos a la parrilla'); this.say(this.pick(this.guests), this.pick(['¡Que no pare! Van más chorizos.', 'Esos dos también, que somos muchos.', 'Traje refuerzos, campeón.'])); }
+    if (this.waveState === 'espera' && this.t >= this.waveAt && !this.gauge && !this.trouble) { this.waveState = 'poner'; this.waveT = 0; this.h.setView('tabla'); this.h.shot('poner'); this.ui.say('¡Segunda tanda!', 'Mandalos a la parrilla'); this.say(this.pick(this.guests), this.pick(['¡Que no pare! Van más chorizos.', 'Esos dos también, que somos muchos.', 'Traje refuerzos, campeón.'])); }
     if (this.waveState === 'poner') { this.waveT += dt; const left = this.wave.filter((c) => this.h.cuts.includes(c) && c.pose.place === 'tabla'); if (!left.length || this.waveT > 9) { for (const c of left) this.place(c); this.waveState = 'listo'; this.h.setView('parrilla'); this.ui.say(''); } }
     if (!this.toasting && this.t >= this.toastAt && !this.gauge && !this.trouble && this.waveState !== 'poner') void this.toast();
     this.rollFrame(dt);

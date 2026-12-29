@@ -22,13 +22,13 @@ interface Info { shoulder: number; fps: number; trepar?: { down: number }; corre
 export class Pancho {
   readonly root = new THREE.Group(); readonly pos = new THREE.Vector3(); yaw = 0; private fit = new THREE.Group(); private mixer: THREE.AnimationMixer; private acts = new Map<Clip, THREE.AnimationAction>(); private now: Clip | null = null;
   private path: THREE.Vector3[] = []; private gait: Gait = 'correr'; private onArrive: (() => void) | null = null; private speed: Record<Gait, number>; private low: Record<Gait, number>; private lift = 0;
-  private headB: THREE.Bone | null = null; private neckB: THREE.Bone | null = null; private jawB: THREE.Bone | null = null; private look = new THREE.Vector3(); private lookK = 0; private turn = 0; private nod = 0; private carried: THREE.Object3D | null = null;
+  private headB: THREE.Bone | null = null; private neckB: THREE.Bone | null = null; private jawB: THREE.Bone | null = null; private look = new THREE.Vector3(); private lookK = 0; private turn = 0; private nod = 0; private carried: THREE.Object3D | null = null; private chestB: THREE.Bone | null = null; private ears: (THREE.Bone | null)[] = []; private biteT = -1; private clock = 0; private twitch = [0, 0]; private twitchAt = [1.2, 2.1];
   private constructor(scene: THREE.Group, clips: THREE.AnimationClip[], info: Info, mats: Materials) {
     let skin: THREE.SkinnedMesh | null = null; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { skin = o as THREE.SkinnedMesh; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
     const sk = skin as unknown as THREE.SkinnedMesh, src = sk.material as THREE.MeshStandardMaterial, { texture, uv, float, vec3, mix, normalWorld } = tsl, U = uv(), A = texture(src.map!, U).rgb;
     /* fur: no shine, a little light through the edges */
     sk.material = mats.make({ color: A.mul(0.92), rough: float(0.86).add(texture(mats.noise.tile, U.mul(40)).r.sub(0.5).mul(0.1)), normalW: normalWorld, specTint: vec3(0.4, 0.38, 0.35), wrap: float(0.45) }); void mix;
-    const bone = (p: string) => sk.skeleton.bones.find((b) => b.name.startsWith(p)) ?? null; this.headB = bone('head_jnt'); this.neckB = bone('neck_mid_jnt'); this.jawB = bone('jaw_jnt');
+    const bone = (p: string) => sk.skeleton.bones.find((b) => b.name.startsWith(p)) ?? null; this.headB = bone('head_jnt'); this.neckB = bone('neck_mid_jnt'); this.jawB = bone('jaw_jnt'); this.chestB = bone('chest_jnt'); this.ears = [bone('L_ear_base'), bone('R_ear_base')];
     // own axes from the joints at rest: nose toward +z, feet on the ground, shoulder at a shiba's height
     scene.updateMatrixWorld(true); const w = (b: THREE.Bone | null) => b!.getWorldPosition(new THREE.Vector3()), head = w(this.headB), hip = w(bone('pelvis_jnt'));
     const s = SHOULDER / info.shoulder, f = head.sub(hip); f.y = 0; this.fit.rotation.y = -Math.atan2(f.x, f.z); this.fit.scale.setScalar(s); this.fit.add(scene); this.root.add(this.fit);
@@ -56,11 +56,13 @@ export class Pancho {
   down(): void { this.hold = false; const a = this.acts.get('trepar'); if (a && this.now === 'trepar') a.paused = false; }
   get up(): boolean { return this.now === 'trepar'; }
   private hold = false; private holdAt = 1.6;
+  /** A lunge at the board and a snap of the jaws. */
+  bite(): void { this.biteT = 0; }
   shake(): void { this.path = []; this.play('sacudir', 0.25); }
   /** Turns his head toward a point of the world (null: looks where he faces). */
   watch(p: THREE.Vector3 | null): void { if (p) { this.look.copy(p); this.lookK = 1; } else this.lookK = 0; }
   /** Something held in his mouth (null drops it). */
-  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a).clone(); o.position.copy(this.jawB.worldToLocal(this.jawB.getWorldPosition(_b).add(_c.set(Math.sin(this.yaw) * 0.09, -0.03, Math.cos(this.yaw) * 0.09)))); const keep = o.scale.clone(); o.scale.set(keep.x / ws.x, keep.y / ws.y, keep.z / ws.z); o.quaternion.copy(this.jawB.getWorldQuaternion(_q1).invert().multiply(_q2.setFromAxisAngle(_y, this.yaw))); } }   // held across the mouth, at its own size
+  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a).clone(); o.position.copy(this.jawB.worldToLocal(this.jawB.getWorldPosition(_b).add(_c.set(Math.sin(this.yaw) * 0.12, -0.02, Math.cos(this.yaw) * 0.12)))); const keep = o.scale.clone(); o.scale.set(keep.x / ws.x, keep.y / ws.y, keep.z / ws.z); o.quaternion.copy(this.jawB.getWorldQuaternion(_q1).invert().multiply(_q2.setFromAxisAngle(_y, this.yaw))); } }   // held across the mouth, at its own size
   get jaw(): THREE.Bone | null { return this.jawB; }
   get moving(): boolean { return this.path.length > 0; }
   /** Where his head is, for taps and the camera. */
@@ -79,9 +81,15 @@ export class Pancho {
     this.root.position.set(this.pos.x, -this.lift, this.pos.z); this.root.rotation.y = this.yaw; this.mixer.update(dt);
     if (this.now === 'trepar' && this.hold) { const a = this.acts.get('trepar')!; if (a.time >= this.holdAt) { a.time = this.holdAt; a.paused = true; } }
     // a glance: the head and neck turn toward what he watches, on top of the clip
-    const k = this.lookK && !this.path.length && this.now !== 'trepar' ? 1 : 0; let ty = 0, tp = 0;
+    this.clock += dt; const up = this.now === 'trepar'; const k = this.lookK && !this.path.length ? (up ? 0.7 : 1) : 0; let ty = 0, tp = 0;
     if (k && this.headB) { this.root.updateMatrixWorld(true); const h = this.headB.getWorldPosition(_a), dx = this.look.x - h.x, dz = this.look.z - h.z; let a = Math.atan2(dx, dz) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); ty = THREE.MathUtils.clamp(a, -1.1, 1.1); tp = THREE.MathUtils.clamp(Math.atan2(this.look.y - h.y, Math.hypot(dx, dz)), -0.4, 0.7); }
-    this.turn += (ty - this.turn) * Math.min(1, dt * 4); this.nod += (tp - this.nod) * Math.min(1, dt * 4);
+    ty *= k; tp *= k; let dip = 0, open = 0; if (this.biteT >= 0) { this.biteT += dt; const p = this.biteT / 0.55; if (p >= 1) this.biteT = -1; else { dip = Math.sin(Math.PI * p) * 0.45; open = Math.sin(Math.PI * Math.min(1, p * 1.7)); } }
+    this.turn += (ty - this.turn) * Math.min(1, dt * 4); this.nod += (tp - dip - this.nod) * Math.min(1, dt * (dip ? 14 : 4));
+    // alive while he waits: breathing in the chest, the ears turning now and then, the jaw for a bite
+    const lean = (b: THREE.Bone | null, pitch: number, yaw = 0) => { if (!b || (Math.abs(pitch) < 1e-4 && Math.abs(yaw) < 1e-4)) return; b.updateWorldMatrix(true, false); const pw = b.parent!.getWorldQuaternion(_q1), bw = b.getWorldQuaternion(_q2); _q3.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')); _q4.setFromAxisAngle(_y, this.yaw); const r = _q4.clone().multiply(_q3).multiply(_q4.invert()); b.quaternion.copy(pw.invert().multiply(r.multiply(bw))); };
+    if (!this.path.length) lean(this.chestB, Math.sin(this.clock * (up ? 3.4 : 2.2)) * (up ? 0.035 : 0.015));
+    for (let i = 0; i < 2; i++) { this.twitchAt[i]! -= dt; if (this.twitchAt[i]! <= 0) { this.twitch[i] = this.twitch[i] ? 0 : (i ? -1 : 1) * (0.25 + 0.2 * Math.sin(this.clock * 7.1 + i)); this.twitchAt[i] = this.twitch[i] ? 0.35 : 1.5 + 2.5 * Math.abs(Math.sin(this.clock * 3.3 + i * 2)); } lean(this.ears[i] ?? null, 0, this.twitch[i]!); }
+    lean(this.jawB, open * 0.42);
     for (const [b, f] of [[this.neckB, 0.45], [this.headB, 0.55]] as [THREE.Bone | null, number][]) {
       if (!b || (Math.abs(this.turn) < 1e-3 && Math.abs(this.nod) < 1e-3)) continue; b.updateWorldMatrix(true, false); const pw = b.parent!.getWorldQuaternion(_q1), bw = b.getWorldQuaternion(_q2);
       _q3.setFromEuler(_e.set(-this.nod * f, this.turn * f, 0, 'YXZ')); _q4.setFromAxisAngle(_y, this.yaw); const r = _q4.clone().multiply(_q3).multiply(_q4.invert()); b.quaternion.copy(pw.invert().multiply(r.multiply(bw)));

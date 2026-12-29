@@ -252,7 +252,7 @@ export class Backyard {
     kn.add(mesh(sweep(circle(1, 20).map(([x, y]) => [x * 0.0095, y * 0.0125] as [number, number]), [v3(-0.012, 0, 0), v3(-0.04, 0, 0.001), v3(-0.08, 0, 0), v3(-0.115, 0, -0.003)], v3(0, 0, 1), (t) => [0.92 + 0.18 * Math.sin(t * 3.4), 0.92 + 0.2 * Math.sin(t * 3.0 + 0.2)]), m.world(m.tex.wood, 0.18, (s) => ({ color: s.color.mul(0.5), rough: s.rough.mul(0.7) })))); kn.add(mesh(rbox(0.010, 0.017, 0.024, 0.006, 3), brass, -0.118, 0, -0.003));
     this.root.add(kn);
     // woven palm fan
-    const fg = new THREE.CircleGeometry(0.13, 48, 0, Math.PI * 2); fg.scale(1, 0.85, 1); const uvv = uv().mul(26), wv = sin(uvv.x.mul(6.283)).mul(sin(uvv.y.mul(6.283))); this.fan.add(mesh(fg, m.make({ color: mix(vec3(0.42, 0.29, 0.13), vec3(0.62, 0.47, 0.25), wv.mul(0.5).add(0.5)), rough: float(0.8), side: THREE.DoubleSide }))); this.fan.add(mesh(sweep(circle(0.007, 10), [v3(0, 0.02, 0), v3(0, -0.25, 0)], v3(0, 0, 1)), wood)); this.fan.visible = false; this.root.add(this.fan);
+    const fg = new THREE.CircleGeometry(0.13, 48, 0, Math.PI * 2); fg.scale(1, 0.85, 1); const uvv = uv().mul(26), wv = sin(uvv.x.mul(6.283)).mul(sin(uvv.y.mul(6.283))); this.fan.add(mesh(fg, m.make({ color: mix(vec3(0.26, 0.17, 0.08), vec3(0.44, 0.31, 0.15), wv.mul(0.5).add(0.5)), rough: float(0.85), side: THREE.DoubleSide }))); { const rim = new THREE.TorusGeometry(0.13, 0.0065, 6, 48); rim.scale(1, 0.85, 1); this.fan.add(mesh(rim, wood)); } this.fan.add(mesh(sweep(circle(0.007, 10), [v3(0, 0.02, 0), v3(0, -0.25, 0)], v3(0, 0, 1)), wood)); this.fan.visible = false; this.root.add(this.fan);
     this.restTools();
   }
   /** Tools lying on the counter when not in hand. */

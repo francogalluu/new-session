@@ -6,36 +6,34 @@ import type { Materials } from './materials';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
- * The cook's right arm. The hand is hugocolauto's animated hand (CC BY 4.0, docs/ASSETS.md; trimmed by tools/mano2.mjs):
- * a left hand with 23 joints, mirrored here into a right one. Its fingers are never bent by hand: every grip is a blend of poses
- * taken from the model's own clip (open hand, fist, OK sign), so each joint folds the way its animator folded it.
+ * The cook's right arm. The hand is LibHand by Marin Saric (CC BY 3.0, docs/ASSETS.md): a scanned man's right hand and a stretch of
+ * forearm in one skinned mesh, with its photographic skin (nails, veins, arm hair). tools/blender/mano3.py adds real hair strands,
+ * thin ribbons bound to the same bones, and scales it to metres. Each finger curls joint by joint toward the palm.
  * Hand frame, metres: wrist at the origin, fingers toward -z, back of the hand +y, thumb on the -x side.
- * The forearm is hidden in a flannel sleeve that starts just above the wrist, and it follows the hand: a wrist bends little.
+ * The forearm goes into a rolled-up flannel sleeve a hand's width above the wrist, and it follows the hand: a wrist bends little.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 const tsl = TSL as N;
 
 export type PoseName = 'pinza' | 'puño' | 'pizca' | 'palma';
-/** Moments of the model's clip, seconds: the shapes every grip is blended from. */
-const KEYS = { abierta: 0, puño: 9, ok: 5 } as const;
-type Key = keyof typeof KEYS;
-const FINGERS = ['INDEX', 'MIDDLE_F', 'RING', 'PINK', 'THUMB'] as const;
-/** Per finger (index, middle, ring, little, thumb): blend from one shape of the clip to another. */
-type Shape = [Key, Key, number];
+/** Fingers in the order every pose lists them, by the model's names: index, middle, ring, little, thumb. */
+const FINGERS = ['finger4', 'finger3', 'finger2', 'finger1', 'finger5'] as const;
+/** How far each joint folds in a full fist, radians (knuckle, middle joint, last joint); the thumb folds less and crosses the palm. */
+const FIST = [0.80, 1.05, 0.62], THUMB = [0.30, 0.45, 0.50];
+/** Per finger: how much of the fist each of its three joints makes. */
+type Shape = [number, number, number];
 const POSES: Record<PoseName, Shape[]> = {
   // round the tongs' arm: the fingers wrap less toward the index, the thumb lies along the other arm
-  pinza: [['abierta', 'puño', 0.52], ['abierta', 'puño', 0.62], ['abierta', 'puño', 0.70], ['abierta', 'puño', 0.76], ['abierta', 'puño', 0.42]],
-  'puño': [['abierta', 'puño', 0.86], ['abierta', 'puño', 0.92], ['abierta', 'puño', 0.95], ['abierta', 'puño', 0.97], ['abierta', 'puño', 0.85]],
-  // a pinch of salt: index and thumb meet as in the OK sign, the other three folded loosely
-  pizca: [['abierta', 'ok', 1], ['abierta', 'puño', 0.50], ['abierta', 'puño', 0.58], ['abierta', 'puño', 0.64], ['abierta', 'ok', 1]],
-  palma: [['abierta', 'puño', 0.10], ['abierta', 'puño', 0.12], ['abierta', 'puño', 0.15], ['abierta', 'puño', 0.18], ['abierta', 'puño', 0.06]],
+  pinza: [[0.78, 0.90, 0.70], [0.84, 0.95, 0.74], [0.90, 0.98, 0.78], [0.94, 1.0, 0.80], [0.55, 0.35, 0.30]],
+  'puño': [[0.85, 0.95, 0.80], [0.90, 0.98, 0.82], [0.93, 1.0, 0.85], [0.95, 1.0, 0.88], [0.85, 0.70, 0.60]],
+  // a pinch of salt: index and thumb meet, the other three folded loosely
+  pizca: [[0.55, 0.65, 0.45], [0.50, 0.60, 0.45], [0.58, 0.66, 0.50], [0.64, 0.70, 0.52], [0.90, 0.50, 0.40]],
+  palma: [[0.08, 0.10, 0.06], [0.10, 0.12, 0.08], [0.12, 0.15, 0.10], [0.15, 0.18, 0.12], [0.05, 0.05, 0.05]],
 };
 
-/** A man's hand is about the size the model was scaled to (19 cm wrist to fingertip). */
-const HAND = 1.0;
 /** How far the wrist may bend away from the forearm, radians: real wrists carry tools nearly straight. */
-const BEND = 0.26;
+const BEND = 0.10;
 /** Where a hand goes: a parent (tool or scene) and the wrist's place in it. */
 export interface Grip { pose: PoseName; at: THREE.Vector3; rot: THREE.Euler; /** A handle: placed once the hand is loaded, round the hollow its own fingers make. */ fit?: Fit; }
 interface Fit { axis: V3; side: V3; point: V3; hSide: V3; done?: boolean; }
@@ -57,9 +55,9 @@ function place(g: Grip, hollow: THREE.Vector3): void {
 const DIAG: V3 = [0.62, 0, 0.78];
 /** Wrist frames, measured in each tool's own axes. */
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
-  pinza: fit('pinza', [0, 0, 1], [1, 0, 0], [0, 0, 0.362], [0, -1, 0]),   // near the spring loop; one arm under the thumb, the other in the fingers
+  pinza: fit('pinza', [0, 0, 1], [1, 0, 0], [0, 0, 0.30], [0, -1, 0]),   // a hand's width below the spring loop; one arm under the thumb, the other in the fingers
   cuchillo: fit('puño', [-1, 0, 0], [0, 1, 0], [-0.062, 0, 0], [0, 1, 0]),   // handle behind the bolster, spine up, edge toward the fingertips
-  abanico: fit('puño', [0, -1, 0], [0, 0, 1], [0, -0.19, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
+  abanico: fit('puño', [0, -1, 0], [0, 0, -1], [0, -0.19, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
   pala: fit('puño', [1, 0, 0], [0, 1, 0], [0.93, 0, 0], [0, 1, 0]),   // the wooden grip at the rod's end
   sal: { pose: 'pizca', at: new THREE.Vector3(0.030, 0.085, 0.078), rot: new THREE.Euler(-0.10, 0.55, 0, 'YXZ') },
   palma: { pose: 'palma', at: new THREE.Vector3(0.02, 0.0, 0.080), rot: new THREE.Euler(0.26, 0.42, 0, 'YXZ') },
@@ -68,34 +66,34 @@ export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | '
 /** The cook's right arm: the animated hand and a long flannel sleeve over the forearm. */
 export class Hands {
   readonly root = new THREE.Group(); private hand = new THREE.Group(); private mirror = new THREE.Group(); private arm = new THREE.Group(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private s = new THREE.Vector3(); private p = new THREE.Vector3(); private mats: Materials;
-  private bones: THREE.Bone[][] = []; private hollows = new Map<PoseName, THREE.Vector3>(); private keys = new Map<Key, THREE.Quaternion[][]>(); private now: THREE.Quaternion[][] = []; private pose: PoseName | null = null; private last = 0;
+  private bones: THREE.Bone[][] = []; private hollows = new Map<PoseName, THREE.Vector3>(); private rest: THREE.Quaternion[][] = []; private axes: THREE.Vector3[][] = []; private now: number[][] = []; private pose: PoseName | null = null; private last = 0;
   /** Where the wrist is, in the world. */
   readonly wrist = new THREE.Vector3();
-  /** The hand and its clip. Until they arrive the arm shows without a hand. */
+  /** The hand and its hair. Until they arrive the arm shows without a hand. */
   async load(base: string): Promise<void> {
-    const { texture, vec2, vec3, float, mix, uv, normalWorld } = tsl, g = await new GLTFLoader().loadAsync(`${base}models/mano2/mano.glb`);
-    let skin: THREE.SkinnedMesh | null = null; g.scene.traverse((o) => { if (!skin && (o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh; });
-    if (!skin) throw new Error('mano.glb: falta la mano'); const sk = skin as THREE.SkinnedMesh, src = sk.material as THREE.MeshStandardMaterial;
-    const U = uv(), A = texture(src.map!, U).rgb, fr = this.mats.frame(U), lum = A.dot(vec3(0.3, 0.55, 0.15));
-    const n = src.normalMap ? texture(src.normalMap, U).xy.mul(2).sub(1) : vec2(0, 0);
-    /* the scan's light office skin, pulled a little toward a man who spends Sundays outside, keeping its own light and dark */
-    const col = mix(A.mul(vec3(0.90, 0.82, 0.78)), vec3(0.40, 0.27, 0.205).mul(lum.mul(1.6)), 0.15).mul(0.92);
-    sk.material = this.mats.make({ color: col, rough: float(0.55).add(texture(this.mats.noise.tile, U.mul(9)).r.sub(0.5).mul(0.14)), normalW: this.mats.perturb(normalWorld, fr.T, fr.B, n.mul(vec2(1, -1)), 0.8), specTint: vec3(0.72, 0.70, 0.68), wrap: float(0.32) });
+    const { texture, vec3, float, mix, uv } = tsl, g = await new GLTFLoader().loadAsync(`${base}models/mano3/mano.glb`);
+    const skins: THREE.SkinnedMesh[] = []; g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skins.push(o as THREE.SkinnedMesh); });
+    const sk = skins.find((m) => (m.material as THREE.Material).name === 'piel'), hair = skins.find((m) => m !== sk); if (!sk) throw new Error('mano.glb: falta la mano');
+    const src = sk.material as THREE.MeshStandardMaterial, U = uv(), A = texture(src.map!, U).rgb, lum = A.dot(vec3(0.3, 0.55, 0.15));
+    /* the scan's own skin, a touch less pink, so the fire warms it without turning it orange */
+    const col = mix(A, vec3(lum), 0.12).mul(vec3(0.97, 0.93, 0.92));
+    sk.material = this.mats.make({ color: col, rough: float(0.45).add(texture(this.mats.noise.tile, U.mul(11)).r.sub(0.5).mul(0.12)), specTint: vec3(0.70, 0.68, 0.66), wrap: float(0.40) });
     sk.castShadow = sk.receiveShadow = true; sk.frustumCulled = false;
-    const byName = (p: string) => { const o: THREE.Bone[] = []; sk.skeleton.bones.forEach((b) => { if (b.name.startsWith(p + '_') && !(p === 'MIDDLE_F' ? false : b.name.startsWith('MIDDLE_F'))) o.push(b); }); return o; };
-    this.bones = FINGERS.map(byName);
-    // the clip's shapes, read once: only the fingers' own turns, never the wrist's travel
-    const mix0 = new THREE.AnimationMixer(g.scene), act = mix0.clipAction(g.animations[0]!); act.play();
-    for (const [k, t] of Object.entries(KEYS) as [Key, number][]) { mix0.setTime(t); this.keys.set(k, this.bones.map((f) => f.map((b) => b.quaternion.clone()))); }
-    act.stop(); mix0.uncacheRoot(g.scene); this.now = this.keys.get('abierta')!.map((f) => f.map((q) => q.clone()));
-    // the wrist frame, found from the joints at rest: a man's middle finger, 8.5 cm, and palm, 9.5 cm; wrist at the origin, fingers toward -z, back of the (left) hand +y, index +x
-    g.scene.updateMatrixWorld(true); const at = (p: string) => sk.skeleton.bones.find((b) => b.name.startsWith(p))!.getWorldPosition(new THREE.Vector3());
-    const K = at('MIDDLE_F_BASE'), u = K.clone().sub(at('HANDPALM')).normalize(), s = 0.076 / at('MIDDLE_F_UP_TOP').distanceTo(K), W = K.clone().addScaledVector(u, -0.095 / s), side = at('INDEX_BASE').sub(at('PINK_BASE')).normalize(), back = side.clone().cross(u).normalize(), z = u.clone().negate(), y = back.sub(z.clone().multiplyScalar(back.dot(z))).normalize(), x = y.clone().cross(z);
+    if (hair) { hair.material = this.mats.make({ color: vec3(0.10, 0.065, 0.042), rough: float(0.5), side: THREE.DoubleSide }); hair.castShadow = false; hair.receiveShadow = true; hair.frustumCulled = false; }
+    const bone = (n: string) => sk.skeleton.bones.find((b) => b.name === n)!;
+    this.bones = FINGERS.map((f) => [1, 2, 3].map((j) => bone(`${f}joint${j}`)));
+    // the wrist frame, found from the joints at rest: wrist at the origin, fingers toward -z, back of the right hand +y, thumb -x
+    g.scene.updateMatrixWorld(true); const at = (n: string) => bone(n).getWorldPosition(new THREE.Vector3());
+    const W = at('metacarpals'), K = at('finger3joint1'), u = K.clone().sub(W).normalize(), s = 0.095 / K.distanceTo(W), side = at('finger4joint1').sub(at('finger1joint1')).normalize(), back = u.clone().cross(side).normalize(), z = u.clone().negate(), y = back.sub(z.clone().multiplyScalar(back.dot(z))).normalize(), x = y.clone().cross(z);
+    // each joint's fold axis, in its own axes: the one that turns the bone toward the palm
+    const palm = y.clone().negate(); this.rest = this.bones.map((f) => f.map((b) => b.quaternion.clone()));
+    this.axes = this.bones.map((f, fi) => f.map((b, j) => { const d = (j < 2 ? f[j + 1]!.getWorldPosition(new THREE.Vector3()) : b.localToWorld(new THREE.Vector3(0, 1, 0))).sub(b.getWorldPosition(new THREE.Vector3())).normalize(); const n = fi === 4 ? palm.clone().add(x.clone().multiplyScalar(0.6)).normalize() : palm; const w = d.clone().cross(n).normalize(); return w.applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()); }));
+    this.now = this.bones.map(() => [0, 0, 0]);
     const fit = new THREE.Group(); fit.matrixAutoUpdate = false; fit.matrix.makeBasis(x, y, z).transpose().premultiply(_m.makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-W.x, -W.y, -W.z)); fit.add(g.scene);
-    // the forearm stub ends inside the cuff: past 2.5 cm above the wrist it is drawn in and shortened, so no cut edge can show
-    { sk.updateMatrixWorld(true); const M = fit.matrix.clone().multiply(sk.matrixWorld), Mi = M.clone().invert(), P = sk.geometry.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
-      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.z <= 0.025) continue; const e = Math.min(1, (v.z - 0.025) / 0.03); v.x *= 1 - 0.18 * e; v.y *= 1 - 0.18 * e; v.z = 0.025 + (v.z - 0.025) * 0.35; v.applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); } P.needsUpdate = true; }
-    this.mirror.scale.set(-HAND, HAND, HAND); this.mirror.add(fit); this.hand.add(this.mirror); this.root.add(this.hand);
+    // the forearm is short in the scan: past 3 cm above the wrist it is drawn out, a little fuller toward the elbow, so it reaches into the sleeve
+    for (const m of [sk, hair]) { if (!m) continue; m.updateMatrixWorld(true); const M = fit.matrix.clone().multiply(m.matrixWorld), Mi = M.clone().invert(), P = m.geometry.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.z <= 0.03) continue; const e = v.z - 0.03; v.z = 0.03 + e * 4.2; v.x *= 1 + e * 1.6; v.y *= 1 + e * 1.3; v.applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); } P.needsUpdate = true; m.geometry.computeBoundingSphere(); }
+    this.mirror.add(fit); this.hand.add(this.mirror); this.root.add(this.hand);
     // the hollow of each closed grip, in hand axes: the middle of the ring the four fingers make, from knuckles to last joints
     this.hand.position.set(0, 0, 0); this.hand.quaternion.identity(); this.hand.updateMatrixWorld(true); const inv = this.hand.matrixWorld.clone().invert();
     for (const p of Object.keys(POSES) as PoseName[]) { this.pose = null; this.shape(p); this.hand.updateMatrixWorld(true); const c = new THREE.Vector3(); let n = 0; for (let f = 0; f < 4; f++) for (const i of [0, 2]) { c.add(this.bones[f]![i]!.getWorldPosition(_p).applyMatrix4(inv)); n++; } this.hollows.set(p, c.divideScalar(n)); }
@@ -108,14 +106,14 @@ export class Hands {
     const sleeve = (z0: number, L: number, a: number, b: number, grow: number, seed: number, open: boolean) => { const g = sweep(circle(1, 56), Array.from({ length: 19 }, (_, i) => v(z0 + (i / 18) * L, -0.002)), X, (u) => { const e = open ? Math.pow(Math.min(1, u * 9), 0.5) : 1; return [(a + grow * u) * (0.93 + 0.07 * e), (b + grow * 0.9 * u) * (0.93 + 0.07 * e)]; }), P = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), l = Math.hypot(x, y) || 1, d = (fbm3(x * 22, y * 22, z * 30, 3, seed) - 0.5) * 0.010 * Math.min(1, (z - z0) / 0.06) + (fbm3(x * 70, y * 70, z * 90, 2, seed + 1) - 0.5) * 0.003; P.setXYZ(i, x + (x / l) * d, y + (y / l) * d, z); } g.computeVertexNormals(); return g; };
     const p = positionGeometry, ang = tsl.atan(p.y, p.x).mul(0.041), chk = (x: N, w: number) => smoothstep(w, w + 0.03, tsl.abs(tsl.fract(x).sub(0.5))), a1 = chk(ang.mul(24), 0.22), a2 = chk(p.z.mul(24), 0.22), th = smoothstep(0.455, 0.475, tsl.abs(tsl.fract(ang.mul(24).add(0.25)).sub(0.5))).max(smoothstep(0.455, 0.475, tsl.abs(tsl.fract(p.z.mul(24).add(0.25)).sub(0.5)))), weave = sin(ang.mul(5200)).mul(sin(p.z.mul(5200))), fz = texture(t, vec2(ang, p.z).mul(30)).r;
     const cloth = mats.make({ color: mix(mix(vec3(0.030, 0.045, 0.085), vec3(0.20, 0.028, 0.026), a1.mul(0.5).add(a2.mul(0.5))), vec3(0.42, 0.38, 0.32), th.mul(0.55)).mul(weave.mul(0.10).add(1)).mul(mix(float(0.75), 1.2, fz)), rough: float(0.94), side: THREE.DoubleSide, normalW: normalWorld });
-    put(sleeve(0.020, 0.062, 0.0405, 0.0355, 0.002, 21, true), cloth); put(sleeve(0.080, 0.36, 0.0425, 0.0385, 0.022, 33, false), cloth);
+    put(sleeve(0.058, 0.045, 0.0470, 0.0410, 0.002, 21, true), cloth); put(sleeve(0.098, 0.32, 0.0450, 0.0400, 0.020, 33, false), cloth);   // the rolled cuff, then the sleeve
     this.root.add(this.arm); this.root.visible = false;
     if (typeof location !== 'undefined' && location.search.includes('marca')) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.006), new THREE.MeshBasicNodeMaterial({ color: 0x00ff00 })); b.position.set(0, 0, 0); (this as unknown as { marca: THREE.Object3D }).marca = b; this.hand.add(b); const c = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicNodeMaterial({ color: 0x0000ff })); c.position.set(0, 0.03, 0); this.hand.add(c); const d = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicNodeMaterial({ color: 0xff0000 })); d.position.set(-0.04, 0, -0.03); this.hand.add(d); }
   }
   /** Bends the fingers toward `pose`, quickly but not in one frame: the hand closes on a tool, it does not snap. */
   private shape(pose: PoseName): void {
     const t = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, t - this.last)); this.last = t; const k = this.pose === null ? 1 : 1 - Math.exp(-dt * 14); this.pose = pose;
-    POSES[pose].forEach(([a, b, w], f) => { const A = this.keys.get(a)![f]!, B = this.keys.get(b)![f]!; this.bones[f]!.forEach((bone, i) => { const q = this.now[f]![i]!; _t.copy(A[i]!).slerp(B[i]!, w); q.slerp(_t, k); bone.quaternion.copy(q); }); });
+    POSES[pose].forEach((sh, f) => { const full = f === 4 ? THUMB : FIST; this.bones[f]!.forEach((bone, i) => { const c = this.now[f]!; c[i]! += (sh[i]! * full[i]! - c[i]!) * k; bone.quaternion.copy(this.rest[f]![i]!).multiply(_t.setFromAxisAngle(this.axes[f]![i]!, c[i]!)); }); });
   }
   /** Places the wrist at `grip` in `parent`'s axes; the forearm leans toward the shoulder of whoever is looking, as far as a wrist allows. */
   hold(parent: THREE.Object3D | null, g: Grip, cam: THREE.Camera, at?: THREE.Vector3): void {

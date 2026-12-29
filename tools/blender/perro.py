@@ -114,6 +114,14 @@ def trepar():
     bpy.ops.nla.bake(frame_start=0, frame_end=52, visual_keying=True, clear_constraints=True, use_current_action=True, bake_types={'POSE'})
     bpy.ops.object.mode_set(mode='OBJECT')
     for e in E.values(): bpy.data.objects.remove(e, do_unlink=True)
+    # paws laid over the edge: the wrists flex while he leans on the counter (IK leaves them pointing along the forearm)
+    flex = math.radians(float(__import__('os').environ.get('FLEX', '105'))); ax = __import__('os').environ.get('FLEXAX', 'X')
+    if flex:
+        for f in range(0, 53):
+            k = max(0.0, min(1.0, (f - 9) / 4)) * max(0.0, min(1.0, (44 - f) / 4)); S.frame_set(f)
+            for side in ('L', 'R'):
+                for n, share in ((side + '_wrist', 0.45), (side + '_hand', 0.55)):
+                    b = tp(n); b.rotation_quaternion = b.rotation_quaternion @ mathutils.Quaternion(mathutils.Vector({'X': (1, 0, 0), 'Y': (0, 1, 0), 'Z': (0, 0, 1)}[ax]), flex * share * k); b.keyframe_insert('rotation_quaternion', frame=f)
     S.frame_set(25); bpy.context.view_layer.update(); pz = (w @ tp('L_hand').head); print('>trepar f25 paw', [round(x, 1) for x in pz], 'head', [round(x, 1) for x in (w @ tp('head').head)], 'foot', [round(x, 1) for x in (w @ tp('L_foot').head)])
     info['trepar'] = {'paw': [pz.x, pz.y, pz.z], 'hold': 13, 'down': 40, 'frames': 52}
 trepar()
