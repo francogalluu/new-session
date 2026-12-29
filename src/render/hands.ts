@@ -21,6 +21,7 @@ export type PoseName = 'pinza' | 'puño' | 'pizca' | 'palma';
 const FINGERS = ['finger4', 'finger3', 'finger2', 'finger1', 'finger5'] as const;
 /** How far each joint folds in a full fist, radians (knuckle, middle joint, last joint); the thumb folds less and crosses the palm. */
 const THX = typeof location !== 'undefined' && /thx=([-\d.]+)/.test(location.search) ? +RegExp.$1 : 4;
+const WRIST = typeof location !== 'undefined' && /wrist=([-\d.]+)/.test(location.search) ? +RegExp.$1 : 0.35;
 const FIST = [1.30, 1.55, 0.95], THUMB = [0.40, 0.55, 0.60];
 /** Per finger: how much of the fist each of its three joints makes. */
 type Shape = [number, number, number];
@@ -114,6 +115,8 @@ export class Hands {
     const palm = y.clone().negate(); this.rest = this.bones.map((f) => f.map((b) => b.quaternion.clone()));
     this.axes = this.bones.map((f, fi) => f.map((b, j) => { const d = (j < 2 ? f[j + 1]!.getWorldPosition(new THREE.Vector3()) : b.localToWorld(new THREE.Vector3(0, 1, 0))).sub(b.getWorldPosition(new THREE.Vector3())).normalize(); const n = fi === 4 ? palm.clone().add(x.clone().multiplyScalar(THX)).normalize() : palm; const w = d.clone().cross(n).normalize(); return w.applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()); }));
     this.now = this.bones.map(() => [0, 0, 0]);
+    // the scan's wrist is cocked back; a cook's wrist on the tongs is nearly straight, so the hand bends down on it a little
+    { const mc = bone('metacarpals'), ax = x.clone().applyQuaternion(mc.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize(); mc.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, WRIST)); mc.updateMatrixWorld(true); }
     const fit = new THREE.Group(); fit.matrixAutoUpdate = false; fit.matrix.makeBasis(x, y, z).transpose().premultiply(_m.makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-W.x, -W.y, -W.z)); fit.add(g.scene);
     // the forearm's own axis, from the scan: the middle of a slice by the wrist and of one near the cut. The sleeve follows it,
     // (tools/blender/mano3.py already drew the scan's short forearm out to mid forearm)
@@ -133,7 +136,7 @@ export class Hands {
     const sleeve = (z0: number, L: number, a: number, b: number, grow: number, seed: number, open: boolean) => { const g = sweep(circle(1, 56), Array.from({ length: 19 }, (_, i) => v(z0 + (i / 18) * L, 0.0015)), X, (u) => { const e = open ? Math.pow(Math.min(1, u * 9), 0.5) : 1; return [(a + grow * u) * (0.93 + 0.07 * e), (b + grow * 0.9 * u) * (0.93 + 0.07 * e)]; }), P = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), l = Math.hypot(x, y) || 1, d = (fbm3(x * 22, y * 22, z * 30, 3, seed) - 0.5) * 0.010 * Math.min(1, (z - z0) / 0.06) + (fbm3(x * 70, y * 70, z * 90, 2, seed + 1) - 0.5) * 0.003; P.setXYZ(i, x + (x / l) * d, y + (y / l) * d, z); } g.computeVertexNormals(); return g; };
     const p = positionGeometry, ang = tsl.atan(p.y, p.x).mul(0.041), chk = (x: N, w: number) => smoothstep(w, w + 0.03, tsl.abs(tsl.fract(x).sub(0.5))), a1 = chk(ang.mul(24), 0.22), a2 = chk(p.z.mul(24), 0.22), th = smoothstep(0.455, 0.475, tsl.abs(tsl.fract(ang.mul(24).add(0.25)).sub(0.5))).max(smoothstep(0.455, 0.475, tsl.abs(tsl.fract(p.z.mul(24).add(0.25)).sub(0.5)))), weave = sin(ang.mul(5200)).mul(sin(p.z.mul(5200))), fz = texture(t, vec2(ang, p.z).mul(30)).r;
     const cloth = mats.make({ color: mix(mix(vec3(0.030, 0.045, 0.085), vec3(0.20, 0.028, 0.026), a1.mul(0.5).add(a2.mul(0.5))), vec3(0.42, 0.38, 0.32), th.mul(0.55)).mul(weave.mul(0.10).add(1)).mul(mix(float(0.75), 1.2, fz)), rough: float(0.94), side: THREE.DoubleSide, normalW: normalWorld });
-    put(sleeve(0.090, 0.042, 0.0440, 0.0372, 0.0015, 21, true), cloth); put(sleeve(0.128, 0.30, 0.0448, 0.0385, 0.020, 33, false), cloth);   // the rolled cuff, then the sleeve
+    put(sleeve(0.090, 0.042, 0.0450, 0.0395, 0.0015, 21, true), cloth); put(sleeve(0.120, 0.30, 0.0455, 0.0405, 0.020, 33, false), cloth);   // the rolled cuff, then the sleeve
     this.root.add(this.arm); this.root.visible = false;
     if (typeof location !== 'undefined' && location.search.includes('marca')) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.006), new THREE.MeshBasicNodeMaterial({ color: 0x00ff00 })); b.position.set(0, 0, 0); (this as unknown as { marca: THREE.Object3D }).marca = b; this.hand.add(b); const c = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicNodeMaterial({ color: 0x0000ff })); c.position.set(0, 0.03, 0); this.hand.add(c); const d = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicNodeMaterial({ color: 0xff0000 })); d.position.set(-0.04, 0, -0.03); this.hand.add(d); }
   }

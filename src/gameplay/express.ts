@@ -42,7 +42,7 @@ type Trouble = 'pelota' | 'tincho' | 'pancho';
 /** Where Pancho stands to put his paws on the counter's far edge (his paws land 18 cm ahead of him), and what he eyes. */
 const DOG_X = 1.06, DOG_Z = -0.50, BOARD_FAR = new THREE.Vector3(1.02, 1.0, 0.0);
 /** Pancho's way in: down the open tiles past the right end of the counter, then behind it. */
-const DOG_ROUTE = [new THREE.Vector3(2.05, 0, -1.05), new THREE.Vector3(1.98, 0, -0.62)];
+const DOG_ROUTE = [new THREE.Vector3(1.95, 0, -1.30), new THREE.Vector3(1.88, 0, -0.62)];   // down the open tiles right of the counter, in sight
 interface Face { start: number; t: number }
 /** A roll for the choripán: toasted on the front of the grill, then waiting on the board for its chorizo. */
 interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori' | 'ido'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
