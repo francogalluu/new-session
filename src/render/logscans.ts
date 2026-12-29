@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
+import { asset } from './ligero';
 
 /**
  * Real firewood and real charcoal, from photo-scans (CC BY 4.0, authors in docs/ASSETS.md; made by tools/fuego_texturas.py).
  * `lenas`: six split logs unwrapped round their own axis, wood recoloured to quebracho and algarrobo. `carbon`: a seamless tile of alligatored char quilted from three burnt logs.
  */
 const load = (name: string, srgb: boolean): THREE.Texture => {
-  const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}models/fuego/${name}.webp`); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
+  const t = new THREE.TextureLoader().load(asset(`models/fuego/${name}.webp`)); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 };
 /** Colour maps: `logs` albedo, `logsN` slope xy + hollow; `char` tone, crack, shelter; `charN` slope xy. Metres covered by the char tile in `CHAR_TILE`. */
 export interface FireMaps { logs: THREE.Texture; logsN: THREE.Texture; char: THREE.Texture; charN: THREE.Texture }

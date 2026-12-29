@@ -17,6 +17,7 @@ import { Vfx } from '../vfx/vfx';
 import type { Snapshot } from '../shared/protocol';
 import type { Piece } from '../shared/cuts';
 import { VACIO } from '../shared/vacio';
+import { asset, light } from './ligero';
 const { uniform, positionWorldDirection, vec3 } = tsl;
 /** Azimuth (atan2(x, z)) of the sun in qwantani_patio_1k.hdr, measured from its brightest pixel. */
 const PHOTO_SUN_AZ = 1.052;
@@ -42,9 +43,9 @@ export class View {
     await p(0.05); v.noise = makeNoise(); await p(0.2);
     v.light = new EmberLight(); v.mats = new Materials(renderer, v.noise, v.light, o.quality === 'alta'); await p(0.35);
     v.environment(); await p(0.42);
-    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); await v.hands.load(import.meta.env.BASE_URL); v.scene.add(v.hands.root); await p(0.55);
+    v.yard = new Backyard(v.mats, v.time, o.quality === 'alta' ? 1 : o.quality === 'media' ? 0.7 : light.on ? 0.2 : 0.45, renderer); v.scene.add(v.yard.root); await v.yard.dress(); v.hands = new Hands(v.mats); await v.hands.load(import.meta.env.BASE_URL); v.scene.add(v.hands.root); await p(0.55);
     v.embers = new EmberBed(v.mats, v.time, o.quality === 'alta' ? 3 : 2); v.scene.add(v.embers.group);
-    v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k)).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); await wearAvatars(v.people); }
+    v.people = await People.create(v.mats, o.quality, (k) => p(0.55 + 0.13 * k), light.on ? [...light.cast, 'pancho'] : undefined).catch((e) => { console.error('people', e); return null; }); if (v.people) { v.scene.add(v.people.root); if (v.people.pancho) v.scene.add(v.people.pancho.root); await wearAvatars(v.people); }
     v.surroundings(); if (!new URLSearchParams(location.search).has('sinhdri')) await v.photoLight().catch((e) => console.warn('hdri', e));
     await loadMeatScans(); v.setPieces(o.pieces ?? [{ id: 0, spec: VACIO }]); await p(0.7);
     v.post = new Post(renderer, v.scene, v.camera, o.quality); v.vfx = new Vfx(v.mats, v.time, v.post.sceneViewZ, o.quality === 'alta' ? 34 : 22);
@@ -69,7 +70,7 @@ export class View {
    * sun sits where ours does, blended with the yard's own surroundings so walls and lawn still show in the iron and glass.
    */
   private async photoLight(): Promise<void> {
-    const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}env/qwantani_patio_1k.hdr`); hdr.mapping = THREE.EquirectangularReflectionMapping;
+    const hdr = await new HDRLoader().loadAsync(asset('env/qwantani_patio_1k.hdr')); hdr.mapping = THREE.EquirectangularReflectionMapping;
     // the photo is a clear midday sky; ours is late afternoon, so its light is warmed and its brightest sky held down before it is filtered
     const turn = Math.atan2(SUN_DIR.x, SUN_DIR.z) - PHOTO_SUN_AZ, d = positionWorldDirection, c = Math.cos(turn), sn = Math.sin(turn);
     const rd = vec3(d.x.mul(c).sub(d.z.mul(sn)), d.y, d.x.mul(sn).add(d.z.mul(c))), m = new THREE.MeshBasicNodeMaterial(); m.side = THREE.BackSide;
@@ -94,15 +95,18 @@ export class View {
     const b = this.renderer.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
     if (b.device) await b.device.queue.onSubmittedWorkDone(); else if (b.gl) { const gl = b.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
   }
+  /** Phones that cannot keep up: thinner smoke and a sun shadow that is redrawn every few frames (nothing big moves). */
+  private lean = 0; private tick = 0;
+  spare(lean: 0 | 1): void { this.lean = lean; this.post.smoke(lean ? 0.33 : 0.5); }
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** Pushes a fresh sim snapshot to the GPU-side state. */
   apply(s: Snapshot): void { this.post.haze.value = Math.min(1, (s.bed.massUnderGrill + 0.35 * s.bed.massTotal) / 3 + 0.5 * s.bed.flame); this.yard.setFire(s.fire); this.embers.update(s.embers, s.emberCount); const heat = s.flares.reduce((a, f) => a + f.s, 0); for (const m of s.meats) this.meats.get(m.id)?.update(m, heat); }
   private cast: readonly string[] | null = null;
   /** Who is at the table for this run. */
   only(cast: readonly string[]): void { this.cast = cast; this.people?.only(cast); }
-  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; this.yard.pile?.update(dt); this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5, Math.min(1, this.yard.hearths.reduce((m, h) => m + h.level * h.size, 0) * 0.5)), s.flares, t); /* burning logs light the corner too */ this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
+  render(dt: number, t: number, s: Snapshot): void { this.time.value = t; if (light.on) { const sh = this.sun.shadow; sh.autoUpdate = false; if (this.tick++ % (this.lean ? 4 : 2) === 0) sh.needsUpdate = true; } this.yard.pile?.update(dt); this.light.update(s.heat, Math.max(s.bed.flame, s.fire.small * 0.5, Math.min(1, this.yard.hearths.reduce((m, h) => m + h.level * h.size, 0) * 0.5)), s.flares, t); /* burning logs light the corner too */ this.vfx.rainAround(this.camera.position); this.vfx.update(dt, t, s); this.people?.update(dt, t, this.family); this.camera.updateMatrixWorld(); this.post.render(); }
 }
 
 /** Scanned avatars over the sculpted guests (docs/ASSETS.md); a guest whose file fails keeps the sculpted body. */
-export async function wearAvatars(pe: People): Promise<void> { await Promise.all(AVATARS.map((id) => pe.wear(id, `${import.meta.env.BASE_URL}models/people/${id}.glb`).catch((e) => console.error('avatar', id, e)))); }
+export async function wearAvatars(pe: People): Promise<void> { await Promise.all(AVATARS.filter((id) => !light.on || light.cast.includes(id)).map((id) => pe.wear(id, asset(`models/people/${id}.glb`)).catch((e) => console.error('avatar', id, e)))); }
 const AVATARS = ['vieja', 'viejo', 'ruben', 'abuela', 'tincho', 'caro', 'primo', 'suegro'] as const;

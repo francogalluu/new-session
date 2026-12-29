@@ -10,6 +10,8 @@ Everything else in the game is made in this repo (code, shaders, Blender scripts
 | `public/models/people/abuela.glb` | La abuela (head sculpted and painted to 84, bun and glasses modelled here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Professions/Medical_Female_01` (body), `Adults/Female_Adult_02` (head), skin detail from `Adults/Male_Adult_03` | MIT |
 | `public/models/people/tincho.glb` | El Tincho (T-shirt recoloured, hair and beard planted here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Adults/Male_Adult_16` (body), `Professions/Medical_Male_01` (head) | MIT |
 | `public/models/mano/mano.glb`, `mano_color.jpg`, `mano_normal.png` | The cook's right hand: four grips posed on its own finger bones, cut at the wrist, texture cropped to the hand (`tools/blender/mano.py`, `mano_tex.py`, grip fitted by `agarre.py`) | Microsoft Rocketbox, under `Assets/Avatars/`: `Adults/Male_Adult_14` (body and its `m012_body` textures) | MIT |
+| `public/models/mano3/mano.glb` | The cook's right hand and forearm: photographic skin with nails and veins, hair strands added and bound to its bones (`tools/blender/mano3.py`) | LibHand by Marin Saric, https://github.com/libhand/libhand | CC BY 3.0 |
+| `public/models/perro/pancho.glb` | Pancho, the shiba: its own sit, stand and shake clips; run and walk retargeted from the Khronos Fox, rear-up keyed here (`tools/blender/perro.py`, `tools/perro_merge.mjs`) | "Animated Dog, Shiba Inu" by quander, https://sketchfab.com/3d-models/9abfce885a834399b2c3ccaed51cd474 ; motion from the glTF Sample Models Fox (PixelMannen model, tomkranis rig and animation) | CC BY 4.0 |
 | `public/models/people/caro.glb` | La Caro (hair and clothes recoloured) | Microsoft Rocketbox, under `Assets/Avatars/`: `Adults/Female_Adult_08` | MIT |
 | `public/models/people/primo.glb` | El primo (reproportioned, striped T-shirt painted here, hair planted) | Microsoft Rocketbox, under `Assets/Avatars/`: `Children/Male_Child_02` (body), `Children/Male_Child_01` (head) | MIT |
 | `public/models/people/cacho.glb` | Don Cacho (white shirt and apron repainted, cap modelled here) | Microsoft Rocketbox, under `Assets/Avatars/`: `Professions/Medical_Male_05` (body), `Adults/Male_Adult_05` (head) | MIT |
@@ -101,3 +103,7 @@ In `public/models/props/tienda/`, prepared with `tools/blender/shop_props.py` (d
 | `escoba.glb` | broom | Poly Haven, plastic_broom (https://polyhaven.com/a/plastic_broom) | CC0 |
 | `reloj.glb` | wall clock | Poly Haven, wall_clock (https://polyhaven.com/a/wall_clock) | CC0 |
 | `termo.glb` | thermos | Poly Haven, plastic_thermos (https://polyhaven.com/a/plastic_thermos) | CC0 |
+
+## Small copies for phones
+
+`public/celu/` holds reduced copies (smaller textures, packed meshes) of files listed above: same sources, same licences. Made by `tools/celu_livianos.py`; run it again after changing an original.

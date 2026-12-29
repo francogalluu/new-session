@@ -41,6 +41,11 @@ const TOOLS: { id: Tool; name: string; how: string; now: string }[] = [
   { id: 'mano', name: 'Mano', how: 'Apretada arriba de la brasa, contás cuánto aguantás. Con un clic en la carne, la tocás. Ese es el termómetro.', now: 'Apretá arriba de la brasa y contás. Clic en la carne y la tocás.' },
   { id: 'cuchillo', name: 'Cuchillo', how: 'Un clic donde quieras el corte. Para el final, y después de que descanse.', now: 'Clic en la carne, donde quieras el corte.' },
 ];
+/** The express asado, told by the colours of its rings. */
+const EXPRESS_HOW: [cls: string, name: string, how: string][] = [
+  ['blanco', 'El anillo se llena', 'La pieza se está dorando. Esperá.'], ['amarillo', '¡Vuelta!', 'Amarillo: tocala y se da vuelta.'], ['verde', '¡Sacalo!', 'Verde: tocala y va a la tabla.'],
+  ['rojo', '¡Se quema!', 'Rojo: tocala ya, antes de que sea carbón.'], ['lio', 'Los líos', 'Pelota, Tincho o Pancho: tocá el cartel rojo antes de que lleguen.'], ['aguja', 'La aguja', 'Tocá en cualquier lado cuando pasa por el verde.'],
+];
 /** The rest of the keys, for the help screen. */
 const KEYS: [keys: string[], what: string][] = [
   [['F', 'Clic derecho'], 'Dar vuelta lo que apuntás'], [['G'], 'Dar vuelta todo, de a uno'], [['Rueda', 'W', 'S'], 'Subir o bajar la parrilla. Más abajo, más fuerte'], [['Rueda', 'R'], 'Girar la pieza que llevás en la pinza'],
@@ -120,6 +125,10 @@ export class Hud {
   }
   /** Came in through the door for phones (./celular): fingers only. */
   private get visitor(): boolean { return this.el.parentElement?.dataset.visita !== undefined; }
+  /** Came in to play the express asado with a finger, with the light load: nothing of the long game is there to choose. */
+  private get celu(): boolean { return this.el.parentElement?.dataset.celu !== undefined; }
+  /** The pause button of the express run. */
+  askPause(): void { if (this.screen === 'play' && !this.paused) this.togglePause(true); }
   /** Saved settings, so the game can apply them at start-up. */
   get settings(): Readonly<Settings> { return this._settings; }
 
@@ -175,6 +184,10 @@ export class Hud {
   private side(cls: string, ...kids: Node[]): void { this.stage.className = 'eh-stage eh-side ' + cls; this.stage.replaceChildren(h('div', 'eh-col', ...kids)); }
   private titleMenu(): void {
     this.menuBack = null;
+    if (this.celu) {
+      this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), h('nav', 'eh-menu', this.menuItem('Asado express', () => this.cb.onExpress()), this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())), this.menuItem('Volumen', () => this.settingsMenu(() => this.titleMenu()))));
+      this.focusFirst(); return;
+    }
     const nav = h('nav', 'eh-menu',
       this.menuItem('Jugar', () => this.cb.onPlay(false)),
       this.menuItem('Directo al fuego', () => this.cb.onPlay(true)),
@@ -210,7 +223,7 @@ export class Hud {
     this.cb.onSetting(k, v);
   }
   private settingsMenu(back: () => void): void {
-    this.menuBack = back;
+    this.menuBack = back; const celu = this.celu;
     const row = (label: string, ctl: Node, note?: El) => h('div', 'eh-row', h('div', 'eh-rowl', lettering(label, 14, label.length), h('i', 'eh-dots'), ctl), ...(note ? [note] : []));
     const choice = <K extends 'calidad' | 'dificultad'>(k: K, name: string, opts: [Settings[K], string][], after?: () => void): El => {
       const g = h('div', 'eh-opts'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', name);
@@ -230,6 +243,7 @@ export class Hud {
       return h('div', 'eh-rangew', i, out);
     };
     const note = h('p', 'eh-note', DIFF[this._settings.dificultad]);
+    if (celu) { this.side('eh-settings', h('h2', 'eh-h', lettering('Volumen', 17, 3)), h('div', 'eh-rows', row('Volumen', range('volumen', 'Volumen', 0, 1, 0.05, (v) => (v === 0 ? 'Nada' : String(Math.round(v * 100))))), h('p', 'eh-note', 'La imagen se ajusta sola a tu teléfono.')), h('nav', 'eh-menu', this.menuItem('Listo', back))); this.focusFirst(); return; }
     this.side('eh-settings', h('h2', 'eh-h', lettering('Ajustes', 17, 3)),
       h('div', 'eh-rows',
         row('Dificultad', choice('dificultad', 'Dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], () => { note.textContent = DIFF[this._settings.dificultad]; }), note),
@@ -241,6 +255,10 @@ export class Hud {
   }
   private helpMenu(back: () => void): void {
     this.menuBack = back;
+    if (this.celu) {
+      this.side('eh-help eh-dedo', h('h2', 'eh-h', lettering('Cómo se juega', 17, 3)), h('ul', 'eh-tools', ...EXPRESS_HOW.map(([k, name, how]) => h('li', '', h('i', 'eh-aro ' + k), h('div', '', h('b', '', lettering(name, 15, name.length)), h('span', '', how))))), h('nav', 'eh-menu', this.menuItem('Entendido', back)));
+      this.focusFirst(); return;
+    }
     const li = (key: string, ic: IconName, name: string, how: string) => h('li', '', h('kbd', '', key), icon(ic), h('div', '', h('b', '', lettering(name, 15, name.length)), h('span', '', how)));
     const keys = (title: string, l: typeof KEYS, cls = '') => h('section', 'eh-keys ' + cls, h('h3', '', lettering(title, 15, title.length)), h('dl', '', ...l.map(([k, what]) => h('div', '', h('dt', '', ...k.map((x) => h('kbd', '', x))), h('dd', '', what)))));
     this.side('eh-help', h('h2', 'eh-h', lettering('Cómo se juega', 17, 3)),

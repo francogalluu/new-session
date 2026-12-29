@@ -11,6 +11,9 @@
 .pu-go .eh-line { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--oxido); } .pu-go:active .eh-line { color: #bb3a24; } .pu-go > .eh-b { position: relative; }
 .pu .pu-note { margin-top: .5em; font-size: .98em; line-height: 1.38; opacity: .92; }
 .pu .pu-keys { display: none; margin-top: .8em; font-size: .98em; font-style: italic; color: #f3cd80; }
+.pu .pu-long { margin-top: 1.1em; font-size: .95em; line-height: 1.38; opacity: .82; }
+.eh.pu .pu-look { display: block; margin: 0 auto; font: inherit; color: var(--ocre); text-decoration: underline; text-underline-offset: .2em; padding: .7em .6em; min-height: 44px; }
+.eh.pu button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (min-width: 700px) and (min-height: 600px) { .pu .pu-keys { display: block; } }
 @media (orientation: landscape) {
   .eh.pu { font-size: clamp(12.5px, min(1.72vw, 3.75vh), 23px); }
