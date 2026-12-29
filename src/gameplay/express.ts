@@ -14,6 +14,7 @@ import { NAMES, type CharacterId } from './dialogue/types';
 import { ExpressHud, type Ring, type Tone } from '../ui/express';
 import { propPart } from '../render/props';
 import { Walker } from '../render/people/walker';
+import { asset, light } from '../render/ligero';
 
 /**
  * The express asado: three or four minutes in which there is always something for the hands. Short steps, each with its mark at once;
@@ -54,17 +55,17 @@ export class Express {
   private plan: { at: number; kind: Trouble }[] = []; private trouble: { kind: Trouble; t: number; c: Cut | null; out: boolean } | null = null;
   private ball: THREE.Mesh | null = null; private bp = new THREE.Vector3(); private bv = new THREE.Vector3(); private bhit = false;
   private gauge: Gauge | null = null; private choris: Cut[] = []; private breads = 9; private rolls: Bread[] = []; private toastAt = 50 + 0; private toasting = false; private wave: Cut[] = []; private waveT = 0; private waveAt = 60; private waveState: 'espera' | 'poner' | 'listo' = 'espera'; private line: { who: CharacterId; until: number } | null = null; private laugh = 0; private clapT = -1;
-  readonly guests: CharacterId[]; private walker: Walker | null = null; private wish: { who: CharacterId; kind: 'oregano' | 'mucho' | 'poco'; text: string } | null = null;
-  constructor(private h: Host, private seed: number, parent: HTMLElement, onAgain: () => void, onMenu: () => void) {
-    this.rng = new Rng(seed * 7 + 3); this.ui = new ExpressHud(parent, onAgain, onMenu);
-    const g = [...GUESTS].sort(() => this.rng.next() - 0.5); this.guests = g.slice(0, 3 + this.rng.int(2)); if (!this.guests.includes('tincho')) this.guests[0] = 'tincho';
+  private readonly finger: boolean; readonly guests: CharacterId[]; private walker: Walker | null = null; private wish: { who: CharacterId; kind: 'oregano' | 'mucho' | 'poco'; text: string } | null = null;
+  constructor(private h: Host, private seed: number, parent: HTMLElement, onAgain: () => void, onMenu: () => void, /** A finger on a phone: bigger controls, a pause button, and the hand steps back after each tap. */ onPause: (() => void) | null = null) {
+    this.finger = !!onPause; this.rng = new Rng(seed * 7 + 3); this.ui = new ExpressHud(parent, onAgain, onMenu, onPause);
+    const g = GUESTS.filter((id) => !light.on || light.cast.includes(id)).sort(() => this.rng.next() - 0.5); this.guests = g.slice(0, 3 + this.rng.int(2)); if (!this.guests.includes('tincho')) this.guests[0] = 'tincho';
     // trouble: three or four, shuffled, never the same twice in a row, spaced so there is a breath between them
     const pool: Trouble[] = (['pelota', 'tincho', 'pancho', 'pelota', 'tincho', 'pancho'] as Trouble[]).sort(() => this.rng.next() - 0.5).slice(0, 5 + this.rng.int(2));
     for (let i = 1; i < pool.length; i++) if (pool[i] === pool[i - 1]) [pool[i], pool[(i + 1) % pool.length]] = [pool[(i + 1) % pool.length]!, pool[i]!];
     let at = 14 + this.rng.range(0, 6); for (const k of pool) { this.plan.push({ at, kind: k }); at += 21 + this.rng.range(0, 9); }
     { const W: { kind: 'oregano' | 'mucho' | 'poco'; text: string }[] = [{ kind: 'mucho', text: 'El mío, que chorree chimichurri.' }, { kind: 'poco', text: 'A mí poquito chimi, que después repito.' }, { kind: 'oregano', text: 'La provoleta con mucho orégano, como la hacía tu abuelo.' }];
       const can = W.filter((w) => w.kind !== 'oregano' || this.h.cuts.some((c) => c.kind === 'provoleta')), w = can[this.rng.int(can.length)]!, who = this.guests.filter((g) => g !== 'tincho')[this.rng.int(this.guests.length - 1)] ?? this.guests[0]!; this.wish = { who, ...w }; }
-    h.v.people?.only(this.guests); void Walker.create(`${import.meta.env.BASE_URL}models/people/tincho.glb`, 1.80, 'tincho', seed).then((w) => { this.walker = w; h.v.scene.add(w.root); }).catch((e: unknown) => console.warn('tincho a pie', e));
+    h.v.people?.only(this.guests); void Walker.create(asset('models/people/tincho.glb'), 1.80, 'tincho', seed).then((w) => { this.walker = w; h.v.scene.add(w.root); }).catch((e: unknown) => console.warn('tincho a pie', e));
     this.breads = this.h.cuts.filter((c) => c.kind === 'chorizo').length; this.wave = this.h.cuts.slice(-SECOND); this.waveAt = 50 + this.rng.range(0, 12); this.toastAt = this.waveAt + 22 + this.rng.range(0, 14); this.ui.points(0);
   }
   dispose(): void { if (this.walker) { this.walker.root.removeFromParent(); this.h.v.people?.away('tincho', false); } this.ui.dispose(); if (this.ball) this.ball.visible = false; for (const b of this.rolls) b.o.removeFromParent(); }
@@ -79,21 +80,27 @@ export class Express {
   private say(who: CharacterId, text: string): void { if (!this.guests.includes(who) && who !== 'pancho') who = this.guests[0]!; this.ui.line(NAMES[who], text); this.line = { who, until: this.T + 1.6 + text.length * 0.05 }; }
   /** Screen position (0..1) of a world point; null behind the camera. */
   private project(x: number, y: number, z: number): [number, number] | null { const p = _v.set(x, y, z).project(this.h.v.camera); return p.z > 1 ? null : [(p.x + 1) / 2, (1 - p.y) / 2]; }
-  private at(c: Cut): [number, number] | null { return this.project(c.sx.x, this.h.floorOf(c) + c.spec.thickness + 0.02, c.sz.x); }
+  private at(c: Cut): [number, number] | null {
+    // chorizos side by side on the board are closer than a fingertip: on a phone their rings stand alternately towards one end and the other
+    let dz = 0; if (this.finger && this.beat === 'chori' && c.kind === 'chorizo') { const row = this.h.cuts.filter((q) => q.kind === 'chorizo' && q.pose.place === 'tabla').sort((a, b) => a.pose.x - b.pose.x), i = row.indexOf(c); if (i >= 0) dz = i % 2 ? 0.045 : -0.045; }
+    return this.project(c.sx.x, this.h.floorOf(c) + c.spec.thickness * 0.6, c.sz.x + dz);
+  }
   /** The piece nearest the tap, if it is close enough on screen. Generous, for fingers. */
   private near(x: number, y: number, ok: (c: Cut) => boolean, r = 0.085): Cut | null {
+    r = Math.max(r, 46 / Math.max(1, innerHeight));   // never less than a fingertip
     const asp = innerWidth / Math.max(1, innerHeight); let best: Cut | null = null, bd = r;
     for (const c of this.h.cuts) { if (!ok(c)) continue; const p = this.at(c); if (!p) continue; const d = Math.hypot((p[0] - x) * asp, p[1] - y); if (d < bd) { bd = d; best = c; } }
     return best;
   }
   // ------------------------------------------------------------------ input
   tap(x: number, y: number): void {
+    if (this.finger && this.beat !== 'avivar') { this.restAt = this.T + 0.45; }
     if (this.beat === 'avivar') return this.fan(x, y);
     if (this.gauge) return this.stopGauge();
     if (this.trouble && this.answer(x, y)) return;
     if (this.beat === 'poner' || (this.beat === 'cocinar' && this.waveState === 'poner')) { const c = this.near(x, y, (q) => q.pose.place === 'tabla' && !this.done.has(q) && (this.beat === 'cocinar' || !this.wave.includes(q))); if (c) this.place(c); return; }
     if (this.beat === 'cocinar') {
-      const asp = innerWidth / Math.max(1, innerHeight); let rb: Bread | null = null, rd = 0.08; for (const b of this.rolls) { if (b.at !== 'parrilla') continue; const p = this.rollAt(b); if (!p) continue; const d = Math.hypot((p[0] - x) * asp, p[1] - y); if (d < rd) { rd = d; rb = b; } }
+      const asp = innerWidth / Math.max(1, innerHeight); let rb: Bread | null = null, rd = Math.max(0.08, 46 / Math.max(1, innerHeight)); for (const b of this.rolls) { if (b.at !== 'parrilla') continue; const p = this.rollAt(b); if (!p) continue; const d = Math.hypot((p[0] - x) * asp, p[1] - y); if (d < rd) { rd = d; rb = b; } }
       const c = this.near(x, y, (q) => q.pose.place === 'parrilla' && q.flipT < 0); const pc = c ? this.at(c) : null, dc = pc ? Math.hypot((pc[0] - x) * asp, pc[1] - y) : 9;
       if (rb && rd < dc) return this.takeRoll(rb, this.rollAt(rb) ?? [x, y]); if (c) this.handle(c); return;
     }
@@ -109,10 +116,11 @@ export class Express {
     // over the fire first: the coals lie under the left and the middle, the right end is cooler
     const n = this.h.cuts.filter((q) => q.pose.place === 'parrilla').length, o = this.h.others(c, 'parrilla');
     let s: { x: number; z: number; yaw: number } | null = null; const room = (x: number) => o.every((q) => Math.abs(q.pose.x - x) > 0.075 || Math.abs(q.pose.z) > 0.2);
-    for (const x of [-0.33, -0.23, -0.13, -0.03, 0.07, 0.17, 0.27, 0.37]) { if (!room(x)) continue; s = freeSpot(c, x, 0.0, Math.PI / 2, o, ON_GRILL, 0.03); if (s) break; }
+    const from = this.at(c) ?? undefined, two = this.finger && innerHeight > innerWidth;   // upright phone: two staggered rows, so each piece has room for a fingertip
+    for (const [i, x] of [-0.33, -0.23, -0.13, -0.03, 0.07, 0.17, 0.27, 0.37].entries()) { if (!room(x)) continue; s = freeSpot(c, x, two ? (i % 2 ? 0.055 : -0.085) : 0.0, Math.PI / 2, o, ON_GRILL, 0.03); if (s) break; }
     s ??= freeSpot(c, 0, 0.0, Math.PI / 2, o, ON_GRILL, 0.45); if (!s) return;
     Object.assign(c.pose, s, { place: 'parrilla' }); c.base = 0; c.lift.v = 1.6; this.h.send(c, 'parrilla'); this.h.restack(); this.faces.set(c, { start: 0, t: 0 });
-    const quick = this.beat === 'cocinar' ? this.waveT < 2.5 + (SECOND - this.wave.filter((q) => q.pose.place === 'tabla').length) * 1.2 : this.t < 1.4 + n * 1.3; this.score('A la parrilla', quick ? 40 : 25, 40, quick ? '¡Adentro!' : 'Adentro', quick ? 'ok' : 'meh'); this.audio?.play('apoyar', 0, 1.05, 0, 0.9);
+    const quick = this.beat === 'cocinar' ? this.waveT < 2.5 + (SECOND - this.wave.filter((q) => q.pose.place === 'tabla').length) * 1.2 : this.t < 1.4 + n * 1.3; this.score('A la parrilla', quick ? 40 : 25, 40, quick ? '¡Adentro!' : 'Adentro', quick ? 'ok' : 'meh', from); this.audio?.play('apoyar', 0, 1.05, 0, 0.9);
   }
   /** A tap on a piece on the grill: turn it, take it off, or slide it out of a flare. */
   private handle(c: Cut): void {
@@ -133,7 +141,7 @@ export class Express {
   private isDone(c: Cut): boolean { return isReady(c.kind, c.stats) && (c.kind === 'provoleta' || Math.min(...c.stats.brown) > 0.42); }
   private takeOff(c: Cut, p: [number, number]): void {
     const j = judge(c.kind, c.stats, c.peak), late = this.T - (this.ready.get(c) ?? this.T), pts = Math.round(j.score * 10 * (late < 6 ? 1 : clamp(1 - (late - 6) / 20, 0.5, 1)));
-    const s = freeSpot(c, BOARD.x, BOARD.z, c.pose.yaw, this.h.others(c, 'tabla'), ON_BOARD, 0.4, 0.05) ?? { x: BOARD.x + this.rng.range(-0.1, 0.1), z: BOARD.z, yaw: c.pose.yaw };
+    const row = this.finger ? [-0.15, -0.05, 0.05, 0.15][this.done.size % 4]! : 0, s = freeSpot(c, BOARD.x + row, BOARD.z, c.pose.yaw, this.h.others(c, 'tabla'), ON_BOARD, 0.4, 0.05) ?? { x: BOARD.x + this.rng.range(-0.1, 0.1), z: BOARD.z, yaw: c.pose.yaw };
     Object.assign(c.pose, s, { place: 'tabla' }); c.cooked = true; c.lift.v = 1.4; this.h.send(c, 'tabla'); this.h.restack(); this.done.add(c);
     const tone: Tone = j.score >= 8.5 ? 'top' : j.score >= 6.5 ? 'ok' : j.score >= 4 ? 'meh' : 'bad';
     this.score('El punto', pts, 100, tone === 'top' ? '¡A punto!' : tone === 'ok' ? 'Rico' : tone === 'meh' ? 'Zafa' : '¡Uy!', tone, p); this.audio?.play('apoyar', 1, 1, 0, 0.5);
@@ -144,7 +152,7 @@ export class Express {
   private async toast(): Promise<void> {
     this.toasting = true; const src = await propPart('pan.glb', 'pan'); if (!src) return; const n = Math.min(3, this.breads), y = FIREBOX.floorY + this.h.grillH() + 0.024;
     for (let i = 0; i < n; i++) {
-      const o = src.clone(true), mats: THREE.MeshStandardMaterial[] = [], base: THREE.Color[] = []; o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mt; mats.push(mt); base.push(mt.color.clone()); m.castShadow = true; });
+      const o = new THREE.Group(); o.add(src.clone(true)); /* the scan keeps its own scale (its vertices are packed): only the wrapper is resized */ const mats: THREE.MeshStandardMaterial[] = [], base: THREE.Color[] = []; o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mt; mats.push(mt); base.push(mt.color.clone()); m.castShadow = true; });
       o.scale.setScalar(0.78); const x = -0.22 + i * 0.24, z = 0.225; o.position.set(x, y + 0.25, z); o.rotation.set(0, 0.08 * (i - 1), 0); this.h.v.scene.add(o);
       this.rolls.push({ o, mats, base, t: -0.4 * i, at: 'parrilla', x, z, tx: x, tz: z, y, id: 900 + i, burnt: 0 });
     }
@@ -185,6 +193,8 @@ export class Express {
     else { c.view.group.visible = false; this.h.lose(c); }
     this.audio?.play('cuchillo', BOARD.x, BOARD.y, 0, 0.8); this.startGauge(c, 'chimi');
   }
+  /** When the hand goes back to the corner, so it does not cover the meat on a small screen. */
+  private restAt = Infinity;
   private chori: { c: Cut; b: Bread; t: number } | null = null;
   // ------------------------------------------------------------------ trouble
   private begin(k: Trouble): void {
@@ -224,8 +234,8 @@ export class Express {
     if (T.kind === 'tincho') { if (this.walker?.root.visible) { const p = this.walker.head(_h); return this.project(p.x, p.y - 0.35, p.z) ?? [1.02, 0.45]; } return [1.02, 0.45]; } return [-0.02, 0.75];
   }
   private answer(x: number, y: number): boolean {
-    const T = this.trouble!; if (T.out) return false; const [ax, ay] = this.troubleAt(), cx = clamp(ax, 0.07, 0.93), cy = clamp(ay, 0.12, 0.88), asp = innerWidth / Math.max(1, innerHeight);
-    if (Math.hypot((cx - x) * asp, cy - y) > (T.kind === 'pelota' ? 0.11 : 0.14)) return false;
+    const T = this.trouble!; if (T.out) return false; const [ax, ay] = this.troubleAt(), [cx, cy] = this.ui.warnSpot(ax, ay), asp = innerWidth / Math.max(1, innerHeight);
+    if (Math.hypot((cx - x) * asp, cy - y) > Math.max(T.kind === 'pelota' ? 0.11 : 0.14, 48 / Math.max(1, innerHeight)) && !this.ui.onWarn(x, y)) return false;
     const fast = T.t < (T.kind === 'pelota' ? 0.9 : 1.6); T.out = true;
     if (T.kind === 'pelota') { this.bv.set(-this.bv.x * 0.6, 3.2, -2.4); this.score('Los líos', fast ? 100 : 70, 100, '¡Atajada!', fast ? 'top' : 'ok', [cx, cy]); this.say('primo', this.pick(['¡Qué atajada!', 'Uy, perdón. ¡Pero qué reflejos!'])); this.audio?.play('apoyar', this.bp.x, this.bp.y, this.bp.z, 0.7); }
     if (T.kind === 'tincho') { this.score('Los líos', fast ? 100 : 70, 100, '¡Fuera, Tincho!', fast ? 'top' : 'ok', [cx, cy]); this.say('tincho', this.pick(['Bueno, bueno. Era un chiste.', 'Me voy, pero me llevo el olor.', 'Qué carácter, che.'])); this.laugh = 1; this.walkOut(); }
@@ -278,6 +288,7 @@ export class Express {
         break; }
       case 'fin': if (this.t > 0.6 && this.t - dt <= 0.6) this.finish(); break;
     }
+    if (this.T > this.restAt) { this.restAt = Infinity; this.h.aim(0.75, 0.95); }
     this.troubleFrame(dt); this.walker?.update(dt);
     this.rings();
   }
@@ -321,7 +332,7 @@ export class Express {
     if (this.beat === 'cocinar' && this.waveState === 'poner') for (const c of this.wave) if (this.h.cuts.includes(c) && c.pose.place === 'tabla') { const p = this.at(c); if (p) list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'ya', label: '' }); }
     if (this.beat === 'cocinar' && this.waveState !== 'poner') for (const b of this.rolls) { if (b.at !== 'parrilla' || b.t < 0) continue; const p = this.rollAt(b); if (!p) continue; const k = b.t / TOAST; list.push({ id: b.id, x: p[0], y: p[1], fill: clamp(k), state: k > 1.25 ? 'quema' : k >= 0.8 ? 'listo' : 'cook', label: k > 1.25 ? '¡Se quema!' : k >= 0.8 ? '¡Ya!' : '' }); }
     if (this.beat === 'chori' && !this.gauge) for (const c of this.h.cuts) if (c.kind === 'chorizo' && c.pose.place === 'tabla' && !this.choris.includes(c)) { const p = this.at(c); if (p) list.push({ id: c.id, x: p[0], y: p[1], fill: 1, state: 'listo', label: '' }); }
-    this.ui.setRings(list);
+    this.ui.setRings(list.filter((r) => r.x > 0.02 && r.x < 0.98 && r.y > 0.02 && r.y < 0.98));
   }
   private finish(): void {
     const pct = this.total / Math.max(1, Object.values(this.max).reduce((a, b) => a + b, 0)), stars = pct > 0.78 ? 3 : pct > 0.55 ? 2 : pct > 0.3 ? 1 : 0;
@@ -336,7 +347,7 @@ export class Express {
   /** Screen spots of what can be tapped now (0..1), for the bot. */
   targets(): { kind: string; x: number; y: number; id?: number }[] {
     const out: { kind: string; x: number; y: number; id?: number }[] = [];
-    if (this.trouble && !this.trouble.out) { const [x, y] = this.troubleAt(); out.push({ kind: 'lio', x: clamp(x, 0.07, 0.93), y: clamp(y, 0.12, 0.88) }); }
+    if (this.trouble && !this.trouble.out) { const [x, y] = this.ui.warnSpot(...this.troubleAt()); out.push({ kind: 'lio', x, y }); }
     for (const c of this.h.cuts) { const p = this.at(c); if (p) out.push({ kind: `${c.kind}:${c.pose.place}`, x: p[0], y: p[1], id: c.id }); }
     return out;
   }

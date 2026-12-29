@@ -307,3 +307,24 @@
 
 /* express run: its own overlay takes over */
 .eh.eh-express .eh-game, .eh.eh-express .eh-subs { display: none !important; }
+/* ---- the express asado on a phone: title, pause, volume and help with room for a finger */
+[data-celu] .eh { font-size: clamp(14px, min(3.9vw, 2.2vh), 26px); -webkit-touch-callout: none; }
+[data-celu] .eh .eh-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+[data-celu] .eh-side, [data-celu] .eh-title.eh-side { background: linear-gradient(180deg, rgba(18, 8, 3, .72), rgba(18, 8, 3, .5)); box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+[data-celu] .eh-col, [data-celu] .eh-title .eh-col { left: 50%; translate: -50% 0; width: min(30em, 90%); align-items: center; text-align: center; }
+[data-celu] .eh-menu { align-items: center; margin-left: 0; gap: .35em; } [data-celu] .eh-item { min-height: 56px; padding: .3em .8em .25em; }
+[data-celu] .eh-item .eh-line { top: .16em; }
+[data-celu] .eh-help.eh-side { background: rgba(18, 8, 3, .86); }
+[data-celu] .eh-dedo .eh-tools { display: grid; grid-template-columns: 1fr; gap: .75em; margin: .8em 0; padding: 0; text-align: left; width: 100%; }
+[data-celu] .eh-dedo .eh-tools li { display: grid; grid-template-columns: 2.8em 1fr; gap: .8em; align-items: center; margin: 0; } [data-celu] .eh-dedo li span { display: inline; } [data-celu] .eh-dedo li div > span:last-child { display: block; line-height: 1.3; }
+.eh-aro { display: block; width: 2.3em; height: 2.3em; border-radius: 50%; border: .34em solid rgba(248, 237, 211, .95); box-sizing: border-box; justify-self: center; } .eh-aro.blanco { border-right-color: rgba(248, 237, 211, .25); border-bottom-color: rgba(248, 237, 211, .25); } .eh-aro.amarillo { border-color: #ffd34d; } .eh-aro.verde { border-color: #9bd36a; } .eh-aro.rojo { border-color: #e0563a; }
+.eh-aro.lio { border: 0; border-radius: 1em; background: #e0563a; width: 2.8em; height: 1.4em; } .eh-aro.aguja { border: 0; border-radius: 1em; width: 2.8em; height: .9em; background: linear-gradient(90deg, #3a221a 45%, #9bd36a 45% 72%, #3a221a 72%); position: relative; } .eh-aro.aguja::after { content: ''; position: absolute; left: 56%; top: -.25em; bottom: -.25em; width: .22em; background: #fff; border-radius: .1em; }
+@media (orientation: landscape) {
+  [data-celu] .eh { font-size: clamp(12.5px, min(1.9vw, 4vh), 24px); }
+  [data-celu] .eh-dedo .eh-col { width: min(56em, 92%); } [data-celu] .eh-dedo .eh-tools { grid-template-columns: 1fr 1fr; }
+  [data-celu] .eh-title .eh-sign { max-height: 42vh; }
+}
+@media (orientation: landscape) and (max-height: 430px) {   /* a phone lying down: the five lines of the pause fit whole, each still a finger tall */
+  [data-celu] .eh-paused .eh-motto { display: none; } [data-celu] .eh-paused .eh-h { margin-bottom: 0; }
+  [data-celu] .eh-paused .eh-menu { gap: 0; margin-top: .3em; } [data-celu] .eh-paused .eh-item { min-height: 48px; }
+}

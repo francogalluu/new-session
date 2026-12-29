@@ -101,3 +101,7 @@ In `public/models/props/tienda/`, prepared with `tools/blender/shop_props.py` (d
 | `escoba.glb` | broom | Poly Haven, plastic_broom (https://polyhaven.com/a/plastic_broom) | CC0 |
 | `reloj.glb` | wall clock | Poly Haven, wall_clock (https://polyhaven.com/a/wall_clock) | CC0 |
 | `termo.glb` | thermos | Poly Haven, plastic_thermos (https://polyhaven.com/a/plastic_thermos) | CC0 |
+
+## Small copies for phones
+
+`public/celu/` holds reduced copies (smaller textures, packed meshes) of files listed above: same sources, same licences. Made by `tools/celu_livianos.py`; run it again after changing an original.
