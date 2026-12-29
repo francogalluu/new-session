@@ -23,7 +23,7 @@ export const SHOTS: Record<ViewName | 'titulo' | 'corte' | 'brasero' | 'veredict
   // express, sending the meat over: the board and the grill's middle in one view, so the tongs carry each piece without the head turning
   poner: { p: [0.42, 1.56, 0.80], t: [0.42, 0.96, 0.0], fov: 60, bokeh: 0.8 },
   // over the counter's far edge toward the yard, where Pancho comes from
-  perro: { p: [1.26, 1.62, 0.34], t: [1.52, 0.42, -0.98], fov: 54, bokeh: 0.8 },   // the counter's far edge and the open tiles to its right, where Pancho runs
+  perro: { p: [1.36, 1.70, 0.42], t: [1.62, 0.40, -0.98], fov: 56, bokeh: 0.8 },   // the counter's far edge and the open tiles to its right, where Pancho runs
   /** Debug and capture only: asador.look(p, t, fov) puts the camera anywhere. */
   libre: { p: [2.42, 1.50, -1.12], t: [3.30, 0.90, -2.50], fov: 40, bokeh: 0.6 },
 };
@@ -46,6 +46,8 @@ export class CameraRig {
   tall = false; private get station(): Shot { return (this.tall ? tallShot(this.shot, this.cam.aspect) : null) ?? SHOTS[this.shot]; }
   private p = new THREE.Vector3(); private t = new THREE.Vector3(); private vp = new THREE.Vector3(); private vt = new THREE.Vector3(); private fov = 42; private vf = 0;
   private lx = 0; private ly = 0; shot: keyof typeof SHOTS = 'titulo'; bokeh = 2; focus = 1; sens = 1; shake = 0; private kv = 0; private ky = 0; private step = 0; private roll = 0; /** No shake, sway, dips or roll: captures, and people whose system asks for less motion. */ still = calm();
+  /** The head is swinging from one place to another. */
+  get turning(): boolean { return this.vp.length() + this.vt.length() > 0.45; }
   constructor(private cam: THREE.PerspectiveCamera) { this.snap(); }
   snap(): void { const s = this.station; this.p.set(...s.p); this.t.set(...s.t); this.fov = s.fov; this.bokeh = s.bokeh; this.vp.set(0, 0, 0); this.vt.set(0, 0, 0); this.vf = 0; }
   /** Guided walk: `path` = [x, y, z, how far the eyes have turned toward the table 0..1]. */

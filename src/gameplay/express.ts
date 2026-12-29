@@ -26,7 +26,7 @@ export interface Host {
   v: View; rig: CameraRig; sim: SimClient; audio: () => AudioEngine | null; cuts: Cut[];
   setView(w: 'parrilla' | 'brasas' | 'tabla'): void; setTool(t: 'pinza' | 'abanico' | 'sal' | 'cuchillo'): void; setSpeed(x: 1 | 2): void; crank(dh: number): void;
   send(c: Cut, place: 'parrilla' | 'tabla' | 'aire'): void; turn(c: Cut): void; lose(c: Cut): void; others(c: Cut, place: 'parrilla' | 'tabla'): Cut[]; restack(): void;
-  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; carry(c: Cut, to: { x: number; z: number; yaw: number }, done: () => void): void; fanStroke(): void; applause(): void; drink(): void; shot(k: 'parrilla' | 'tabla' | 'brasas' | 'vistazo' | 'perro' | 'poner'): void;
+  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; carry(c: Cut, to: { x: number; z: number; yaw: number }, done: () => void): void; dip(): void; fanStroke(): void; applause(): void; drink(): void; shot(k: 'parrilla' | 'tabla' | 'brasas' | 'vistazo' | 'perro' | 'poner'): void;
   /** The family's state for this frame: who talks, how they feel. */
   family(speaking: CharacterId | null, clap: number, laugh: number): void;
 }
@@ -174,7 +174,7 @@ export class Express {
   }
   private takeRoll(b: Bread, at: [number, number]): void {
     const k = b.t / TOAST, inW = k >= 0.8 && k <= 1.2, close = k >= 0.6 && k <= 1.3, burnt = k > 1.35, pts = inW ? 100 : close ? 60 : burnt ? 10 : 25, tone: Tone = inW ? 'top' : close ? 'ok' : 'bad';
-    this.score('Choripanes', pts, 100, inW ? '¡Crocante!' : close ? 'Tostadito' : burnt ? '¡Carbón!' : 'Pan blando', tone, at);
+    this.h.dip(); this.score('Choripanes', pts, 100, inW ? '¡Crocante!' : close ? 'Tostadito' : burnt ? '¡Carbón!' : 'Pan blando', tone, at);
     const i = this.rolls.filter((q) => q.at === 'tabla').length; b.at = 'tabla'; b.tx = BOARD.x - 0.15 + i * 0.07; b.tz = BOARD.z + 0.10; b.y = BOARD.y + 0.022; b.o.rotation.y = Math.PI / 2 + 0.1 * i; this.audio?.play('apoyar', 1, 1, 0, 0.4);
   }
   private rollAt(b: Bread): [number, number] | null { return this.project(b.o.position.x, b.o.position.y + 0.03, b.o.position.z); }
@@ -182,6 +182,7 @@ export class Express {
   /** The choripán whose chimichurri was asked for: the first one. */
   private get wished(): boolean { const w = this.wish; return !!w && (w.kind === 'oregano' ? this.gauge?.kind === 'oregano' : this.gauge?.kind === 'chimi' && this.choris.length === 1); }
   private startGauge(c: Cut | null, kind: Gauge['kind']): void {
+    if (kind === 'chimi' && this.chori) { const p = this.at(this.chori.c); if (p) this.h.aim(p[0], p[1] - 0.05); }   // the tongs wait over the open bread for the chimichurri
     this.gauge = { v: 0, dir: 1, speed: kind === 'chimi' ? 1.5 + this.choris.length * 0.25 : 1.2, zone: kind === 'chimi' ? [0.62, 0.8] : [0.4, 0.6], on: c, kind, t: 0 }; const w = this.wish;
     if (this.wished && w) { this.gauge.zone = w.kind === 'mucho' ? [0.8, 0.96] : w.kind === 'poco' ? [0.16, 0.32] : [0.7, 0.88]; this.ui.say(kind === 'chimi' ? (w.kind === 'mucho' ? '¡Mucho chimi!' : '¡Poquito chimi!') : '¡Mucho orégano!', `Es para ${NAMES[w.who]}`); return; }
     this.ui.say(kind === 'chimi' ? '¡Chimichurri!' : '¡Orégano!', 'Tocá cuando esté en el verde');
@@ -234,13 +235,13 @@ export class Express {
   private dogOut(caught: boolean): void {
     const D = this.h.v.people?.pancho, home = this.h.v.people?.home; if (!D || !home) return; const T = this.trouble;
     const go = () => D.go([new THREE.Vector3(this.dogX + 0.25, 0, DOG_Z - 0.02), ...[...DOG_ROUTE].reverse(), home.p], 'correr', () => { D.sit(home.p, home.yaw); D.carry(null); });
-    if (D.up) { D.down(); this.after(go, 0.55); } else go(); void caught;
+    if (D.up) { D.down(); this.after(go, 0.75); } else go(); void caught;
     this.after(() => { if (this.trouble === T || !this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.backShot()); if (this.trouble === T) this.trouble = null; }, 1.4);
   }
   /** What hangs from his mouth on the way out: a copy of the piece, or a bread roll. */
   private loot(c: Cut | null): THREE.Object3D {
     // a stand-in, not a copy of the piece (the piece's own meshes are placed for the grill, not for a mouth)
-    if (c) { const k = c.kind, flat = k === 'provoleta', g = flat ? new THREE.CylinderGeometry(0.045, 0.045, 0.018, 20).rotateX(Math.PI / 2) : new THREE.CapsuleGeometry(k === 'morcilla' ? 0.024 : 0.021, 0.12, 4, 10).rotateZ(Math.PI / 2);
+    if (c) { const k = c.kind, flat = k === 'provoleta', g = flat ? new THREE.CylinderGeometry(0.045, 0.045, 0.018, 20).rotateX(Math.PI / 2) : new THREE.CapsuleGeometry(k === 'morcilla' ? 0.028 : 0.025, 0.13, 4, 10).rotateZ(Math.PI / 2);
       return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: flat ? 0xc98a3a : k === 'morcilla' ? 0x2a1210 : 0x9a3a1c, roughness: 0.45 })); }
     const b = this.rolls.find((q) => q.at === 'tabla'); if (b) { b.o.visible = false; b.at = 'ido'; const o = b.o.clone(); o.visible = true; return o; } return new THREE.Group();
   }

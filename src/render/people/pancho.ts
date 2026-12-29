@@ -44,7 +44,7 @@ export class Pancho {
     return new Pancho(g.scene, g.animations, info, mats);
   }
   private play(c: Clip, fade = 0.25): void {
-    if (this.now === c) return; const a = this.acts.get(c); if (!a) return; const o = this.now ? this.acts.get(this.now) : null; a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.play(); if (o) a.crossFadeFrom(o, fade, false); this.now = c;
+    if (this.now === c) return; const a = this.acts.get(c); if (!a) return; const o = this.now ? this.acts.get(this.now) : null; a.reset(); a.timeScale = 1; a.enabled = true; a.setEffectiveWeight(1); a.play(); if (o) a.crossFadeFrom(o, fade, false); this.now = c;
   }
   /** Sits here facing `yaw` (radians about y, 0 faces +z). */
   sit(p: THREE.Vector3, yaw: number): void { this.pos.copy(p); this.yaw = yaw; this.path = []; this.onArrive = null; this.root.visible = true; this.play('sentado', 0.5); }
@@ -54,7 +54,7 @@ export class Pancho {
   /** Up on his hind legs with his front paws on the counter's edge, then down again by himself. */
   jump(): void { this.path = []; this.hold = true; this.play('trepar', 0.15); }
   /** Down from the counter (then stands). */
-  down(): void { this.hold = false; const a = this.acts.get('trepar'); if (a && this.now === 'trepar') a.paused = false; }
+  down(): void { this.hold = false; const a = this.acts.get('trepar'); if (a && this.now === 'trepar') { a.paused = false; a.timeScale = 0.55; } }   // slowly enough to read: about half a second down
   get up(): boolean { return this.now === 'trepar'; }
   private hold = false; private holdAt = 1.6;
   /** A lunge at the board and a snap of the jaws. */
@@ -63,7 +63,7 @@ export class Pancho {
   /** Turns his head toward a point of the world (null: looks where he faces). */
   watch(p: THREE.Vector3 | null): void { if (p) { this.look.copy(p); this.lookK = 1; } else this.lookK = 0; }
   /** Something held in his mouth (null drops it). */
-  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a).clone(); o.position.copy(this.jawB.worldToLocal(this.jawB.getWorldPosition(_b).add(_c.set(Math.sin(this.yaw) * 0.12, -0.02, Math.cos(this.yaw) * 0.12)))); const keep = o.scale.clone(); o.scale.set(keep.x / ws.x, keep.y / ws.y, keep.z / ws.z); o.quaternion.copy(this.jawB.getWorldQuaternion(_q1).invert().multiply(_q2.setFromAxisAngle(_y, this.yaw))); } }   // held across the mouth, at its own size
+  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a).clone(); o.position.copy(this.jawB.worldToLocal(this.jawB.getWorldPosition(_b).add(_c.set(Math.sin(this.yaw) * 0.15, -0.015, Math.cos(this.yaw) * 0.15)))); const keep = o.scale.clone(); o.scale.set(keep.x / ws.x, keep.y / ws.y, keep.z / ws.z); o.quaternion.copy(this.jawB.getWorldQuaternion(_q1).invert().multiply(_q2.setFromAxisAngle(_y, this.yaw))); } }   // held across the mouth, at its own size
   get jaw(): THREE.Bone | null { return this.jawB; }
   get moving(): boolean { return this.path.length > 0; }
   /** Where his head is, for taps and the camera. */
