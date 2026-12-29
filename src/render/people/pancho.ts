@@ -60,7 +60,7 @@ export class Pancho {
   /** Turns his head toward a point of the world (null: looks where he faces). */
   watch(p: THREE.Vector3 | null): void { if (p) { this.look.copy(p); this.lookK = 1; } else this.lookK = 0; }
   /** Something held in his mouth (null drops it). */
-  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); } }
+  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a).clone(); o.position.copy(this.jawB.worldToLocal(this.jawB.getWorldPosition(_b).add(_c.set(Math.sin(this.yaw) * 0.09, -0.03, Math.cos(this.yaw) * 0.09)))); const keep = o.scale.clone(); o.scale.set(keep.x / ws.x, keep.y / ws.y, keep.z / ws.z); o.quaternion.copy(this.jawB.getWorldQuaternion(_q1).invert().multiply(_q2.setFromAxisAngle(_y, this.yaw))); } }   // held across the mouth, at its own size
   get jaw(): THREE.Bone | null { return this.jawB; }
   get moving(): boolean { return this.path.length > 0; }
   /** Where his head is, for taps and the camera. */
@@ -88,4 +88,4 @@ export class Pancho {
     }
   }
 }
-const _a = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _y = new THREE.Vector3(0, 1, 0);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _y = new THREE.Vector3(0, 1, 0);

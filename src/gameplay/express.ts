@@ -147,7 +147,7 @@ export class Express {
     this.toasting = true; const src = await propPart('pan.glb', 'pan'); if (!src) return; const n = Math.min(3, this.breads), y = FIREBOX.floorY + this.h.grillH() + 0.024;
     for (let i = 0; i < n; i++) {
       const o = src.clone(true), mats: THREE.MeshStandardMaterial[] = [], base: THREE.Color[] = []; o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const mt = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mt; mats.push(mt); base.push(mt.color.clone()); m.castShadow = true; });
-      o.scale.setScalar(0.78); const x = -0.22 + i * 0.24, z = 0.225; o.position.set(x, y + 0.25, z); o.rotation.set(0, 0.08 * (i - 1), 0); this.h.v.scene.add(o);
+      o.scale.multiplyScalar(0.78); const x = -0.22 + i * 0.24, z = 0.225;   // the node keeps its own scale (its mesh is stored in -1..1) o.position.set(x, y + 0.25, z); o.rotation.set(0, 0.08 * (i - 1), 0); this.h.v.scene.add(o);
       this.rolls.push({ o, mats, base, t: -0.4 * i, at: 'parrilla', x, z, tx: x, tz: z, y, id: 900 + i, burnt: 0 });
     }
     this.ui.say('¡Tostá el pan!', 'Sacalo cuando esté dorado'); this.audio?.play('apoyar', 0, 1.05, 0.22, 0.7); this.after(() => { if (this.beat === 'cocinar') this.ui.say(''); }, 2.5);
@@ -219,7 +219,12 @@ export class Express {
     this.after(() => { if (this.trouble === T || !this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.beat === 'chori' || this.beat === 'poner' ? 'tabla' : this.prevShot); if (this.trouble === T) this.trouble = null; }, 1.4);
   }
   /** What hangs from his mouth on the way out: a copy of the piece, or a bread roll. */
-  private loot(c: Cut | null): THREE.Object3D { if (c) { const keep: [THREE.Object3D, unknown][] = []; c.view.group.traverse((q) => { keep.push([q, q.userData]); q.userData = {}; }); const o = c.view.group.clone(); for (const [q, u] of keep) q.userData = u as Record<string, unknown>; o.visible = true; return o; }   /* userData points back at the cut, which clone() cannot copy */ const b = this.rolls.find((q) => q.at === 'tabla'); if (b) { b.o.visible = false; b.at = 'ido'; const o = b.o.clone(); o.visible = true; return o; } return new THREE.Group(); }
+  private loot(c: Cut | null): THREE.Object3D {
+    // a stand-in, not a copy of the piece (the piece's own meshes are placed for the grill, not for a mouth)
+    if (c) { const k = c.kind, flat = k === 'provoleta', g = flat ? new THREE.CylinderGeometry(0.045, 0.045, 0.018, 20).rotateX(Math.PI / 2) : new THREE.CapsuleGeometry(k === 'morcilla' ? 0.019 : 0.015, 0.10, 4, 10).rotateZ(Math.PI / 2);
+      return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: flat ? 0xc98a3a : k === 'morcilla' ? 0x2a1210 : 0x6e2a16, roughness: 0.45 })); }
+    const b = this.rolls.find((q) => q.at === 'tabla'); if (b) { b.o.visible = false; b.at = 'ido'; const o = b.o.clone(); o.visible = true; return o; } return new THREE.Group();
+  }
   /** Tincho gets up from the table and walks round the back of the counter, to the board or to the cook's glass. The cook's head turns to look. */
   private walkIn(): void {
     const W = this.walker, seat = this.h.v.people?.seat('tincho'); if (!W || !seat) return;
