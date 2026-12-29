@@ -1,5 +1,5 @@
 # LibHand (Marin Saric, CC BY 3.0) -> public/models/mano3/mano.glb: photographic skin, hair ribbons bound to the bones, metres, wrist at the origin.
-# /home/user/bvenv/bin/python tools/blender/mano3.py 0.0016 public/models/mano3/mano.glb   (needs hand.blend and hand_texture.png, see docs/ASSETS.md)
+# /home/user/bvenv/bin/python tools/blender/mano3.py 0.0012 public/models/mano3/mano.glb   (needs hand.blend and hand_texture.png, see docs/ASSETS.md)
 import bpy,sys,math,random,mathutils as M,bmesh
 V=M.Vector
 out=sys.argv[-1]
@@ -37,11 +37,12 @@ for _ in range(int(150000*(1+.6*(K-1)))):
     if not skin_ok[i]: continue
     if nn.z<.05: continue
     if q.x>.25: d=.95*min(1,(q.x-.1)/.6)
-    elif q.x>-1.0: d=.16 if q.y<.75 else .26
+    elif q.x>-1.0: d=.05 if q.y<.75 else .08
     else: d=0
-    if random.random()>d*(.05 if q.x<=.25 else .045)*(1+.5*(K-1) if q.x>X0 else 1): continue
-    dirw=V((-.75,.45+random.uniform(-.3,.3),0));tg=(dirw-nn*dirw.dot(nn)).normalized();sd=nn.cross(tg).normalized()
-    L=random.uniform(.07,.21)*(1 if q.x>.2 else .55);vs=[]
+    d*=min(1,max(0,(nn.z-.05)/.55))   # thinning out round the sides, so the hair has no edge
+    if random.random()>d*(.05 if q.x<=.25 else .03)*(1+.5*(K-1) if q.x>X0 else 1): continue
+    dirw=V((-.75+random.uniform(-.25,.25),.45+random.uniform(-.6,.6),0));tg=(dirw-nn*dirw.dot(nn)).normalized();sd=nn.cross(tg).normalized()
+    L=random.uniform(.04,.24)*(1 if q.x>.2 else .5);vs=[]
     for k in range(4):
         s_=k/3;pt=q+tg*L*s_+nn*(L*(.16*s_-.10*s_*s_)+.003);w=W*(1-.8*s_)
         vs.append((bm.verts.new(pt-sd*w),bm.verts.new(pt+sd*w)))
