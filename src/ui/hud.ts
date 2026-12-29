@@ -1,3 +1,4 @@
+import { CREDITS } from './creditos';
 /** Heads-up display and menus. Plain DOM over the canvas; all lettering, icons and ornaments are painted by ./brush. */
 import './hud.css';
 import { lettering, svgEl, type Pt } from './brush';
@@ -185,7 +186,7 @@ export class Hud {
   private titleMenu(): void {
     this.menuBack = null;
     if (this.celu) {
-      this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), h('nav', 'eh-menu', this.menuItem('Asado express', () => this.cb.onExpress()), this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())), this.menuItem('Volumen', () => this.settingsMenu(() => this.titleMenu()))));
+      this.side('eh-title', sign(), h('p', 'eh-motto', 'El fuego no se apura. La familia, sí.'), h('nav', 'eh-menu', this.menuItem('Asado express', () => this.cb.onExpress()), this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())), this.menuItem('Volumen', () => this.settingsMenu(() => this.titleMenu())), this.menuItem('Créditos', () => this.creditsMenu(() => this.titleMenu()))));
       this.focusFirst(); return;
     }
     const nav = h('nav', 'eh-menu',
@@ -194,7 +195,8 @@ export class Hud {
       this.menuItem('Asado express', () => this.cb.onExpress()),
       ...(this.career ? [this.menuItem('Elegir asado', () => this.levelMenu())] : []),
       this.menuItem('Ajustes', () => this.settingsMenu(() => this.titleMenu())),
-      this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())));
+      this.menuItem('Cómo se juega', () => this.helpMenu(() => this.titleMenu())),
+      this.menuItem('Créditos', () => this.creditsMenu(() => this.titleMenu())));
     const c = this.career, l = c?.levels[c.at];
     this.side('eh-title', sign(), h('p', 'eh-motto', this.visitor ? 'Estás de visita: para cocinar en serio, una compu.' : 'El fuego no se apura. La familia, sí.'), ...(c && l ? [h('p', 'eh-now', h('b', '', l.name), ` · ${c.fame}`)] : []), nav);
     this.focusFirst();
@@ -251,6 +253,12 @@ export class Hud {
         row('Volumen', range('volumen', 'Volumen', 0, 1, 0.05, (v) => (v === 0 ? 'Nada' : String(Math.round(v * 100))))),
         row('Sensibilidad', range('sensibilidad', 'Sensibilidad del mouse', 0.4, 2, 0.1, (v) => String(Math.round(v * 10)))),
       ), h('nav', 'eh-menu', this.menuItem('Listo', back)));
+    this.focusFirst();
+  }
+  /** Who made what the game borrows: short, one line a group, as the licences ask. */
+  private creditsMenu(back: () => void): void {
+    this.menuBack = back;
+    this.side('eh-credits', h('h2', 'eh-h', lettering('Créditos', 17, 3)), h('div', 'eh-credlist', ...CREDITS.map(([t, lines]) => h('section', '', h('b', '', t), ...lines.map((l) => h('p', '', l))))), h('nav', 'eh-menu', this.menuItem('Volver', back)));
     this.focusFirst();
   }
   private helpMenu(back: () => void): void {
