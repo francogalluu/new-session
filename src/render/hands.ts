@@ -17,7 +17,7 @@ import { asset, light } from './ligero';
 type N = any;
 const tsl = TSL as N;
 
-export type PoseName = 'pinza' | 'puño' | 'pizca' | 'palma';
+export type PoseName = 'pinza' | 'puño' | 'palo' | 'pizca' | 'palma';
 /** Fingers in the order every pose lists them, by the model's names: index, middle, ring, little, thumb. */
 const FINGERS = ['finger4', 'finger3', 'finger2', 'finger1', 'finger5'] as const;
 /** How far each joint folds in a full fist, radians (knuckle, middle joint, last joint); the thumb folds less and crosses the palm. */
@@ -30,6 +30,7 @@ const POSES: Record<PoseName, Shape[]> = {
   // round the tongs' arm: the fingers wrap less toward the index, the thumb lies along the other arm
   pinza: [[0.62, 0.85, 0.75], [0.68, 0.88, 0.78], [0.74, 0.90, 0.80], [0.80, 0.92, 0.82], [1.0, 1.0, 0.9]],
   'puño': [[0.85, 0.95, 0.80], [0.90, 0.98, 0.82], [0.93, 1.0, 0.85], [0.95, 1.0, 0.88], [0.85, 0.70, 0.60]],
+  'palo': [[1.0, 1.12, 0.95], [1.02, 1.15, 0.98], [1.05, 1.15, 1.0], [1.06, 1.15, 1.0], [0.95, 0.85, 0.75]],   // a thin stick: the fingers close right round it
   // a pinch of salt: index and thumb meet, the other three folded loosely
   pizca: [[0.55, 0.65, 0.45], [0.50, 0.60, 0.45], [0.58, 0.66, 0.50], [0.64, 0.70, 0.52], [0.90, 0.50, 0.40]],
   palma: [[0.08, 0.10, 0.06], [0.10, 0.12, 0.08], [0.12, 0.15, 0.10], [0.15, 0.18, 0.12], [0.05, 0.05, 0.05]],
@@ -60,7 +61,7 @@ const DIAG: V3 = [0.62, 0, 0.78];
 export const GRIPS: Record<'pinza' | 'cuchillo' | 'abanico' | 'pala' | 'sal' | 'palma', Grip> = {
   pinza: fit('pinza', [0, 0, 1], [1, 0, 0], [0, 0, 0.36], [1, 0, 0], [0.25, 0, 0.97]),   // a hand's width below the spring loop; one arm under the thumb, the other in the fingers
   cuchillo: fit('puño', [-1, 0, 0], [0, 1, 0], [-0.062, 0, 0], [0, 1, 0]),   // handle behind the bolster, spine up, edge toward the fingertips
-  abanico: fit('puño', [0, -1, 0], [0, 0, -1], [0, -0.17, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
+  abanico: fit('palo', [0, -1, 0], [0, 0, -1], [0, -0.17, 0], [0, 1, 0]),   // the stick upright in the fist, the woven face parallel to the palm
   pala: fit('puño', [1, 0, 0], [0, 1, 0], [0.93, 0, 0], [0, 1, 0]),   // the wooden grip at the rod's end
   sal: { pose: 'pizca', at: new THREE.Vector3(0.030, 0.085, 0.078), rot: new THREE.Euler(-0.10, 0.55, 0, 'YXZ') },
   palma: { pose: 'palma', at: new THREE.Vector3(0.02, 0.0, 0.080), rot: new THREE.Euler(0.26, 0.42, 0, 'YXZ') },

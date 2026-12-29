@@ -55,7 +55,7 @@ export class ExpressHud {
       e.style.left = `${r.x * 100}%`; e.style.top = `${r.y * 100}%`; e.style.setProperty('--f', `${Math.max(0, Math.min(1, r.fill)) * 360}deg`); e.dataset.s = r.state; const b = e.lastChild as HTMLElement, l = r.label ?? '';
       if (b.textContent !== l) { b.textContent = l; e.dataset.w = l ? String(b.offsetWidth / 2 + 5) : '0'; }
       // a label at the edge of a narrow screen slides in; its ring stays on the meat
-      const w = +(e.dataset.w ?? 0), px = r.x * innerWidth; b.style.marginLeft = w ? `${Math.round(Math.max(w - px, Math.min(innerWidth - w - px, 0)))}px` : '0';
+      const w = +(e.dataset.w ?? 0), px = r.x * innerWidth, half = e.offsetWidth / 2; e.style.visibility = px < half * 0.9 || px > innerWidth - half * 0.9 ? 'hidden' : '';   // a piece out at the edge of the view loses its ring instead of showing half of one b.style.marginLeft = w ? `${Math.round(Math.max(w - px, Math.min(innerWidth - w - px, 0)))}px` : '0';
     }
     for (const [id, e] of this.rings) if (!seen.has(id)) { e.remove(); this.rings.delete(id); }
   }
