@@ -38,7 +38,7 @@ export function expressOrder(seed: number): Piece[] {
   kinds.push('bife');   // a thin bife: it asks for its salt before the first turn
   // the second round, which waits on the counter: always a chorizo, and a morcilla or another chorizo
   kinds.push('chorizo', r.next() < 0.5 ? 'morcilla' : 'chorizo');
-  return kinds.map((k, i) => ({ id: i, spec: k === 'bife' ? makeSpec(k, r, 0.8, { thickness: 0.02 }) : makeSpec(k, r) }));
+  return kinds.map((k, i) => ({ id: i, spec: k === 'bife' ? makeSpec(k, r, 0.95, { thickness: 0.022, fatCap: 0.014 }) : makeSpec(k, r) }));
 }
 type Trouble = 'pelota' | 'tincho' | 'pancho';
 /** Where Pancho stands to put his paws on the counter's far edge (his paws land 18 cm ahead of him), and what he eyes. */
@@ -386,7 +386,7 @@ export class Express {
     this.result = { pct: Math.round(pct * 1000) / 1000, stars, rows: { ...this.rows }, max: { ...this.max } };   // for the bot and the critic
     const lost = this.rows['Los líos']! < this.max['Los líos']! * 0.4;
     const title = stars === 3 ? 'Maestro del chori' : stars === 2 ? 'Parrillero de ley' : stars === 1 ? 'Ayudante de parrilla' : 'Pidamos pizza';
-    const line = lost ? 'El Tincho y Pancho comieron mejor que nadie.' : stars >= 2 ? 'La familia aplaude de pie. Bueno, sentada.' : 'Se comió. Que no es poco.';
+    const line = lost ? 'El Tincho y Pancho comieron mejor que nadie.' : ['Pidamos una pizza, ¿no?', 'Se comió. Que no es poco.', 'Bien ahí. El tío ya te pide la receta.', 'La familia aplaude de pie. Bueno, sentada.'][stars]!;   // one line for each result
     this.ui.tally({ rows: Object.entries(this.rows).filter(([k]) => this.max[k]! > 0) as [string, number][], total: this.total, stars, title, line }); if (stars >= 2) this.clapT = 0;
     this.audio?.play('aplauso', 2, 1, -1.5, stars >= 2 ? 1 : 0.4);
   }

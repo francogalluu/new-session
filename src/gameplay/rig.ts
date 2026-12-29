@@ -35,6 +35,7 @@ const TALL: Partial<Record<keyof typeof SHOTS, { t: [number, number, number]; fr
   parrilla: { t: [-0.02, 0.93, -0.04], from: [0, 1, 0.66], w: 0.96, fov: 62 },   // wide enough that a ring on the leftmost piece is not cut
   brasas: { t: [-0.06, 0.88, -0.02], from: [0, 0.62, 1], w: 0.95, fov: 62 },
   tabla: { t: [1.06, 0.96, -0.02], from: [0, 1, 0.62], w: 0.74, fov: 58 },
+  poner: { t: [0.66, 0.95, 0.02], from: [0, 1, 0.70], w: 1.12, fov: 62 },   // the right half of the grill and the board with what goes on, both whole
   vistazo: { t: [1.62, 1.00, -0.85], from: [-0.98, 0.72, 1.87], w: 1.75, fov: 62 },
 };
 export function tallShot(shot: keyof typeof SHOTS, aspect: number): Shot | null {
