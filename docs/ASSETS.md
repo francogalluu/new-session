@@ -65,7 +65,7 @@ Made by `tools/fuego_texturas.py` (run it with a folder holding the Poly Haven 1
 | same files, end pictures | growth rings and checks on the sawn ends | made here from noise | (ours) |
 | `public/models/fuego/carbon.webp`, `carbon_n.webp` | alligatored char on burning logs and coals | made here from noise | (ours) |
 
-Until 29 Dec these maps came from photo-scans whose source was never written down, so they were replaced. The six log cross-sections in `src/render/logscans.ts` (the `SCANS` table of radii) were measured from those same scans.
+The six split logs' shapes (`src/render/logshapes.ts`: halves, thirds and quarters of a round log) are made by the same script, and the bark band and the rings on each log's ends follow its shape.
 
 ## Environment light
 
