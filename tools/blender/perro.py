@@ -2,7 +2,8 @@
 # sitting, shake), plus a run and a walk taken from the Khronos glTF sample Fox (model PixelMannen CC0, rig and animation tomkranis
 # CC BY 4.0), retargeted bone by bone: each shiba bone turns so it points where the fox's matching bone points, keeping its own twist.
 # The run is a cycle in place; the game moves the dog at the speed its planted paws travel, printed here, so the feet do not slide.
-# /home/user/bvenv/bin/python tools/blender/perro.py -- <shiba.glb> <Fox.glb> <out.glb>
+# /home/user/bvenv/bin/python tools/blender/perro.py -- <shiba.glb> <Fox.glb> <out.glb>, then tools/perro_merge.mjs puts the new clips
+# into the untouched shiba file (Blender's export bends a few of the shiba's own skin bones).
 import bpy, sys, mathutils, math, json
 shiba, fox, out = sys.argv[-3:]
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
@@ -17,8 +18,7 @@ MAP = [('b_Hip', 'COG', None, None), ('b_Spine01', 'spine_1', 'b_Spine02', 'ches
        ('b_RightUpperArm', 'R_shoulder', 'b_RightForeArm', 'R_elbow'), ('b_RightForeArm', 'R_elbow', 'b_RightHand', 'R_wrist'), ('b_RightHand', 'R_wrist', None, None),
        ('b_LeftUpperArm', 'L_shoulder', 'b_LeftForeArm', 'L_elbow'), ('b_LeftForeArm', 'L_elbow', 'b_LeftHand', 'L_wrist'), ('b_LeftHand', 'L_wrist', None, None),
        ('b_RightLeg01', 'R_hip', 'b_RightLeg02', 'R_knee'), ('b_RightLeg02', 'R_knee', 'b_RightFoot01', 'R_ankle'), ('b_RightFoot01', 'R_ankle', 'b_RightFoot02', 'R_foot'), ('b_RightFoot02', 'R_foot', None, None),
-       ('b_LeftLeg01', 'L_hip', 'b_LeftLeg02', 'L_knee'), ('b_LeftLeg02', 'L_knee', 'b_LeftFoot01', 'L_ankle'), ('b_LeftFoot01', 'L_ankle', 'b_LeftFoot02', 'L_foot'), ('b_LeftFoot02', 'L_foot', None, None),
-       ('b_Tail01', 'tail_1', 'b_Tail02', 'tail_3'), ('b_Tail02', 'tail_3', 'b_Tail03', 'tail_5'), ('b_Tail03', 'tail_5', None, None)]
+       ('b_LeftLeg01', 'L_hip', 'b_LeftLeg02', 'L_knee'), ('b_LeftLeg02', 'L_knee', 'b_LeftFoot01', 'L_ankle'), ('b_LeftFoot01', 'L_ankle', 'b_LeftFoot02', 'L_foot'), ('b_LeftFoot02', 'L_foot', None, None)]   # the tail keeps its own curl over the back, as a shiba's does
 fp = lambda n: F.pose.bones[fb[n]]; tp = lambda n: T.pose.bones[tb[n]]
 def tdir_rest(t, tc):
     b = T.data.bones[tb[t]]; w = T.matrix_world
@@ -70,6 +70,53 @@ def retarget(clip, name):
     v = sum(sp) / max(1, len(sp)); low = min(min(ff_[j][2] for ff_ in feet) for j in range(4))
     print('>', name, 'frames', n, 'planted paw speed', round(v, 2), 'units/s', 'lowest paw', round(low, 2)); return {'frames': n, 'speed': v, 'low': low}
 info = {'shoulder': th, 'correr': retarget('Run', 'correr'), 'caminar': retarget('Walk', 'caminar'), 'fps': S.render.fps}
+
+# up at the counter: from his standing pose he rears on his hind legs, nose up, front paws reaching the edge of a 95 cm counter,
+# looks over it, then drops back down. Keyed by hand on the hips and the paws; IK keeps the hind feet planted and lays the front paws.
+def trepar():
+    st = [a for a in bpy.data.actions if 'standing' in a.name][0]; ad = T.animation_data; ad.action = st
+    try: ad.action_slot = st.slots[0]
+    except Exception: pass
+    S.frame_set(0); bpy.context.view_layer.update(); w = T.matrix_world; wi = w.inverted()
+    base = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy()) for pb in T.pose.bones}
+    new = bpy.data.actions.new('trepar'); ad.action = new
+    for pb in T.pose.bones: pb.location, pb.rotation_quaternion = base[pb.name]
+    bpy.context.view_layer.update()
+    P = lambda n: (w @ tp(n).head).copy()
+    feet = {k: P(k + '_foot') for k in ('L', 'R')}; paws = {k: P(k + '_hand') for k in ('L', 'R')}; hip = (P('L_hip') + P('R_hip')) / 2
+    E = {}
+    for k in ('L', 'R'):
+        for part, pos in (('foot', feet[k]), ('hand', paws[k])):
+            e = bpy.data.objects.new(k + part, None); S.collection.objects.link(e); e.location = pos; E[k + part] = e
+        c = tp(k + '_ankle').constraints.new('IK'); c.target = E[k + 'foot']; c.chain_count = 3
+        c = tp(k + '_wrist').constraints.new('IK'); c.target = E[k + 'hand']; c.chain_count = 3
+    cog = tp('COG'); cog0 = (w @ cog.matrix).copy()
+    # frame, pitch (deg, nose up), hips back and up (units), where the front paws go
+    plan = [(0, 0, 0, 0, None), (5, -6, -2, -4, None), (10, 50, 8, 3, 'up'), (13, 66, 10, 5, 'edge'), (40, 65, 10, 5, 'edge'), (46, 32, 5, 2, 'mid'), (52, 0, 0, 0, None)]
+    fwd = mathutils.Vector((0, -1, 0))
+    for f, deg, back, up, paw in plan:
+        S.frame_set(f); a = math.radians(-deg); piv = hip
+        M = mathutils.Matrix.Translation(piv + mathutils.Vector((0, back, up))) @ mathutils.Matrix.Rotation(a, 4, 'X') @ mathutils.Matrix.Translation(-piv) @ cog0
+        cog.matrix = wi @ M; bpy.context.view_layer.update(); cog.keyframe_insert('location', frame=f); cog.keyframe_insert('rotation_quaternion', frame=f)
+        # neck and head take back most of the pitch, so he looks over the counter, not at the sky
+        for n, k in (('neck_base', 0.42), ('head', 0.40)):
+            b = tp(n); b.rotation_quaternion = base[b.name][1]; bpy.context.view_layer.update()
+            hw = (w @ b.matrix).copy(); hp = hw.to_translation(); R = mathutils.Matrix.Translation(hp) @ mathutils.Matrix.Rotation(-a * k, 4, 'X') @ mathutils.Matrix.Translation(-hp)
+            b.matrix = wi @ (R @ hw); bpy.context.view_layer.update(); b.keyframe_insert('rotation_quaternion', frame=f)
+        for k in ('L', 'R'):
+            e = E[k + 'hand']; sh = w @ tp(k + '_shoulder').head
+            if paw is None: e.location = paws[k]
+            elif paw == 'up': e.location = sh + fwd * 24 + mathutils.Vector((0, 0, 16))
+            elif paw == 'edge': e.location = mathutils.Vector((paws[k].x, sh.y - 15, 107.0))
+            else: e.location = sh + fwd * 20 - mathutils.Vector((0, 0, 20))
+            e.keyframe_insert('location', frame=f)
+    bpy.context.view_layer.objects.active = T; T.select_set(True); bpy.ops.object.mode_set(mode='POSE'); bpy.ops.pose.select_all(action='SELECT')
+    bpy.ops.nla.bake(frame_start=0, frame_end=52, visual_keying=True, clear_constraints=True, use_current_action=True, bake_types={'POSE'})
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for e in E.values(): bpy.data.objects.remove(e, do_unlink=True)
+    S.frame_set(25); bpy.context.view_layer.update(); pz = (w @ tp('L_hand').head); print('>trepar f25 paw', [round(x, 1) for x in pz], 'head', [round(x, 1) for x in (w @ tp('head').head)], 'foot', [round(x, 1) for x in (w @ tp('L_foot').head)])
+    info['trepar'] = {'paw': [pz.x, pz.y, pz.z], 'hold': 13, 'down': 40, 'frames': 52}
+trepar()
 T.animation_data.action = None
 for o in list(S.objects):
     if o not in tobj or o.name.startswith('Icosphere'): bpy.data.objects.remove(o, do_unlink=True)

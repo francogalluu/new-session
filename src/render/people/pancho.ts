@@ -17,7 +17,7 @@ const SHOULDER = 0.38;
 export type Gait = 'correr' | 'caminar';
 type Clip = 'sentado' | 'parado' | 'sacudir' | 'correr' | 'caminar' | 'trepar';
 const NAMES: Record<Clip, string> = { sentado: 'sitting', parado: 'standing', sacudir: 'shake', correr: 'correr', caminar: 'caminar', trepar: 'trepar' };
-interface Info { shoulder: number; fps: number; correr: { speed: number; low: number }; caminar: { speed: number; low: number } }
+interface Info { shoulder: number; fps: number; trepar?: { down: number }; correr: { speed: number; low: number }; caminar: { speed: number; low: number } }
 
 export class Pancho {
   readonly root = new THREE.Group(); readonly pos = new THREE.Vector3(); yaw = 0; private fit = new THREE.Group(); private mixer: THREE.AnimationMixer; private acts = new Map<Clip, THREE.AnimationAction>(); private now: Clip | null = null;
@@ -35,6 +35,7 @@ export class Pancho {
     this.speed = { correr: info.correr.speed * s, caminar: info.caminar.speed * s }; this.low = { correr: info.correr.low * s, caminar: info.caminar.low * s };
     this.mixer = new THREE.AnimationMixer(scene);
     for (const [k, n] of Object.entries(NAMES) as [Clip, string][]) { const c = clips.find((q) => q.name.includes(n)); if (c) { const a = this.mixer.clipAction(c); if (k === 'trepar' || k === 'sacudir') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } this.acts.set(k, a); } }
+    this.holdAt = ((info.trepar?.down ?? 40) - 2) / (info.fps || 24); this.mixer.addEventListener('finished', (e: { action: THREE.AnimationAction }) => { if (e.action === this.acts.get('trepar') || e.action === this.acts.get('sacudir')) { if (!this.path.length) this.play('parado', 0.3); } });
     this.root.visible = false;
   }
   static async create(mats: Materials, base = import.meta.env.BASE_URL): Promise<Pancho> {
@@ -50,12 +51,16 @@ export class Pancho {
   /** Goes through the points (y ignored) at a run or a walk; `then` runs on arrival. */
   go(points: THREE.Vector3[], gait: Gait, then: (() => void) | null = null): void { this.path = points.map((p) => p.clone()); this.gait = gait; this.onArrive = then; this.play(gait, 0.2); }
   /** Up on his hind legs with his front paws on the counter's edge, then down again by himself. */
-  jump(): number { this.path = []; this.play('trepar', 0.15); return this.acts.get('trepar')?.getClip().duration ?? 0; }
+  jump(): void { this.path = []; this.hold = true; this.play('trepar', 0.15); }
+  /** Down from the counter (then stands). */
+  down(): void { this.hold = false; const a = this.acts.get('trepar'); if (a && this.now === 'trepar') a.paused = false; }
+  get up(): boolean { return this.now === 'trepar'; }
+  private hold = false; private holdAt = 1.6;
   shake(): void { this.path = []; this.play('sacudir', 0.25); }
   /** Turns his head toward a point of the world (null: looks where he faces). */
   watch(p: THREE.Vector3 | null): void { if (p) { this.look.copy(p); this.lookK = 1; } else this.lookK = 0; }
   /** Something held in his mouth (null drops it). */
-  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.jawB.add(o); o.position.set(0, 0, 0); } }
+  carry(o: THREE.Object3D | null): void { if (this.carried && this.carried !== o) this.carried.removeFromParent(); this.carried = o; if (o && this.jawB) { this.root.updateMatrixWorld(true); this.jawB.add(o); const ws = this.jawB.getWorldScale(_a); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); } }
   get jaw(): THREE.Bone | null { return this.jawB; }
   get moving(): boolean { return this.path.length > 0; }
   /** Where his head is, for taps and the camera. */
@@ -72,6 +77,7 @@ export class Pancho {
     }
     const gaitLow = this.now === 'correr' || this.now === 'caminar' ? this.low[this.now] : 0; this.lift += (gaitLow - this.lift) * Math.min(1, dt * 8);
     this.root.position.set(this.pos.x, -this.lift, this.pos.z); this.root.rotation.y = this.yaw; this.mixer.update(dt);
+    if (this.now === 'trepar' && this.hold) { const a = this.acts.get('trepar')!; if (a.time >= this.holdAt) { a.time = this.holdAt; a.paused = true; } }
     // a glance: the head and neck turn toward what he watches, on top of the clip
     const k = this.lookK && !this.path.length && this.now !== 'trepar' ? 1 : 0; let ty = 0, tp = 0;
     if (k && this.headB) { this.root.updateMatrixWorld(true); const h = this.headB.getWorldPosition(_a), dx = this.look.x - h.x, dz = this.look.z - h.z; let a = Math.atan2(dx, dz) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); ty = THREE.MathUtils.clamp(a, -1.1, 1.1); tp = THREE.MathUtils.clamp(Math.atan2(this.look.y - h.y, Math.hypot(dx, dz)), -0.4, 0.7); }

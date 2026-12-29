@@ -25,7 +25,7 @@ export interface Host {
   v: View; rig: CameraRig; sim: SimClient; audio: () => AudioEngine | null; cuts: Cut[];
   setView(w: 'parrilla' | 'brasas' | 'tabla'): void; setTool(t: 'pinza' | 'abanico' | 'sal' | 'cuchillo'): void; setSpeed(x: 1 | 2): void; crank(dh: number): void;
   send(c: Cut, place: 'parrilla' | 'tabla' | 'aire'): void; turn(c: Cut): void; lose(c: Cut): void; others(c: Cut, place: 'parrilla' | 'tabla'): Cut[]; restack(): void;
-  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; applause(): void; drink(): void; shot(k: 'parrilla' | 'tabla' | 'brasas' | 'vistazo'): void;
+  floorOf(c: Cut): number; grillH(): number; aim(x: number, y: number): void; applause(): void; drink(): void; shot(k: 'parrilla' | 'tabla' | 'brasas' | 'vistazo' | 'perro'): void;
   /** The family's state for this frame: who talks, how they feel. */
   family(speaking: CharacterId | null, clap: number, laugh: number): void;
 }
@@ -39,9 +39,11 @@ export function expressOrder(seed: number): Piece[] {
   return kinds.map((k, i) => ({ id: i, spec: makeSpec(k, r) }));
 }
 type Trouble = 'pelota' | 'tincho' | 'pancho';
+/** Where Pancho stands to put his paws on the counter's far edge (his paws land 18 cm ahead of him), and what he eyes. */
+const DOG_X = 1.06, DOG_Z = -0.50, BOARD_FAR = new THREE.Vector3(1.02, 1.0, 0.0);
 interface Face { start: number; t: number }
 /** A roll for the choripán: toasted on the front of the grill, then waiting on the board for its chorizo. */
-interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
+interface Bread { o: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; base: THREE.Color[]; t: number; at: 'parrilla' | 'tabla' | 'chori' | 'ido'; x: number; z: number; tx: number; tz: number; y: number; id: number; burnt: number }
 interface Gauge { v: number; dir: number; speed: number; zone: [number, number]; on: Cut | null; kind: 'chimi' | 'oregano'; t: number }
 const COOK_MAX = 200, BOTH = 0.97, TOAST = 6.5, BALL_R = 0.105;
 const GUESTS: CharacterId[] = ['viejo', 'vieja', 'ruben', 'abuela', 'tincho', 'caro', 'primo'];
@@ -194,8 +196,30 @@ export class Express {
     if (k === 'pelota') { this.ball ??= this.makeBall(); this.ball.visible = true; this.bhit = false; this.bp.set(2.6, 0.7, -1.6); const x = this.rng.range(GRILL.x0 + 0.15, GRILL.x1 - 0.1), T = 1.9, y = FIREBOX.floorY + this.h.grillH() + BALL_R; this.bv.set((x - this.bp.x) / T, (y - this.bp.y + 4.9 * T * T) / T, (0.0 - this.bp.z) / T); this.say('primo', '¡Cuidadoooo!'); }
     if (k === 'tincho') { const done = this.h.cuts.filter((q) => q.pose.place === 'tabla' && this.done.has(q)); this.trouble.c = done.find((q) => q.kind === 'chorizo') ?? done[0] ?? null; this.walkIn();
       this.say('tincho', this.trouble.c ? this.pick(['Che, ¿probamos uno? Para control de calidad.', 'Yo me sacrifico y pruebo uno.', 'Ese chorizo me está mirando.']) : this.pick(['¿Y ese fernet? ¿Es de alguien?', 'Me sirvo un traguito, ¿eh?', 'Qué sed que da mirar el fuego.'])); }
-    if (k === 'pancho') { this.say('pancho', '¡Guau!'); }
+    if (k === 'pancho') { this.say('pancho', '¡Guau!'); this.dogIn(); }
   }
+  /** Pancho gets up from his spot in the yard and runs to the far side of the counter. The cook's head turns to look. */
+  private dogIn(): void {
+    const D = this.h.v.people?.pancho; if (!D) return; this.prevShot = this.beat === 'cocinar' ? 'parrilla' : 'tabla'; this.h.shot('perro'); D.stand(); D.watch(BOARD_FAR);
+    this.after(() => { if (this.trouble?.kind === 'pancho' && !this.trouble.out) D.go([new THREE.Vector3(1.32, 0, -1.0), new THREE.Vector3(DOG_X, 0, DOG_Z)], 'correr', () => this.dogUp()); }, 0.45);
+  }
+  /** At the counter: up on his hind legs, front paws on the edge, nose over the board. If nobody shoos him he takes something. */
+  private dogUp(): void {
+    const T = this.trouble, D = this.h.v.people?.pancho; if (!D || !T || T.kind !== 'pancho' || T.out) return; D.yaw = 0; D.jump(); this.dogUpAt = this.T;
+    this.after(() => { if (this.trouble !== T || T.out) return; T.out = true; const c = T.c && this.h.cuts.includes(T.c) && this.h.cuts.length > 1 ? T.c : null;
+      if (c) { this.h.lose(c); this.done.delete(c); this.faces.delete(c); } else this.breads = Math.max(1, this.breads - 1);
+      D.carry(this.loot(c)); this.score('Los líos', 0, 100, c ? '¡Pancho se lo llevó!' : '¡Pancho se llevó el pan!', 'bad'); this.say('vieja', c ? 'Ese perro come mejor que nosotros.' : 'Un pan menos. Alguno va a comer el chori al plato.'); this.laugh = 1; this.dogOut(true); }, 2.3);
+  }
+  private dogUpAt = -1;
+  /** Back down and home at a run; what he took goes with him. */
+  private dogOut(caught: boolean): void {
+    const D = this.h.v.people?.pancho, home = this.h.v.people?.home; if (!D || !home) return; const T = this.trouble;
+    const go = () => D.go([new THREE.Vector3(1.32, 0, -1.0), home.p], 'correr', () => { D.sit(home.p, home.yaw); D.carry(null); });
+    if (D.up) { D.down(); this.after(go, 0.55); } else go(); void caught;
+    this.after(() => { if (this.trouble === T || !this.trouble || this.trouble.kind !== 'tincho') this.h.shot(this.beat === 'chori' || this.beat === 'poner' ? 'tabla' : this.prevShot); if (this.trouble === T) this.trouble = null; }, 1.4);
+  }
+  /** What hangs from his mouth on the way out: a copy of the piece, or a bread roll. */
+  private loot(c: Cut | null): THREE.Object3D { if (c) { const keep: [THREE.Object3D, unknown][] = []; c.view.group.traverse((q) => { keep.push([q, q.userData]); q.userData = {}; }); const o = c.view.group.clone(); for (const [q, u] of keep) q.userData = u as Record<string, unknown>; o.visible = true; return o; }   /* userData points back at the cut, which clone() cannot copy */ const b = this.rolls.find((q) => q.at === 'tabla'); if (b) { b.o.visible = false; b.at = 'ido'; const o = b.o.clone(); o.visible = true; return o; } return new THREE.Group(); }
   /** Tincho gets up from the table and walks round the back of the counter, to the board or to the cook's glass. The cook's head turns to look. */
   private walkIn(): void {
     const W = this.walker, seat = this.h.v.people?.seat('tincho'); if (!W || !seat) return;
@@ -221,15 +245,16 @@ export class Express {
   /** Where the trouble is on screen, for the warning and the tap. */
   private troubleAt(): [number, number] {
     const T = this.trouble!; if (T.kind === 'pelota') return this.project(this.bp.x, this.bp.y, this.bp.z) ?? [0.9, 0.2];
-    if (T.kind === 'tincho') { if (this.walker?.root.visible) { const p = this.walker.head(_h); return this.project(p.x, p.y - 0.35, p.z) ?? [1.02, 0.45]; } return [1.02, 0.45]; } return [-0.02, 0.75];
+    if (T.kind === 'tincho') { if (this.walker?.root.visible) { const p = this.walker.head(_h); return this.project(p.x, p.y - 0.35, p.z) ?? [1.02, 0.45]; } return [1.02, 0.45]; }
+    const D = this.h.v.people?.pancho; if (D?.root.visible) { const p = D.head(_h); return this.project(p.x, p.y + 0.16, p.z) ?? [0.6, 0.5]; } return [-0.02, 0.75];   // the warning floats over his head, not on it
   }
   private answer(x: number, y: number): boolean {
     const T = this.trouble!; if (T.out) return false; const [ax, ay] = this.troubleAt(), cx = clamp(ax, 0.07, 0.93), cy = clamp(ay, 0.12, 0.88), asp = innerWidth / Math.max(1, innerHeight);
     if (Math.hypot((cx - x) * asp, cy - y) > (T.kind === 'pelota' ? 0.11 : 0.14)) return false;
-    const fast = T.t < (T.kind === 'pelota' ? 0.9 : 1.6); T.out = true;
+    const fast = T.t < (T.kind === 'pelota' ? 0.9 : T.kind === 'pancho' ? 2.2 : 1.6); T.out = true;
     if (T.kind === 'pelota') { this.bv.set(-this.bv.x * 0.6, 3.2, -2.4); this.score('Los líos', fast ? 100 : 70, 100, '¡Atajada!', fast ? 'top' : 'ok', [cx, cy]); this.say('primo', this.pick(['¡Qué atajada!', 'Uy, perdón. ¡Pero qué reflejos!'])); this.audio?.play('apoyar', this.bp.x, this.bp.y, this.bp.z, 0.7); }
     if (T.kind === 'tincho') { this.score('Los líos', fast ? 100 : 70, 100, '¡Fuera, Tincho!', fast ? 'top' : 'ok', [cx, cy]); this.say('tincho', this.pick(['Bueno, bueno. Era un chiste.', 'Me voy, pero me llevo el olor.', 'Qué carácter, che.'])); this.laugh = 1; this.walkOut(); }
-    if (T.kind === 'pancho') { this.score('Los líos', fast ? 100 : 70, 100, '¡Pancho, no!', fast ? 'top' : 'ok', [cx, cy]); this.say('vieja', '¡Pancho, a tu lugar!'); }
+    if (T.kind === 'pancho') { this.score('Los líos', fast ? 100 : 70, 100, '¡Pancho, no!', fast ? 'top' : 'ok', [cx, cy]); this.say('vieja', '¡Pancho, a tu lugar!'); if (this.h.v.people?.pancho) { this.dogOut(false); return true; } }
     this.after(() => { if (this.trouble === T) this.trouble = null; }, T.kind === 'pelota' ? 1.2 : 0.3); return true;
   }
   private troubleFrame(dt: number): void {
@@ -241,7 +266,7 @@ export class Express {
       if (T.t > 3.6) { this.ball.visible = false; this.trouble = null; this.ui.warn(null); return; }
     }
     if (!T.out) { const [x, y] = this.troubleAt(); this.ui.warn(T.kind === 'pelota' ? '¡Pelota!' : T.kind === 'tincho' ? '¡El Tincho!' : '¡Pancho!', x, y); } else this.ui.warn(null);
-    if (!T.out && T.kind !== 'pelota' && T.t > (T.kind === 'tincho' && this.walker?.root.visible ? 99 : 3.4)) {
+    if (!T.out && T.kind !== 'pelota' && T.t > ((T.kind === 'tincho' && this.walker?.root.visible) || (T.kind === 'pancho' && this.h.v.people?.pancho) ? 99 : 3.4)) {
       T.out = true; const c = T.c; if (c && this.h.cuts.includes(c) && this.h.cuts.length > 1) { this.h.lose(c); this.done.delete(c); this.faces.delete(c); }
       const bread = T.kind === 'pancho' && !c; if (bread) this.breads = Math.max(1, this.breads - 1);
       this.score('Los líos', 0, 100, T.kind === 'tincho' ? '¡Se lo llevó!' : bread ? '¡Pancho se llevó el pan!' : '¡Pancho comió!', 'bad');

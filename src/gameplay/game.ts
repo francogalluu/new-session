@@ -371,7 +371,7 @@ export class Game {
   private tools(dt: number, s: Snapshot, p: THREE.Vector3, play: boolean): void {
     const gripped = this.held ?? this.cuts.find((c) => c.flipT >= 0) ?? null, planeFloor = this.view3 === 'tabla' ? counterY(this.hx.x) : FIREBOX.floorY + this.gh.x;
     const Y = this.v.yard, x = this.hx.x, y = this.hy.x, z = this.hz.x; Y.restTools(); let sting = 0; const H = this.v.hands, cam = this.v.camera; H.hide();
-    if (this.rig.shot === 'vistazo') return;   // the head turned away: hands out of sight
+    if (this.rig.shot === 'vistazo' || this.rig.shot === 'perro') return;   // the head turned away: hands out of sight
     if (play && this.tool === 'pinza' && (gripped || this.view3 !== 'brasas')) {
       const T = Y.tongs, grip = gripped ? 1 : this.down ? 0.8 : 0, c = gripped ?? this.last, turning = c.flipT >= 0, W = c.spec.width, r = W * 0.31;
       // while turning, the tongs hold the near edge up and over, then let it fall and pull back

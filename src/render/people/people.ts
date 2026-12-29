@@ -46,8 +46,8 @@ export class People {
   private rigs: PersonRig[]; private dog: DogRig | null; private table = new THREE.Matrix4();
   /** The family's shiba; null if he could not be loaded. His root lives in the yard's axes, not the table's: add it to the scene. */
   pancho: Pancho | null = null;
-  /** Where Pancho sits when nothing is going on: by the table, a little behind the grandmother's corner. */
-  get home(): { p: THREE.Vector3; yaw: number } { const [x, z, y] = [-1.22, 0.70, 0.35]; this.root.updateMatrixWorld(); return { p: new THREE.Vector3(x, 0, z).applyMatrix4(this.root.matrixWorld).setY(0), yaw: y + TABLE.rot }; }
+  /** Where Pancho sits when nothing is going on: on the grass at the edge of the tiles, between the counter and the table, watching the grill. */
+  get home(): { p: THREE.Vector3; yaw: number } { return { p: new THREE.Vector3(1.70, 0, -1.45), yaw: -0.6 }; }
   private constructor(m: Materials, parts: Parts[], private L: Layout[], dog: boolean) {
     this.mats = personMaterials(m); const inv: THREE.Matrix4[] = [];
     for (const l of L) for (let b = 0; b < BONES; b++) { const p = l.k.p[b] ?? [0, 0, 0]; const o = new THREE.Bone(); o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; this.bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
